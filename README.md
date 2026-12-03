@@ -1,6 +1,14 @@
 # Herzliya Democratic Middle School
 
-A responsive Hebrew, right-to-left landing page and parent expression-of-interest form. Cloudflare serves the site and D1 stores submissions. Anonymous landing-page views go to the sharpthought.app PostHog project. Analytics excludes the interest form, query strings and submission data.
+[Hertzel.co.il](https://hertzel.co.il/) is the online home of the initiative to open a democratic middle school in Herzliya. We use the site to introduce the school to local families, explain how democratic learning could look in grades 7–9, and invite parents to [express interest](https://hertzel.co.il/interest).
+
+## Join the website team
+
+This repository is public so the community can improve the website families already use. Parents, students, educators, and developers can contribute in Hebrew or English. You might answer a question families often ask, suggest clearer wording for a page, or make the interest form easier to use on a phone.
+
+To join the team, email Assaf with a few words about what you’d like to contribute. [assaf@sharpthought.app](mailto:assaf@sharpthought.app)
+
+רוצים להצטרף לצוות האתר? נשמח למי שירצו לכתוב תוכן, להציע רעיונות או לשפר את האתר כדי שעוד משפחות בהרצליה יכירו את החטיבה. כתבו לאסף במה תרצו לקחת חלק. [assaf@sharpthought.app](mailto:assaf@sharpthought.app)
 
 ## Contribute an idea or a change
 
@@ -17,18 +25,6 @@ Parents, students, and community members are welcome to contribute in Hebrew or 
 
 Issues and pull requests are public. Use fictional examples in text and screenshots. Families can submit their details privately through the [interest form](https://hertzel.co.il/interest).
 
-**יש לכם רעיון לאתר?** אפשר להציע תוכן, פעילות או שיפור בעברית, גם בלי לכתוב קוד. אסף יקרא את ההצעה ויחליט אם לשלב אותה באתר. [הצעת רעיון]# Herzliya Democratic Middle School
-
-[Hertzel.co.il](https://hertzel.co.il/) is the online home of the initiative to open a democratic middle school in Herzliya. We use the site to introduce the school to local families, explain how democratic learning could look in grades 7–9, and invite parents to [express interest](https://hertzel.co.il/interest).
-
-## Join the website team
-
-This repository is public so the community can improve the website families already use. Parents, students, educators, and developers can contribute in Hebrew or English. You might answer a question families often ask, suggest clearer wording for a page, or make the interest form easier to use on a phone.
-
-To join the team, email Assaf with a few words about what you’d like to contribute. [assaf@sharpthought.app](mailto:assaf@sharpthought.app)
-
-רוצים להצטרף לצוות האתר? נשמח למי שירצו לכתוב תוכן, להציע רעיונות או לשפר את האתר כדי שעוד משפחות בהרצליה יכירו את החטיבה. כתבו לאסף במה תרצו לקחת חלק. [assaf@sharpthought.app](mailto:assaf@sharpthought.app)https://github.com/AssafMashiah/democratic-school/issues/new?template=idea.yml)
-
 ## Source and preview
 
 Edit `public/index.html`, `public/interest.html`, `public/style.css`, `public/form.js`, or `public/llms.txt`. Run `node src/build.mjs` to rebuild the deployable `src/assets.mjs` module. Start a local preview with `node src/preview.mjs` and open [http://127.0.0.1:8788](http://127.0.0.1:8788). Local preview does not store submissions.
@@ -36,6 +32,8 @@ Edit `public/index.html`, `public/interest.html`, `public/style.css`, `public/fo
 The deployed Worker uses `src/worker.mjs` as its entry point and loads `src/assets.mjs`. Apply the SQL files in migrations/ in order. The Worker uses a D1 binding named `DB` and a Cloudflare rate-limiting binding named `PUBLIC_RATE`.
 
 ## Production
+
+Cloudflare serves the site and D1 stores submissions. Anonymous landing-page views go to the sharpthought.app PostHog project. Analytics excludes the interest form, query strings and submission data.
 
 Push to `main` to deploy the `school-landing` Worker. The canonical domain is https://hertzel.co.il/. The same application serves https://school.buildingis.art/ and the www hostname. Wrangler builds the asset module before deployment. Production secrets stay in Cloudflare.
 
