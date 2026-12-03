@@ -1,0 +1,211 @@
+import assets from "./assets.mjs";
+
+const dataset = "9ad3862c-8391-4b2f-84a4-2d4c68625f4b";
+const noticeVersion = "2026-12-01-parent-id-deduplication";
+const types = {
+  "/analytics.js": "text/javascript",
+  "/": "text/html",
+  "/interest": "text/html",
+  "/school-style-v14.css": "text/css",
+  "/interest-form-v3.js": "text/javascript",
+  "/thanks": "text/html",
+  "/thanks-v2.js": "text/javascript",
+  "/llms.txt": "text/plain",
+  "/learning-motion.js": "text/javascript",
+  "/form-growth.js": "text/javascript",
+  "/vendor/gsap-3.15.1.min.js": "text/javascript",
+};
+
+const imageTypes = {
+  "/school-garden.webp": "image/webp",
+  "/school-round-table.webp": "image/webp",
+  "/school-logo.webp": "image/webp",
+  "/learning-icons.webp": "image/webp",
+  "/og-school.jpg": "image/jpeg",
+};
+
+function respond(body, type, status = 200, extra = {}) {
+  return new Response(body, {
+    status,
+    headers: {
+      "content-type": type + "; charset=utf-8",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "same-origin",
+      "content-security-policy": "default-src 'self'; connect-src 'self' https://eu.i.posthog.com; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      "cache-control": "no-store",
+      ...extra,
+    },
+  });
+}
+
+function json(body, status = 200, headers) {
+  return respond(JSON.stringify(body), "application/json", status, headers);
+}
+
+function escapeHtml(value) {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
+
+function text(value) {
+  return String(value ?? "").normalize("NFKC").trim().replace(/\s+/gu, " ");
+}
+
+function identity(value) {
+  return text(value).toLowerCase().replace(/[\p{P}\p{M}\s]/gu, "");
+}
+
+async function allow(env, request, operation) {
+  if (!env.PUBLIC_RATE) return true;
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  return (await env.PUBLIC_RATE.limit({ key: operation + ":" + ip })).success;
+}
+
+async function cityStreets(request, url, env, context) {
+  const city = text(url.searchParams.get("city"));
+  if (city.length < 2 || city.length > 80 || !/^[\p{Script=Hebrew}\p{M}\s'’"״׳-]+$/u.test(city)) {
+    return json({ streets: [] });
+  }
+
+  const key = new URL("/api/streets", url);
+  key.searchParams.set("city", city);
+  const cache = globalThis.caches?.default;
+  const cached = await cache?.match(key.href);
+  if (cached) return cached;
+  if (!await allow(env, request, "street")) return json({ streets: [] }, 429);
+
+  const dataUrl = new URL("https://data.gov.il/api/3/action/datastore_search");
+  dataUrl.search = new URLSearchParams({
+    resource_id: dataset,
+    filters: JSON.stringify({ "שם_ישוב": city }),
+    fields: "שם_רחוב",
+    limit: "5000",
+  });
+  try {
+    const response = await fetch(dataUrl, { signal: AbortSignal.timeout(4500) });
+    if (!response.ok) return json({ streets: [] }, 503);
+    const data = await response.json();
+    if (!data.success || !Array.isArray(data.result?.records)) return json({ streets: [] }, 503);
+    const streets = [...new Set(data.result.records.map(row => text(row["שם_רחוב"])).filter(Boolean))];
+    streets.sort((a, b) => a.localeCompare(b, "he"));
+    const result = json({ streets }, 200, { "cache-control": "public, max-age=3600" });
+    if (cache) context.waitUntil(cache.put(key.href, result.clone()).catch(() => {}));
+    return result;
+  } catch {
+    return json({ streets: [] }, 503);
+  }
+}
+
+async function readForm(request) {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  let size = 0;
+  const decoder = new TextDecoder();
+  let body = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > 8192) {
+      await reader.cancel();
+      return null;
+    }
+    body += decoder.decode(value, { stream: true });
+  }
+  return new URLSearchParams(body + decoder.decode());
+}
+
+function acceptsSubmissions(origin, env) {
+  return (origin === env.SITE_ORIGIN || origin === env.PUBLIC_SITE_ORIGIN ||
+    (env.ALTERNATE_SITE_ORIGINS || "").split(",").includes(origin)) &&
+    env.ACCEPT_SUBMISSIONS === "true" && env.DATA_CONTROLLER && env.DB && env.PUBLIC_RATE &&
+    /^[^\s<>"'@]+@[^\s<>"'@]+\.[^\s<>"'@]+$/u.test(env.SCHOOL_CONTACT || "");
+}
+
+async function submit(request, url, env) {
+  if (request.method !== "POST") return json({ message: "יש לשלוח את הטופס מתוך האתר." }, 405, { allow: "POST" });
+  if (!acceptsSubmissions(url.origin, env)) {
+    return json({ message: "הטופס יוצג לשליחה לאחר פרסומו." }, 503);
+  }
+  if (request.headers.get("Origin") !== url.origin || !request.headers.get("Content-Type")?.startsWith("application/x-www-form-urlencoded")) {
+    return json({ message: "יש לשלוח את הטופס מתוך האתר." }, 403);
+  }
+  if (!await allow(env, request, "submit")) return json({ message: "ניסיונות שליחה רבים. אפשר לנסות שוב בעוד דקה." }, 429);
+  const data = await readForm(request);
+  if (!data || data.get("website")) return json({ message: "הטופס לא התקבל." }, 400);
+  const limits = { student: 100, grade: 5, city: 80, street: 100, house: 20, apartment: 20, parent: 100 };
+  const values = Object.fromEntries(Object.keys(limits).map(name => [name, text(data.get(name))]));
+  if (Object.entries(limits).some(([name, max]) => values[name].length > max || (name !== "apartment" && !values[name])) ||
+      !/^(?:[אבגדהוזחט]׳|אחר)$/u.test(values.grade) || data.get("consent") !== "yes") {
+    return json({ message: "יש למלא את כל שדות החובה ולאשר את ההצהרה." }, 400);
+  }
+  const parentId = text(data.get("parent_id"));
+  if (parentId && !/^[0-9]{9}$/u.test(parentId)) {
+    return json({ message: "מספר תעודת הזהות של ההורה צריך לכלול 9 ספרות." }, 400);
+  }
+  const fingerprint = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(
+    JSON.stringify([values.student, values.city, values.street, values.house, values.apartment, values.grade].map(identity)),
+  ));
+  const key = Array.from(new Uint8Array(fingerprint), byte => byte.toString(16).padStart(2, "0")).join("");
+  try {
+    const result = await env.DB.prepare(
+      "INSERT INTO interest (fingerprint, student, grade, city, street, house, apartment, parent, notice_version, parent_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+    ).bind(key, ...Object.values(values), noticeVersion, parentId || null).run();
+    if (parentId && result.meta.changes === 0) {
+      return json({ message: "כבר התקבלה הבעת עניין עם הפרטים האלה." }, 409);
+    }
+    if (request.headers.get("Sec-Fetch-Mode") === "navigate") {
+      return respond(null, "text/html", 303, { location: "/thanks" });
+    }
+    return json({ message: "תודה. הבעת העניין התקבלה." });
+  } catch {
+    console.error("Interest submission could not be saved");
+    return json({ message: "לא הצלחנו לשמור את הטופס. אפשר לנסות שוב." }, 503);
+  }
+}
+
+export default {
+  async fetch(request, env, context) {
+    const url = new URL(request.url);
+    const route = url.pathname;
+    if (route === "/api/interest") return submit(request, url, env);
+    if (route === "/api/streets" && request.method === "GET") return cityStreets(request, url, env, context);
+
+    if (!["GET", "HEAD"].includes(request.method)) return respond("Method not allowed", "text/plain", 405, { allow: "GET, HEAD" });
+    if (Object.hasOwn(imageTypes, route)) {
+      const picture = request.method === "HEAD" ? null : Uint8Array.from(atob(assets[route]), char => char.charCodeAt(0));
+      return new Response(picture, { headers: { "content-type": imageTypes[route], "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" } });
+    }
+    const configuredOrigin = env.PUBLIC_SITE_ORIGIN || env.SITE_ORIGIN;
+    const origin = configuredOrigin || url.origin;
+    const live = Boolean(configuredOrigin && url.origin === configuredOrigin);
+    const accepting = acceptsSubmissions(url.origin, env);
+    const headers = live ? {} : { "x-robots-tag": "noindex, nofollow" };
+    const controller = accepting ? escapeHtml(env.DATA_CONTROLLER) : "";
+    const replacements = {
+      ORIGIN: escapeHtml(origin),
+      ROBOTS: live ? "index, follow" : "noindex, nofollow",
+      PREVIEW_HIDDEN: accepting ? "hidden" : "",
+      PRIVACY_HIDDEN: accepting ? "open" : "hidden",
+      SUBMIT_DISABLED: accepting ? "" : "disabled",
+      CONTROLLER: controller.replace(
+        "אסף משיח",
+        '<a class="collector-link" href="https://wa.me/972549319574" aria-label="אסף משיח בוואטסאפ">אסף משיח</a>',
+      ),
+      CONTACT: accepting ? escapeHtml(env.SCHOOL_CONTACT) : "",
+    };
+    if (route === "/robots.txt") {
+      const robots = "User-agent: *\nDisallow: /api/\n" + (live ? "Sitemap: " + origin + "/sitemap.xml\n" : "");
+      return respond(request.method === "HEAD" ? null : robots, "text/plain", 200, headers);
+    }
+    if (route === "/sitemap.xml" && live) {
+      const sitemap = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + escapeHtml(origin) + '/</loc></url></urlset>';
+      return respond(request.method === "HEAD" ? null : sitemap, "application/xml", 200);
+    }
+    if (!Object.hasOwn(types, route)) return respond("לא נמצא", "text/plain", 404, headers);
+    const source = assets[route].replace(/\{\{([A-Z_]+)\}\}/gu, (marker, name) => replacements[name] ?? marker);
+    if (route === "/school-style-v14.css" || route === "/interest-form-v3.js" || route === "/thanks-v2.js" || route === "/learning-motion.js" || route === "/form-growth.js") headers["cache-control"] = "public, max-age=300";
+    if (route === "/vendor/gsap-3.15.1.min.js") headers["cache-control"] = "public, max-age=31536000, immutable";
+    return respond(request.method === "HEAD" ? null : source, types[route], 200, headers);
+  },
+};

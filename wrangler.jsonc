@@ -1,0 +1,26 @@
+{
+  "name": "school-landing",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "keep_vars": true,
+  "build": { "command": "node src/build.mjs" },
+  "vars": {
+    "PUBLIC_SITE_ORIGIN": "https://hertzel.co.il",
+    "ALTERNATE_SITE_ORIGINS": "https://school.buildingis.art,https://www.hertzel.co.il"
+  },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "school-landing-interest",
+    "database_id": "482939a2-7127-43b2-a879-2403434d7485"
+  }],
+  "ratelimits": [{
+    "name": "PUBLIC_RATE",
+    "namespace_id": "1001",
+    "simple": { "limit": 12, "period": 60 }
+  }],
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  }
+}

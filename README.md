@@ -1,79 +1,17 @@
-# Democratic School (Herzliya) — Web Site
+# Herzliya Democratic Middle School
 
-> Minimal, mobile-first, Hebrew-first website for **בית החינוך הדמוקרטי ע"ש יאנוש קורצ'אק, הרצליה**.
-> A static landing page that introduces the school, the educational vision, registration details,
-> and how to get in touch — with a dormant AI chat (site-scoped only) ready to be turned on later.
+A responsive Hebrew, right-to-left landing page and parent expression-of-interest form. Cloudflare serves the site and D1 stores submissions. Anonymous landing-page views go to the sharpthought.app PostHog project. Analytics excludes the interest form, query strings and submission data.
 
-## Live
+## Source and preview
 
-https://democratic-school.pages.dev/
+Edit `public/index.html`, `public/interest.html`, `public/style.css`, `public/form.js`, or `public/llms.txt`. Run `node src/build.mjs` to rebuild the deployable `src/assets.mjs` module. Start a local preview with `node src/preview.mjs` and open [http://127.0.0.1:8788](http://127.0.0.1:8788). Local preview does not store submissions.
 
-Auto-deploy on every push to `dev` once the Cloudflare Pages GitHub App is connected (see `docs/RUNBOOK.md`).
-Until then, manual deploys via `npm run deploy:dev`.
+The deployed Worker uses `src/worker.mjs` as its entry point and loads `src/assets.mjs`. Apply the SQL files in migrations/ in order. The Worker uses a D1 binding named `DB` and a Cloudflare rate-limiting binding named `PUBLIC_RATE`.
 
-## What lives here
+## Production
 
-```
-README.md                   — this file
-docs/PLAN.md                — implementation plan (5 phases)
-docs/ai-chat.md             — Cloudflare Workers AI + AI Gateway recipe
-docs/sources.md             — provenance for every fact
-docs/security.md            — CSP + _headers policy
-docs/RUNBOOK.md             — Git ↔ Pages connect runbook (dashboard clicks)
-index.html                  — home
-registration.html           — registration
-contact.html                — contact
-parents.html                — הנהגת הורים (parent council messages)
-content/                    — JSON data per page (Hebrew)
-assets/styles.css           — placeholder CSS (Phase 2 redesign)
-assets/content.js           — vanilla JS loader (~80 lines, no framework)
-_headers                    — security headers (CSP, HSTS, Permissions-Policy)
-robots.txt
-wrangler.toml               — Pages binding
-package.json                — deploy scripts
-```
+Push to `main` to deploy the `school-landing` Worker. The canonical domain is https://hertzel.co.il/. The same application serves https://school.buildingis.art/ and the www hostname. Wrangler builds the asset module before deployment. Production secrets stay in Cloudflare.
 
-## Stack
+The form uses a typed parent signature and consent checkbox. It accepts a nine-digit parent national ID if supplied and stores it with the expression of interest. The student’s national ID is not collected. Street suggestions use the Population and Immigration Authority’s public street directory. The lookup sends only the locality name to the directory. Street, house number and other details are sent to the Worker only when the parent submits. If the directory is unavailable, street entry continues manually.
 
-- **Static** HTML + CSS + vanilla JS. No build step.
-- **Cloudflare Pages** for hosting. `dev` is the production branch.
-- **Dormant AI chat** via Pages Functions + Workers AI + AI Gateway — off by default, gated on `CHAT_ENABLED`.
-- **No DB / KV / R2** in v1. Zero CF resources besides Pages.
-
-## Local dev
-
-Just open `index.html` in a browser, or serve the folder:
-
-```
-npx serve .                 # or any static server
-```
-
-For Pages Functions (Phase 4):
-```
-npx wrangler pages dev .    # local Pages emulator with Functions
-```
-
-## Deploy
-
-Manual (current):
-```
-npm run deploy:dev
-```
-
-Auto (after Git is connected — see RUNBOOK):
-```
-git push origin dev
-```
-
-## Locale
-
-- Primary language: Hebrew (`<html dir="rtl" lang="he">`)
-- Encoding: UTF-8
-- Fonts: system Hebrew stack (`Heebo`, `Assistant`, `Noto Sans Hebrew`)
-- No English translation in v1.
-
-## Contribution
-
-- Every content fact traces to a row in `docs/sources.md`.
-- No new external services without Assaf sign-off.
-- Costs kept to near zero (Pages free tier + Workers AI free tier).
+Authorized staff can review records through Cloudflare D1. There is no public read or export endpoint. For totals, run `SELECT city, COUNT(*) AS expressions FROM interest GROUP BY city ORDER BY expressions DESC;` in the D1 console. Names, addresses and signatures remain in the application database.
