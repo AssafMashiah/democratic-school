@@ -17,7 +17,17 @@ Parents, students, and community members are welcome to contribute in Hebrew or 
 
 Issues and pull requests are public. Use fictional examples in text and screenshots. Families can submit their details privately through the [interest form](https://hertzel.co.il/interest).
 
-**יש לכם רעיון לאתר?** אפשר להציע תוכן, פעילות או שיפור בעברית, גם בלי לכתוב קוד. אסף יקרא את ההצעה ויחליט אם לשלב אותה באתר. [הצעת רעיון](https://github.com/AssafMashiah/democratic-school/issues/new?template=idea.yml)
+**יש לכם רעיון לאתר?** אפשר להציע תוכן, פעילות או שיפור בעברית, גם בלי לכתוב קוד. אסף יקרא את ההצעה ויחליט אם לשלב אותה באתר. [הצעת רעיון]# Herzliya Democratic Middle School
+
+[Hertzel.co.il](https://hertzel.co.il/) is the online home of the initiative to open a democratic middle school in Herzliya. We use the site to introduce the school to local families, explain how democratic learning could look in grades 7–9, and invite parents to [express interest](https://hertzel.co.il/interest).
+
+## Join the website team
+
+This repository is public so the community can improve the website families already use. Parents, students, educators, and developers can contribute in Hebrew or English. You might answer a question families often ask, suggest clearer wording for a page, or make the interest form easier to use on a phone.
+
+To join the team, email Assaf with a few words about what you’d like to contribute. [assaf@sharpthought.app](mailto:assaf@sharpthought.app)
+
+רוצים להצטרף לצוות האתר? נשמח למי שירצו לכתוב תוכן, להציע רעיונות או לשפר את האתר כדי שעוד משפחות בהרצליה יכירו את החטיבה. כתבו לאסף במה תרצו לקחת חלק. [assaf@sharpthought.app](mailto:assaf@sharpthought.app)https://github.com/AssafMashiah/democratic-school/issues/new?template=idea.yml)
 
 ## Source and preview
 
