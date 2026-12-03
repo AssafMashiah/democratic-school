@@ -2,6 +2,23 @@
 
 A responsive Hebrew, right-to-left landing page and parent expression-of-interest form. Cloudflare serves the site and D1 stores submissions. Anonymous landing-page views go to the sharpthought.app PostHog project. Analytics excludes the interest form, query strings and submission data.
 
+## Contribute an idea or a change
+
+Parents, students, and community members are welcome to contribute in Hebrew or English. Assaf Mashiah reviews proposals and is the only person who can merge or push changes to `main`. Cloudflare publishes accepted changes automatically.
+
+**Have an idea?** Describe what you would add, who it would serve, and which page it belongs on. Suggested Hebrew wording is welcome. You can do this entirely in your browser. [Suggest an idea](https://github.com/AssafMashiah/democratic-school/issues/new?template=idea.yml)
+
+**Have a change ready?**
+
+1. [Fork this repository](https://github.com/AssafMashiah/democratic-school/fork) and create a branch from `main` in your fork.
+2. Make your change. For a website edit, run `npm run preview` and check the affected page.
+3. Open a pull request from your branch to `AssafMashiah/democratic-school:main`. Explain what visitors will see, how you checked it, and link any related issue.
+4. Assaf will review the proposal, discuss edits with you if needed, and decide whether to merge it.
+
+Issues and pull requests are public. Use fictional examples in text and screenshots. Families can submit their details privately through the [interest form](https://hertzel.co.il/interest).
+
+**יש לכם רעיון לאתר?** אפשר להציע תוכן, פעילות או שיפור בעברית, גם בלי לכתוב קוד. אסף יקרא את ההצעה ויחליט אם לשלב אותה באתר. [הצעת רעיון](https://github.com/AssafMashiah/democratic-school/issues/new?template=idea.yml)
+
 ## Source and preview
 
 Edit `public/index.html`, `public/interest.html`, `public/style.css`, `public/form.js`, or `public/llms.txt`. Run `node src/build.mjs` to rebuild the deployable `src/assets.mjs` module. Start a local preview with `node src/preview.mjs` and open [http://127.0.0.1:8788](http://127.0.0.1:8788). Local preview does not store submissions.

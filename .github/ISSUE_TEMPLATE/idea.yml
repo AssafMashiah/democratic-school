@@ -1,0 +1,19 @@
+name: Suggest an idea / הצעת רעיון
+description: Propose an item, activity, or improvement for the school website.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        אפשר לכתוב בעברית או באנגלית. ההצעה גלויה לכולם. נא להשמיט פרטים אישיים של משפחות ותלמידים.
+        Hebrew and English are welcome. Please keep family and student details private.
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to add or improve? / מה תרצו להוסיף או לשפר?
+      description: Tell us who it would serve and where it belongs on the site.
+    validations:
+      required: true
+  - type: textarea
+    id: wording
+    attributes:
+      label: Suggested wording or public source / נוסח מוצע או מקור ציבורי
