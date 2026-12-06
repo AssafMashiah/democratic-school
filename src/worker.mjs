@@ -5,6 +5,7 @@ const noticeVersion = "2026-12-01-parent-id-deduplication";
 const types = {
   "/analytics.js": "text/javascript",
   "/": "text/html",
+  "/pedagogy": "text/html",
   "/interest": "text/html",
   "/school-style-v14.css": "text/css",
   "/interest-form-v3.js": "text/javascript",
@@ -199,7 +200,7 @@ export default {
       return respond(request.method === "HEAD" ? null : robots, "text/plain", 200, headers);
     }
     if (route === "/sitemap.xml" && live) {
-      const sitemap = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + escapeHtml(origin) + '/</loc></url></urlset>';
+      const sitemap = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + escapeHtml(origin) + '/</loc></url><url><loc>' + escapeHtml(origin) + '/pedagogy</loc></url></urlset>';
       return respond(request.method === "HEAD" ? null : sitemap, "application/xml", 200);
     }
     if (!Object.hasOwn(types, route)) return respond("לא נמצא", "text/plain", 404, headers);
