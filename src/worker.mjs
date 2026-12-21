@@ -32,12 +32,21 @@ const imageTypes = {
   "/og-school.jpg": "image/jpeg",
 };
 
+// Applied to every response, including images and errors.
+const securityHeaders = {
+  "x-content-type-options": "nosniff",
+  "strict-transport-security": "max-age=31536000",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+  "cross-origin-opener-policy": "same-origin",
+  "x-frame-options": "DENY",
+};
+
 function respond(body, type, status = 200, extra = {}) {
   return new Response(body, {
     status,
     headers: {
+      ...securityHeaders,
       "content-type": type + "; charset=utf-8",
-      "x-content-type-options": "nosniff",
       "referrer-policy": "same-origin",
       "content-security-policy": "default-src 'self'; connect-src 'self' https://eu.i.posthog.com; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
       "cache-control": "no-store",
@@ -207,7 +216,7 @@ export default {
     if (!["GET", "HEAD"].includes(request.method)) return respond("Method not allowed", "text/plain", 405, { allow: "GET, HEAD" });
     if (Object.hasOwn(imageTypes, route)) {
       const picture = request.method === "HEAD" ? null : Uint8Array.from(atob(assets[route]), char => char.charCodeAt(0));
-      return new Response(picture, { headers: { "content-type": imageTypes[route], "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" } });
+      return new Response(picture, { headers: { ...securityHeaders, "content-type": imageTypes[route], "cache-control": "public, max-age=86400" } });
     }
     const configuredOrigin = env.PUBLIC_SITE_ORIGIN || env.SITE_ORIGIN;
     const origin = configuredOrigin || url.origin;

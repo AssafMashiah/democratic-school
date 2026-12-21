@@ -3,7 +3,15 @@
   "private": true,
   "scripts": {
     "build": "node src/build.mjs",
+    "test": "node src/build.mjs && node src/community.test.mjs && node src/security.test.mjs && node src/check-migrations.mjs",
     "preview": "node src/build.mjs && node src/preview.mjs",
-    "deploy": "npx --yes wrangler@4.160.0 deploy --config wrangler.jsonc"
+    "deploy": "wrangler deploy --config wrangler.jsonc --env=\"\"",
+    "deploy:dev": "wrangler d1 migrations apply DB --env dev --remote && wrangler deploy --config wrangler.jsonc --env dev"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.1"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }
