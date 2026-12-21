@@ -4,7 +4,7 @@ const routes = { "/parents": "parents.html", "/faculty": "faculty.html", "/calen
 const assets = Object.fromEntries(await Promise.all(Object.entries(routes).map(async ([route, file]) =>
   [route, await readFile(new URL("../public/" + file, import.meta.url), "utf8")],
 )));
-for (const file of ["school-garden.webp", "school-round-table.webp", "school-logo.webp", "learning-icons.webp", "og-school.jpg"]) {
+for (const file of ["meadow.webp", "school-garden.webp", "school-round-table.webp", "school-logo.webp", "learning-icons.webp", "og-school.jpg"]) {
   const image = await readFile(new URL("../public/" + file + ".b64", import.meta.url), "utf8");
   assets["/" + file] = image.trim();
 }

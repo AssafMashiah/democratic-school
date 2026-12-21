@@ -24,6 +24,7 @@ const types = {
 };
 
 const imageTypes = {
+  "/meadow.webp": "image/webp",
   "/school-garden.webp": "image/webp",
   "/school-round-table.webp": "image/webp",
   "/school-logo.webp": "image/webp",

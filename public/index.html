@@ -21,38 +21,53 @@
 <link rel="describedby" href="/llms.txt">
 <link rel="icon" href="/school-logo.webp" type="image/webp">
 <meta name="robots" content="{{ROBOTS}}">
-<link rel="stylesheet" href="/school-style-v15.css">
+<link rel="stylesheet" href="/school-style-v15.css?rev=meadow">
 <script defer src="/vendor/gsap-3.15.1.min.js"></script>
-<script defer src="/learning-motion.js"></script>
+<script defer src="/learning-motion.js?rev=meadow"></script>
 <script defer src="/analytics.js"></script>
 </head>
-<body>
+<body class="welcome">
 <a class="skip" href="#main">דילוג לתוכן</a>
-<a class="survey-strip" href="/interest">לסקר הבעת עניין בפתיחת החטיבה ←</a>
 <header class="site-header" id="top">
   <div class="shell top expanded">
     <a class="brand" href="https://www.democratic-herzliya.com/"><img src="/school-logo.webp" width="45" height="45" alt=""><span class="brand-wordmark">בית החינוך הדמוקרטי<small>ע״ש יאנוש קורצ׳אק, הרצליה</small></span></a>
     <nav aria-label="ניווט בעמוד">
       <a href="/pedagogy">הגישה הפדגוגית</a>
-    <a href="/faculty">הצוות</a> <a href="/parents">קהילת ההורים</a> <a href="/calendar">מפגשים ומצגות</a></nav>
+    <a href="/faculty">הצוות</a> <a href="/parents">קהילת ההורים</a> <a href="/calendar">מפגשים ומצגות</a><a class="button nav-cta" href="/interest">הבעת עניין ←</a></nav>
   </div>
 </header>
 <main id="main">
   <section class="hero-band" aria-labelledby="title">
     <div class="hero shell">
       <div class="hero-copy">
-        <h1 id="title">חטיבה דמוקרטית<br> <span>בהרצליה</span></h1>
-        <p class="lead">בית הספר הדמוקרטי בהרצליה מקדם פתיחת חטיבת ביניים שבה בני ובנות נוער יוכלו לבחור חלק ממה שילמדו, להציב לעצמם מטרות ולקבל ליווי אישי בדרך.</p>
-        <a class="button" href="/interest">להבעת עניין בחטיבה</a>
-        <a class="next-event" href="/calendar">{{NEXT}}</a>
-        <p class="status">הפתיחה בכפוף לאישור משרד החינוך.</p>
+        <p class="eyebrow">יוזמה להקמת חטיבת ביניים · כיתות ז׳–ט׳</p>
+        <h1 id="title">חטיבה דמוקרטית<br><span>בהרצליה<svg aria-hidden="true" viewBox="0 0 300 18"><path d="M4 14Q124 -4 296 10Q154 5 8 17Z" fill="#edb33b"/></svg></span></h1>
+        <p class="lead">מקום לשאול שאלות, לבחור מה ללמוד ולגלות מה אפשר לעשות יחד. בואו להכיר את החטיבה שאנחנו מקדמים בהרצליה.</p>
+        <div class="actions"><a class="button" href="/interest">להבעת עניין בחטיבה ←</a><a href="/pedagogy">איך לומדים אצלנו?</a></div>
+        <p class="status">פתיחת החטיבה כפופה לאישור משרד החינוך.</p>
+        <a class="next-event" href="/calendar">
+          <svg aria-hidden="true" viewBox="0 0 40 42" width="37" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><rect x="3" y="7" width="34" height="31" rx="6"/><path d="M4 16H36M12 3V11M28 3V11M14 26L18 30L26 22"/></svg>
+          <span>{{NEXT}}</span><b aria-hidden="true">←</b>
+        </a>
       </div>
-      <img class="hero-photo" src="/school-garden.webp" width="480" height="560" alt="" fetchpriority="high">
+      <div class="meadow">
+        <img src="/meadow.webp" width="1254" height="1254" alt="שלושה בני נוער מציירים יחד במחברת מתחת לעץ" fetchpriority="high">
+        <svg class="sky" aria-hidden="true" viewBox="0 0 500 500">
+          <g class="kite">
+            <path d="M357 139C358 170 315 151 318 179S273 197 259 174" fill="none" stroke="#714026" stroke-width="1.5"/>
+            <path fill="#b33e25" d="M319 164l13 14 3-16-17 15M281 184l3 17 11-13-17 7"/>
+            <path fill="#cc4824" d="M351 99l37-14 11 37-42 17Z"/>
+            <path fill="#ffbf37" d="M351 99l37-14-31 54 42-17Z"/>
+            <path d="M351 99l48 23M388 85l-31 54" stroke="#fff4ce" fill="none"/>
+          </g>
+        </svg>
+        <svg class="rays" aria-hidden="true" viewBox="0 0 80 80" stroke="#bf512c" stroke-width="7" stroke-linecap="round"><path d="M59 39l5-31M39 48L14 19M28 65L5 61"/></svg>
+      </div>
     </div>
   </section>
   <section class="shell learning" aria-labelledby="learning-title">
     <h2 id="learning-title">איך הלמידה יכולה להיראות?</h2>
-    <p class="learning-intro">החטיבה מכינה את התלמידות והתלמידים למאה ה־22 ולמה שמעבר לה, עם כלים ללמוד, ליצור ולהתמודד עם אתגרים שעוד אי אפשר לדמיין.</p>
+    <p class="learning-intro">לצד לימודי הליבה, התלמידים יוכלו לבחור נושאים שמסקרנים אותם ולהתקדם בעזרת חונכות אישית.</p>
     <div class="topics">
       <article><h3><span class="topic-icon topic-icon--excellence" aria-hidden="true"></span>מסלול מצוינות אישית</h3><p>כל תלמידה ותלמיד יוכלו לבחור תחום שמעניין אותם, להעמיק בו ולהציב לעצמם יעד שיאתגר אותם.</p></article>
       <article><h3><span class="topic-icon topic-icon--mentoring" aria-hidden="true"></span>חונכות אישית</h3><p>החונכת או החונך יכירו את התלמידים לאורך זמן. יחד הם יחשבו מה עובד, מה מעכב אותם ומה כדאי לנסות בהמשך.</p></article>
