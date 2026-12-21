@@ -21,21 +21,14 @@
 <link rel="describedby" href="/llms.txt">
 <link rel="icon" href="/school-logo.webp" type="image/webp">
 <meta name="robots" content="{{ROBOTS}}">
-<link rel="stylesheet" href="/school-style-v15.css?rev=meadow">
+<link rel="stylesheet" href="/school-style-v15.css?rev=gallery">
 <script defer src="/vendor/gsap-3.15.1.min.js"></script>
 <script defer src="/learning-motion.js?rev=meadow"></script>
 <script defer src="/analytics.js"></script>
 </head>
 <body class="welcome">
 <a class="skip" href="#main">דילוג לתוכן</a>
-<header class="site-header" id="top">
-  <div class="shell top expanded">
-    <a class="brand" href="https://www.democratic-herzliya.com/"><img src="/school-logo.webp" width="45" height="45" alt=""><span class="brand-wordmark">בית החינוך הדמוקרטי<small>ע״ש יאנוש קורצ׳אק, הרצליה</small></span></a>
-    <nav aria-label="ניווט בעמוד">
-      <a href="/pedagogy">הגישה הפדגוגית</a>
-    <a href="/faculty">הצוות</a> <a href="/parents">קהילת ההורים</a> <a href="/calendar">מפגשים ומצגות</a><a class="button nav-cta" href="/interest">הבעת עניין ←</a></nav>
-  </div>
-</header>
+<!--navigation-->
 <main id="main">
   <section class="hero-band" aria-labelledby="title">
     <div class="hero shell">
@@ -65,6 +58,11 @@
       </div>
     </div>
   </section>
+<section class="shell explore" aria-label="היכרות עם החטיבה">
+  <a href="/pedagogy"><div><img loading=lazy class="scene" src="/lab.webp" width="960" height="640" alt=""></div><span><strong>למידה וחקר</strong>איך הופכים שאלה לפרויקט?</span><b aria-hidden="true">←</b></a>
+  <a href="/faculty"><div><img loading=lazy class="scene" src="/mentor.webp" width="960" height="640" alt=""></div><span><strong>הצוות החינוכי</strong>מי ילווה את התלמידים?</span><b aria-hidden="true">←</b></a>
+  <a href="/parents"><div><img loading=lazy class="scene" src="/neighbors.webp" width="960" height="640" alt=""></div><span><strong>קהילת ההורים</strong>איך מצטרפים לעשייה?</span><b aria-hidden="true">←</b></a>
+</section>
   <section class="shell learning" aria-labelledby="learning-title">
     <h2 id="learning-title">איך הלמידה יכולה להיראות?</h2>
     <p class="learning-intro">לצד לימודי הליבה, התלמידים יוכלו לבחור נושאים שמסקרנים אותם ולהתקדם בעזרת חונכות אישית.</p>
@@ -99,7 +97,7 @@
   </section>
 </main>
 <footer class="shell footer">
-  <span>בית הספר הדמוקרטי בהרצליה</span>
+  <a href="https://www.democratic-herzliya.com/">אתר בית הספר הדמוקרטי בהרצליה ↗</a>
   <div class="footer-credit" lang="en" dir="ltr">
     <span>Built with care <span aria-hidden="true">♥︎</span></span>
     <a href="https://buildingis.art/">Building is Art</a>

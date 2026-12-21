@@ -211,3 +211,68 @@ details p { margin: .4rem 0; overflow-wrap: anywhere; }
  .community .form-card { animation:arrive .55s ease-out }
  @keyframes arrive { from { opacity:.4; transform:translateY(10px) } }
 }
+
+/* Shared navigation and illustrated sections */
+body { background:#fffbf3; --green:#153e32; --clay:#aa4025; --paper:#fffbf3 }
+body .site-header { position:relative; z-index:5; background:#fffbf3; border-bottom:1px solid #193d3017 }
+.mast,.mast nav { display:flex; align-items:center; justify-content:space-between; gap:1rem }
+.mast { padding-block:1rem }
+.mast nav { gap:clamp(.8rem,2vw,2rem) }
+.mast a { text-decoration:none; font-weight:700 }
+.mast nav a:not(.button) { padding:.55rem 0; color:var(--green) }
+.mast nav a:not(.button):is(:hover,[aria-current]) { color:var(--clay); box-shadow:inset 0 -2px var(--clay) }
+.menu-toggle { display:none }
+.welcome .hero-band { background:linear-gradient(155deg,#fffbf3 43%,#f6eedb) }
+.welcome .next-event { padding:.85rem 1rem; background:#e5efdf; border:none; border-radius:1.15rem; text-decoration:none }
+.welcome .next-event:hover { background:#d8e9d2 }
+.welcome .next-event svg { color:var(--green); width:30px }
+.scene { display:block; width:100%; height:auto; border-radius:1.5rem }
+.duo,.explore { display:grid; align-items:center; gap:clamp(1rem,4vw,4rem); grid-template-columns:1fr 1fr }
+.duo h1 { font-size:clamp(2.4rem,5vw,4.7rem) }
+.columns .scene { margin-bottom:1.65rem }
+.explore { padding-top:3rem; grid-template-columns:repeat(3,1fr); gap:1.4rem; align-items:stretch }
+.explore a,.form-card { background:#fff; box-shadow:0 10px 32px #243d3010; border:1px solid #25493320; border-radius:1.6rem }
+.explore a { display:grid; grid-template-columns:1fr auto; text-decoration:none; color:var(--green); align-items:center; padding:.5rem; gap:.8rem }
+.explore a div { grid-column:1/-1; overflow:hidden; border-radius:1.2rem }
+.explore .scene { border-radius:0 }
+.explore span { padding:0 .75rem .65rem; color:var(--muted) }
+.explore strong { display:block; font-size:1.4rem; line-height:1.45; color:var(--green) }
+.explore b { margin-left:.6rem; border-radius:50%; background:#f5edda; font-size:1.45rem; text-align:center; width:2.65rem; line-height:2.65rem }
+.explore a:hover b { color:white; background:var(--green) }
+.form-card .fields :is(input,select) { background:#fbfcfa; border:1px solid #aebeb6; border-radius:.8rem; min-height:48px }
+.form-card .fields :is(input,select):focus { outline:3px solid #c7e4d3; border-color:var(--green); background:white }
+.form-card button[type=submit] { width:100% }
+.agenda { background:#e7efde }
+.agenda time { display:inline-block; padding:.3rem .9rem; border-radius:1rem; background:#fff9ee; margin-bottom:.7rem }
+.join a { display:inline-block; padding:.65rem 1rem; border-radius:1.5rem; background:var(--green); color:white; text-decoration:none; font-weight:bold }
+.footer { margin-top:2rem; border-top:1px solid #ded5be; padding-block:2rem }
+@media(prefers-reduced-motion:no-preference){
+ .explore img { transition:transform .45s ease }
+ .explore a:hover img { transform:scale(1.045) }
+}
+@media(max-width:980px){
+ .mast { flex-wrap:wrap; padding-block:.7rem }
+ .menu-toggle:not([hidden]) { display:grid; align-content:center; justify-content:center; gap:6px; width:44px; height:44px; border:none; border-radius:50%; background:var(--green); cursor:pointer }
+ .menu-toggle span { width:20px; height:2px; background:white }
+ .menu-toggle[aria-expanded=true] span:first-child { transform:translateY(4px) rotate(45deg) }
+ .menu-toggle[aria-expanded=true] span:last-child { transform:translateY(-4px) rotate(-45deg) }
+ .menu-toggle:not([hidden])[aria-expanded=false]+nav { display:none }
+ .mast nav { width:100%; flex-direction:column; gap:.25rem; align-items:stretch; padding-bottom:.75rem }
+ .mast nav a { min-height:44px }
+ .explore { gap:.75rem }
+ .explore a { gap:.4rem }
+ .explore span { padding:.4rem; font-size:.93rem }
+ .explore strong { font-size:1.17rem }
+ .explore b { width:2rem; line-height:2rem; margin:0 }
+}
+@media(max-width:740px){
+ .duo,.explore { grid-template-columns:minmax(0,1fr) }
+ .explore { padding-top:1.5rem }
+ .explore a { grid-template-columns:30% 1fr auto; border-radius:1.2rem }
+ .explore a div { grid-column:auto; border-radius:.9rem }
+ .explore img { aspect-ratio:1.12; object-fit:cover }
+ .mast .brand { font-size:1rem; gap:.4rem }
+ .mast .brand small { font-size:.75rem }
+ .mast { gap:.4rem }
+ .welcome .next-event { gap:.65rem; font-size:.94rem }
+}

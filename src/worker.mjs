@@ -4,6 +4,7 @@ import assets from "./assets.mjs";
 const dataset = "9ad3862c-8391-4b2f-84a4-2d4c68625f4b";
 const noticeVersion = "community-contact-v1";
 const types = {
+  "/menu.js": "text/javascript",
   "/parents": "text/html",
   "/faculty": "text/html",
   "/calendar": "text/html",
@@ -24,6 +25,9 @@ const types = {
 };
 
 const imageTypes = {
+  "/lab.webp": "image/webp",
+  "/mentor.webp": "image/webp",
+  "/neighbors.webp": "image/webp",
   "/meadow.webp": "image/webp",
   "/school-garden.webp": "image/webp",
   "/school-round-table.webp": "image/webp",
