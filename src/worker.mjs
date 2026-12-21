@@ -1,14 +1,20 @@
+import { renderCommunity } from "./community.mjs";
 import assets from "./assets.mjs";
 
 const dataset = "9ad3862c-8391-4b2f-84a4-2d4c68625f4b";
-const noticeVersion = "2026-12-01-parent-id-deduplication";
+const noticeVersion = "community-contact-v1";
 const types = {
+  "/parents": "text/html",
+  "/faculty": "text/html",
+  "/calendar": "text/html",
   "/analytics.js": "text/javascript",
   "/": "text/html",
   "/pedagogy": "text/html",
   "/interest": "text/html",
   "/school-style-v14.css": "text/css",
   "/interest-form-v3.js": "text/javascript",
+  "/school-style-v15.css": "text/css",
+  "/interest-form-v4.js": "text/javascript",
   "/thanks": "text/html",
   "/thanks-v2.js": "text/javascript",
   "/llms.txt": "text/plain",
@@ -134,6 +140,25 @@ async function submit(request, url, env) {
   if (!await allow(env, request, "submit")) return json({ message: "ניסיונות שליחה רבים. אפשר לנסות שוב בעוד דקה." }, 429);
   const data = await readForm(request);
   if (!data || data.get("website")) return json({ message: "הטופס לא התקבל." }, 400);
+  const phone = text(data.get("phone")).replace(/[ ()-]/g, "");
+  const email = text(data.get("email"));
+  if ((!phone && !email) || (phone && !/^\+?[0-9]{9,15}$/.test(phone)) ||
+      (email && (email.length > 254 || !/^[^\s<>"'@]+@[^\s<>"'@]+\.[^\s<>"'@]+$/u.test(email)))) {
+    return json({ message: "יש להזין טלפון או דוא״ל ולוודא שכל הפרטים שהוזנו תקינים." }, 400);
+  }
+  if (url.pathname === "/api/parents") {
+    const parent = text(data.get("parent"));
+    const help = text(data.get("help"));
+    if (!parent || parent.length > 100 || help.length > 300 || data.get("consent") !== "yes")
+      return json({ message: "יש למלא שם ולאשר יצירת קשר." }, 400);
+    try {
+      await env.DB.prepare("INSERT INTO parent_group (parent, phone, email, help, notice_version) VALUES (?, ?, ?, ?, ?)")
+        .bind(parent, phone || null, email || null, help, noticeVersion).run();
+      return json({ message: "תודה! הבקשה להצטרפות התקבלה." });
+    } catch {
+      return json({ message: "הבקשה לא נשמרה. אפשר לנסות שוב." }, 503);
+    }
+  }
   const limits = { student: 100, grade: 5, city: 80, street: 100, house: 20, apartment: 20, parent: 100 };
   const values = Object.fromEntries(Object.keys(limits).map(name => [name, text(data.get(name))]));
   if (Object.entries(limits).some(([name, max]) => values[name].length > max || (name !== "apartment" && !values[name])) ||
@@ -149,12 +174,18 @@ async function submit(request, url, env) {
   ));
   const key = Array.from(new Uint8Array(fingerprint), byte => byte.toString(16).padStart(2, "0")).join("");
   try {
-    const result = await env.DB.prepare(
-      "INSERT INTO interest (fingerprint, student, grade, city, street, house, apartment, parent, notice_version, parent_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-    ).bind(key, ...Object.values(values), noticeVersion, parentId || null).run();
-    if (parentId && result.meta.changes === 0) {
-      return json({ message: "כבר התקבלה הבעת עניין עם הפרטים האלה." }, 409);
-    }
+    const fields = [key, ...Object.values(values), noticeVersion, parentId || null, phone || null, email || null];
+    // Record proposals before inserting, atomically. Never disclose matches or change signed records here.
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO interest_updates
+        (original_fingerprint, proposed_fingerprint, student, grade, city, street, house, apartment, parent, notice_version, parent_id, phone, email)
+        SELECT fingerprint, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM interest
+        WHERE parent_id = ? OR fingerprint = ? ORDER BY parent_id = ? DESC LIMIT 1`)
+        .bind(...fields, parentId || null, key, parentId || null),
+      env.DB.prepare(`INSERT INTO interest
+        (fingerprint, student, grade, city, street, house, apartment, parent, notice_version, parent_id, phone, email)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`).bind(...fields)
+    ]);
     if (request.headers.get("Sec-Fetch-Mode") === "navigate") {
       return respond(null, "text/html", 303, { location: "/thanks" });
     }
@@ -169,7 +200,7 @@ export default {
   async fetch(request, env, context) {
     const url = new URL(request.url);
     const route = url.pathname;
-    if (route === "/api/interest") return submit(request, url, env);
+    if (route === "/api/interest" || route === "/api/parents") return submit(request, url, env);
     if (route === "/api/streets" && request.method === "GET") return cityStreets(request, url, env, context);
 
     if (!["GET", "HEAD"].includes(request.method)) return respond("Method not allowed", "text/plain", 405, { allow: "GET, HEAD" });
@@ -184,6 +215,7 @@ export default {
     const headers = live ? {} : { "x-robots-tag": "noindex, nofollow" };
     const controller = accepting ? escapeHtml(env.DATA_CONTROLLER) : "";
     const replacements = {
+      ...(types[route] === "text/html" ? renderCommunity(escapeHtml) : {}),
       ORIGIN: escapeHtml(origin),
       ROBOTS: live ? "index, follow" : "noindex, nofollow",
       PREVIEW_HIDDEN: accepting ? "hidden" : "",
@@ -200,12 +232,13 @@ export default {
       return respond(request.method === "HEAD" ? null : robots, "text/plain", 200, headers);
     }
     if (route === "/sitemap.xml" && live) {
-      const sitemap = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + escapeHtml(origin) + '/</loc></url><url><loc>' + escapeHtml(origin) + '/pedagogy</loc></url></urlset>';
+      const sitemap = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + escapeHtml(origin) + '/</loc></url><url><loc>' + escapeHtml(origin) + '/pedagogy</loc></url>' +
+        ["/parents", "/calendar", "/faculty"].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
       return respond(request.method === "HEAD" ? null : sitemap, "application/xml", 200);
     }
     if (!Object.hasOwn(types, route)) return respond("לא נמצא", "text/plain", 404, headers);
     const source = assets[route].replace(/\{\{([A-Z_]+)\}\}/gu, (marker, name) => replacements[name] ?? marker);
-    if (route === "/school-style-v14.css" || route === "/interest-form-v3.js" || route === "/thanks-v2.js" || route === "/learning-motion.js" || route === "/form-growth.js") headers["cache-control"] = "public, max-age=300";
+    if (route === "/school-style-v15.css" || route === "/interest-form-v4.js" || route === "/thanks-v2.js" || route === "/learning-motion.js" || route === "/form-growth.js") headers["cache-control"] = "public, max-age=300";
     if (route === "/vendor/gsap-3.15.1.min.js") headers["cache-control"] = "public, max-age=31536000, immutable";
     return respond(request.method === "HEAD" ? null : source, types[route], 200, headers);
   },

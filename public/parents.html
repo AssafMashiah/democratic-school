@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>קהילת ההורים | חטיבה דמוקרטית בהרצליה</title>
+<meta property="og:title" content="קהילת ההורים | חטיבה דמוקרטית בהרצליה">
+<meta property="og:image" content="{{ORIGIN}}/og-school.jpg">
+<link rel="canonical" href="{{ORIGIN}}/parents">
+<meta name="robots" content="{{ROBOTS}}">
+<link rel="stylesheet" href="/school-style-v15.css">
+</head><body>
+<header class="site-header" id="top">
+  <div class="shell top expanded">
+    <a class="brand" href="/"><img src="/school-logo.webp" width="45" height="45" alt=""><span class="brand-wordmark">בית החינוך הדמוקרטי<small>ע״ש יאנוש קורצ׳אק, הרצליה</small></span></a>
+    <nav aria-label="ניווט בעמוד">
+      <a href="/pedagogy">הגישה הפדגוגית</a>
+    <a href="/faculty">הצוות</a> <a href="/parents">קהילת ההורים</a> <a href="/calendar">מפגשים ומצגות</a></nav>
+  </div>
+</header>
+<main class="shell community" id="main">
+<a href="/">עמוד הבית</a><h1>קהילת ההורים</h1><div class="columns"><section><h2>אסף משיח</h2>
+<p class="lead">אני פועל כהורה פרטי לקידום פתיחת החטיבה. רוצים לעזור בארגון מפגש, להפיץ את היוזמה או להציע רעיון?</p>
+<p>השאירו פרטים כדי להצטרף לקבוצת ההורים הפעילים. אצור איתכם קשר כדי לתאם את ההצטרפות ולעדכן מה עדיין חסר ואיפה אפשר לעזור.</p>
+<p>{{WHATSAPP}}</p><a href="/interest">לטופס הבעת עניין בחטיבה ←</a></section>
+<form class="form-card" id="parents-form" method="post" action="/api/parents">
+<h2>הצטרפות לקבוצה</h2>
+<p {{PREVIEW_HIDDEN}}>תצוגה מקדימה בלבד. השליחה אינה פעילה.</p>
+<div class="fields"><label class="wide">שם מלא<input name="parent" autocomplete="name" maxlength="100" required></label>
+<strong class="wide">איך נוכל ליצור איתכם קשר? יש למלא לפחות אחד מהשדות.</strong>
+<label>טלפון<input type="tel" name="phone" dir="ltr" maxlength="24" autocomplete="tel"></label>
+<label>דוא״ל<input type="email" name="email" dir="ltr" maxlength="254" autocomplete="email"></label>
+<label class="wide">במה תרצו לעזור? (רשות)<input name="help" maxlength="300"></label></div>
+<label class="consent"><input type="checkbox" name="consent" value="yes" required><span>אני מסכים/ה שאסף משיח ישמור את פרטיי ויפנה אליי לצורך הצטרפות לקבוצה ותיאום פעילות ההורים.</span></label>
+<p {{PREVIEW_HIDDEN}}>לתיקון או למחיקת פרטים <a href="mailto:{{CONTACT}}">{{CONTACT}}</a></p>
+<button class="button" {{SUBMIT_DISABLED}}>שליחת בקשה ←</button>
+<p id="form-result" role="status" tabindex="-1"></p></form></div>
+<script type="module" src="/interest-form-v4.js"></script>
+</main>
+<footer class="shell footer">
+  <span>בית הספר הדמוקרטי בהרצליה</span>
+  <div class="footer-credit" lang="en" dir="ltr">
+    <span>Built with care <span aria-hidden="true">♥︎</span></span>
+    <a href="https://buildingis.art/">Building is Art</a>
+    <a href="https://thriv.es/">thriv.es</a>
+    <a href="https://www.sharpthought.app/">Sharp Thought</a>
+  </div>
+  <a href="#top">חזרה לראש העמוד ↑</a>
+</footer>
+</body>
+</html>

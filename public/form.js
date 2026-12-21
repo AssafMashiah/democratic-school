@@ -1,10 +1,11 @@
-const form = document.querySelector("#interest-form");
+const form = document.querySelector("#interest-form, #parents-form");
 const city = document.querySelector("#city");
 const street = document.querySelector("#street");
 const list = document.querySelector("#streets");
 const helper = document.querySelector("#street-help");
 const button = form.querySelector("button");
 const result = document.querySelector("#form-result");
+if (city) {
 const cache = new Map();
 const initialHelp = helper.textContent;
 let choices = [];
@@ -114,6 +115,17 @@ form.addEventListener("keydown", event => {
   next.focus();
 });
 
+}
+
+const { phone, email } = form.elements;
+function checkContact() {
+  const number = phone.value.replace(/[ ()-]/g, "");
+  phone.setCustomValidity(number ? (/^\+?[0-9]{9,15}$/.test(number) ? "" : "יש להזין מספר טלפון תקין") :
+    email.value ? "" : "יש למלא טלפון או דוא״ל");
+}
+form.addEventListener("input", checkContact);
+checkContact();
+
 form.addEventListener("submit", async event => {
   event.preventDefault();
   if (button.disabled) return;
@@ -122,7 +134,12 @@ form.addEventListener("submit", async event => {
   try {
     const response = await fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)) });
     if (response.ok) {
-      window.location.replace("/thanks");
+      if (city) window.location.replace("/thanks");
+      else {
+        result.textContent = (await response.json()).message;
+        form.reset();
+        checkContact();
+      }
       return;
     }
     const body = await response.json();

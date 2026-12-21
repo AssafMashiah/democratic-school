@@ -154,3 +154,18 @@ details p { margin: .4rem 0; overflow-wrap: anywhere; }
 .answers summary:hover {text-decoration:underline}
 .answers p {max-width:58ch;margin:0 0 1.2rem}
 @media(max-width:680px){.family-guide{grid-template-columns:1fr;gap:.75rem}}
+
+.expanded nav a, .community a { text-underline-offset: .25em; }
+.next-event { display:block; width:fit-content; margin:1.2rem 0; padding-inline-start:1rem; border-inline-start:4px solid var(--clay); color:var(--green); font-weight:bold; text-decoration:none; }
+.next-event:hover { text-decoration:underline; }
+.community { padding-block:clamp(2rem,6vw,5rem); overflow-wrap:anywhere; }
+.community h1 { margin:1.5rem 0 3rem; color:var(--green); }
+.community h2 { font-size:clamp(1.6rem,3vw,2.3rem); }
+.columns { display:grid; grid-template-columns:1fr 1.2fr; gap:clamp(2rem,6vw,5rem); align-items:start; }
+.community article { border-top:1px solid var(--line); padding-block:1rem; }
+.community time { color:var(--clay-dark); font-weight:bold; }
+@media(max-width:850px) {
+  .top.expanded { display:flex; flex-direction:column; align-items:start; }
+  .expanded nav { gap:.45rem 1rem; font-size:.94rem; }
+  .columns { grid-template-columns:minmax(0,1fr); }
+}
