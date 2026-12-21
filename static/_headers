@@ -1,0 +1,10 @@
+/downloads/*
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=3600
+
+/downloads/*.potx
+  Content-Type: application/vnd.openxmlformats-officedocument.presentationml.template
+  Content-Disposition: attachment
