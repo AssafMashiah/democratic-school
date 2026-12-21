@@ -1,4 +1,10 @@
+// Production: the top-level config deploys the `school-landing` Worker (hertzel.co.il).
+// Cloudflare Workers Builds deploys it automatically on every push to `main`.
+// Dev: `env.dev` deploys a separate `school-landing-dev` Worker with its own empty D1
+// database, from the `dev` branch via .github/workflows/deploy-dev.yml.
+// Bindings, vars and rate limits are NOT inherited by environments: keep both blocks in step.
 {
+  "$schema": "node_modules/wrangler/config-schema.json",
   "name": "school-landing",
   "main": "src/worker.mjs",
   "compatibility_date": "2026-12-01",
@@ -11,7 +17,8 @@
   "d1_databases": [{
     "binding": "DB",
     "database_name": "school-landing-interest",
-    "database_id": "482939a2-7127-43b2-a879-2403434d7485"
+    "database_id": "482939a2-7127-43b2-a879-2403434d7485",
+    "migrations_dir": "migrations"
   }],
   "ratelimits": [{
     "name": "PUBLIC_RATE",
@@ -22,5 +29,29 @@
     "enabled": true,
     "logs": { "enabled": true, "invocation_logs": false },
     "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  },
+  "env": {
+    "dev": {
+      "name": "school-landing-dev",
+      "workers_dev": true,
+      "preview_urls": false,
+      // No PUBLIC_SITE_ORIGIN: dev pages are always served with noindex.
+      "vars": {},
+      "d1_databases": [{
+        "binding": "DB",
+        "database_name": "school-landing-interest-dev",
+        "database_id": "03a1efbd-e2a8-4bb0-8edc-76b7e843011d",
+        "migrations_dir": "migrations"
+      }],
+      "ratelimits": [{
+        "name": "PUBLIC_RATE",
+        "namespace_id": "1002",
+        "simple": { "limit": 12, "period": 60 }
+      }],
+      "observability": {
+        "enabled": true,
+        "logs": { "enabled": true, "invocation_logs": false }
+      }
+    }
   }
 }

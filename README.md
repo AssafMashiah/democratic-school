@@ -35,7 +35,7 @@ The deployed Worker uses `src/worker.mjs` as its entry point and loads `src/asse
 
 Cloudflare serves the site and D1 stores submissions. Anonymous landing-page views go to the sharpthought.app PostHog project. Analytics excludes the interest form, query strings and submission data.
 
-Push to `main` to deploy the `school-landing` Worker. The canonical domain is https://hertzel.co.il/. The same application serves https://school.buildingis.art/ and the www hostname. Wrangler builds the asset module before deployment. Production secrets stay in Cloudflare.
+Merging to `main` deploys the `school-landing` Worker through Cloudflare Workers Builds. Merging to `dev` deploys a separate `school-landing-dev` Worker with its own test database. Run `npm ci && npm test` before opening a pull request. CI runs the same checks. See [AGENTS.md](AGENTS.md) for the deployment flow and the rules that protect stored data. The canonical domain is https://hertzel.co.il/. The same application serves https://school.buildingis.art/ and the www hostname. Wrangler builds the asset module before deployment. Production secrets stay in Cloudflare.
 
 The form uses a typed parent signature and consent checkbox. It accepts a nine-digit parent national ID if supplied and stores it with the expression of interest. The student’s national ID is not collected. Street suggestions use the Population and Immigration Authority’s public street directory. The lookup sends only the locality name to the directory. Street, house number and other details are sent to the Worker only when the parent submits. If the directory is unavailable, street entry continues manually.
 
@@ -47,4 +47,4 @@ Edit src/community.mjs and rebuild with node src/build.mjs. Set whatsapp to the 
 `{ title: "מפגש לדוגמה", start: "2030-01-12T18:00:00+02:00", location: "הרצליה" }`.
 Use the offset for that date. Timed events disappear at their start time. Use YYYY-MM-DD for dates without a time. These stay visible through the end of the day in Israel. Add public slide or planning links to materials with title, url and detail. Use trusted HTTPS or site-relative URLs only.
 
-Apply 0004_community.sql before enabling the updated forms. Both forms require phone or email. Review parent_group separately. Repeated parent IDs or matching student fingerprints go to interest_updates. Verify the requester independently against the original record before manually applying corrections. Do not count proposals as signatures. Run node src/community.test.mjs after building (Node 24).
+Apply 0004_community.sql before enabling the updated forms. Both forms require phone or email. Review parent_group separately. Repeated parent IDs or matching student fingerprints go to interest_updates. Verify the requester independently against the original record before manually applying corrections. Do not count proposals as signatures. Run `npm test` (Node 24) to build and run all checks.
