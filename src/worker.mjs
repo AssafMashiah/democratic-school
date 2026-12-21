@@ -4,6 +4,7 @@ import assets from "./assets.mjs";
 const dataset = "9ad3862c-8391-4b2f-84a4-2d4c68625f4b";
 const noticeVersion = "community-contact-v1";
 const types = {
+  "/events/2026-12-27": "text/html",
   "/menu.js": "text/javascript",
   "/parents": "text/html",
   "/faculty": "text/html",
@@ -25,6 +26,7 @@ const types = {
 };
 
 const imageTypes = {
+  "/families.webp": "image/webp",
   "/lab.webp": "image/webp",
   "/mentor.webp": "image/webp",
   "/neighbors.webp": "image/webp",
@@ -247,7 +249,7 @@ export default {
     }
     if (route === "/sitemap.xml" && live) {
       const sitemap = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + escapeHtml(origin) + '/</loc></url><url><loc>' + escapeHtml(origin) + '/pedagogy</loc></url>' +
-        ["/parents", "/calendar", "/faculty"].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
+        ["/parents", "/calendar", "/faculty", "/events/2026-12-27"].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
       return respond(request.method === "HEAD" ? null : sitemap, "application/xml", 200);
     }
     if (!Object.hasOwn(types, route)) return respond("לא נמצא", "text/plain", 404, headers);

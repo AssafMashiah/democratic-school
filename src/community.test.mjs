@@ -45,3 +45,14 @@ const at = iso => renderCommunity(x=>x, dated, Date.parse(iso)).NEXT;
 assert.match(at('2026-12-27T21:59:59Z'), /Reveal/);
 assert.doesNotMatch(at('2026-12-27T21:59:59Z'), /\d+:\d+/);
 assert.doesNotMatch(at('2026-12-27T22:00:00Z'), /Reveal/);
+
+const reveal = renderCommunity(x=>x, undefined, Date.parse('2026-12-27T19:00:00Z'));
+assert.equal(reveal.NEXT_URL, '/events/2026-12-27');
+assert.ok(reveal.EVENTS.includes(reveal.NEXT_URL));
+assert.equal(renderCommunity(x=>x, undefined, Date.parse('2026-12-27T22:00:00Z')).NEXT_URL, '/calendar');
+const invitation = await worker.fetch(new Request(origin + reveal.NEXT_URL), env);
+assert.equal(invitation.status, 200);
+const html = await invitation.text();
+assert.doesNotMatch(html, /{{[A-Z_]+}}/);
+assert.equal(html.match(/<li>/g).length, 5);
+assert.match(html, /ז׳בוטינסקי 29/);
