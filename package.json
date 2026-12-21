@@ -9,9 +9,19 @@
     "deploy:dev": "wrangler d1 migrations apply DB --env dev --remote && wrangler deploy --config wrangler.jsonc --env dev"
   },
   "devDependencies": {
+    "@slidev/cli": "53.5.2",
+    "@slidev/theme-default": "0.25.0",
     "wrangler": "4.176.1"
   },
   "engines": {
     "node": ">=22.13"
+  },
+  "overrides": {
+    "pptxgenjs": {
+      "image-size": "2.4.0"
+    },
+    "monaco-editor": {
+      "dompurify": "3.5.2"
+    }
   }
 }

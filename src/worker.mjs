@@ -1,9 +1,12 @@
 import { renderCommunity } from "./community.mjs";
+import { committees } from "./committees.mjs";
 import assets from "./assets.mjs";
 
 const dataset = "9ad3862c-8391-4b2f-84a4-2d4c68625f4b";
 const noticeVersion = "community-contact-v1";
 const types = {
+  "/slides": "text/html",
+  "/slides.js": "text/javascript",
   "/events/2026-12-27": "text/html",
   "/menu.js": "text/javascript",
   "/parents": "text/html",
@@ -26,6 +29,8 @@ const types = {
 };
 
 const imageTypes = {
+  "/presentation.webp": "image/webp",
+  "/sapling.webp": "image/webp",
   "/families.webp": "image/webp",
   "/lab.webp": "image/webp",
   "/mentor.webp": "image/webp",
@@ -164,12 +169,15 @@ async function submit(request, url, env) {
   }
   if (url.pathname === "/api/parents") {
     const parent = text(data.get("parent"));
+    const selected = new Set(data.getAll("committee"));
+    const names = committees.filter(([id]) => selected.has(id)).map(([, name]) => name);
+    if (names.length !== selected.size) return json({ message: "יש לבחור ועדה מהרשימה." }, 400);
     const help = text(data.get("help"));
     if (!parent || parent.length > 100 || help.length > 300 || data.get("consent") !== "yes")
       return json({ message: "יש למלא שם ולאשר יצירת קשר." }, 400);
     try {
       await env.DB.prepare("INSERT INTO parent_group (parent, phone, email, help, notice_version) VALUES (?, ?, ?, ?, ?)")
-        .bind(parent, phone || null, email || null, help, noticeVersion).run();
+        .bind(parent, phone || null, email || null, [...names, help].filter(Boolean).join("\n"), noticeVersion).run();
       return json({ message: "תודה! הבקשה להצטרפות התקבלה." });
     } catch {
       return json({ message: "הבקשה לא נשמרה. אפשר לנסות שוב." }, 503);
@@ -220,9 +228,20 @@ export default {
     if (route === "/api/streets" && request.method === "GET") return cityStreets(request, url, env, context);
 
     if (!["GET", "HEAD"].includes(request.method)) return respond("Method not allowed", "text/plain", 405, { allow: "GET, HEAD" });
-    if (Object.hasOwn(imageTypes, route)) {
+    if (route.startsWith("/deck/") && Object.hasOwn(assets, route) && !route.endsWith(".webp")) {
+      const body = request.method === "HEAD" ? null : assets[route];
+      if (route === "/deck/") {
+        return respond(body, "text/html", 200, {
+          "x-frame-options": "SAMEORIGIN",
+          "x-robots-tag": "noindex",
+          "content-security-policy": "default-src 'self'; style-src-elem 'self' 'sha256-skqujXORqzxt1aE0NNXxujEanPTX6raoqSscTV/Ww/Y=' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='; img-src 'self' data:; object-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+        });
+      }
+      return respond(body, route.endsWith(".css") ? "text/css" : "text/javascript");
+    }
+    if (Object.hasOwn(imageTypes, route) || (route.startsWith("/deck/") && route.endsWith(".webp") && Object.hasOwn(assets, route))) {
       const picture = request.method === "HEAD" ? null : Uint8Array.from(atob(assets[route]), char => char.charCodeAt(0));
-      return new Response(picture, { headers: { ...securityHeaders, "content-type": imageTypes[route], "cache-control": "public, max-age=86400" } });
+      return new Response(picture, { headers: { ...securityHeaders, "content-type": imageTypes[route] || "image/webp", "cache-control": "public, max-age=86400" } });
     }
     const configuredOrigin = env.PUBLIC_SITE_ORIGIN || env.SITE_ORIGIN;
     const origin = configuredOrigin || url.origin;
@@ -232,6 +251,9 @@ export default {
     const controller = accepting ? escapeHtml(env.DATA_CONTROLLER) : "";
     const replacements = {
       ...(types[route] === "text/html" ? renderCommunity(escapeHtml) : {}),
+      COMMITTEES: route === "/parents" ? committees.map(([id, name, description]) =>
+        '<label><input type="checkbox" name="committee" value="' + escapeHtml(id) +
+        '"><span><strong>' + escapeHtml(name) + '</strong>' + escapeHtml(description) + '</span></label>').join("") : "",
       ORIGIN: escapeHtml(origin),
       ROBOTS: live ? "index, follow" : "noindex, nofollow",
       PREVIEW_HIDDEN: accepting ? "hidden" : "",
@@ -249,7 +271,7 @@ export default {
     }
     if (route === "/sitemap.xml" && live) {
       const sitemap = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + escapeHtml(origin) + '/</loc></url><url><loc>' + escapeHtml(origin) + '/pedagogy</loc></url>' +
-        ["/parents", "/calendar", "/faculty", "/events/2026-12-27"].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
+        ["/slides", "/parents", "/calendar", "/faculty", "/events/2026-12-27"].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
       return respond(request.method === "HEAD" ? null : sitemap, "application/xml", 200);
     }
     if (!Object.hasOwn(types, route)) return respond("לא נמצא", "text/plain", 404, headers);

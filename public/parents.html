@@ -2,13 +2,14 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="/school-logo.webp">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>קהילת ההורים | חטיבה דמוקרטית בהרצליה</title>
 <meta property="og:title" content="קהילת ההורים | חטיבה דמוקרטית בהרצליה">
 <meta property="og:image" content="{{ORIGIN}}/og-school.jpg">
 <link rel="canonical" href="{{ORIGIN}}/parents">
 <meta name="robots" content="{{ROBOTS}}">
-<link rel="stylesheet" href="/school-style-v15.css?rev=sticky-event">
+<link rel="stylesheet" href="/school-style-v15.css?rev=slides">
 </head><body>
 <!--navigation-->
 <main class="shell community" id="main">
@@ -18,6 +19,11 @@
 <p>{{WHATSAPP}}</p><a href="/interest">לטופס הבעת עניין בחטיבה ←</a></section>
 <form class="form-card" id="parents-form" method="post" action="/api/parents">
 <h2>הצטרפות לקבוצה</h2>
+<fieldset class="committees">
+  <legend>באילו ועדות תרצו לקחת חלק?</legend>
+  <p>אפשר לבחור כמה ועדות או להשאיר את הבחירה להמשך.</p>
+  {{COMMITTEES}}
+</fieldset>
 <p {{PREVIEW_HIDDEN}}>תצוגה מקדימה בלבד. השליחה אינה פעילה.</p>
 <div class="fields"><label class="wide">שם מלא<input name="parent" autocomplete="name" maxlength="100" required></label>
 <strong class="wide">איך נוכל ליצור איתכם קשר? יש למלא לפחות אחד מהשדות.</strong>

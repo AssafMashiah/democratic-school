@@ -48,3 +48,9 @@ Edit src/community.mjs and rebuild with node src/build.mjs. Set whatsapp to the 
 Use the offset for that date. Timed events disappear at their start time. Use YYYY-MM-DD for dates without a time. These stay visible through the end of the day in Israel. Add public slide or planning links to materials with title, url and detail. Use trusted HTTPS or site-relative URLs only.
 
 Apply 0004_community.sql before enabling the updated forms. Both forms require phone or email. Review parent_group separately. Repeated parent IDs or matching student fingerprints go to interest_updates. Verify the requester independently against the original record before manually applying corrections. Do not count proposals as signatures. Run `npm test` (Node 24) to build and run all checks.
+
+## Slides and parent committees
+
+The build runs Slidev in deck/ with local fonts and hash navigation. Run npm ci before npm test. Edit deck/slides.md and the rendered WebP slides in deck/public/ together with the accessible Hebrew transcript in public/slides.html. Only the same-origin player at /deck/ permits framing. After upgrading Slidev check the player in Chrome for CSP violations, including the two pinned style hashes. The dependency overrides select patched versions for build-time export and editor dependencies.
+
+The optional parent committee choices are defined in src/committees.mjs. The server validates choice IDs and stores the selected Hebrew names as separate lines before the free-text note in parent_group.help. No new database fields are required.
