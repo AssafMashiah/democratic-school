@@ -56,3 +56,24 @@ const html = await invitation.text();
 assert.doesNotMatch(html, /{{[A-Z_]+}}/);
 assert.equal(html.match(/<li>/g).length, 5);
 assert.match(html, /ז׳בוטינסקי 29/);
+
+const volunteer = new URLSearchParams({parent:'Volunteer',email:'v@example.org',consent:'yes',help:'Test'});
+volunteer.append('committee','systems');
+volunteer.append('committee','assessment');
+const sendVolunteer = () => worker.fetch(new Request(origin+'/api/parents',{
+  method:'POST',headers:{Origin:origin},body:volunteer
+}),env);
+assert.equal((await sendVolunteer()).status,200);
+assert.equal(db.prepare("SELECT help FROM parent_group WHERE parent='Volunteer'").get().help,
+  'ועדת מערכות ותהליכים ארגוניים\nועדת הוראה והערכה בעידן ה-AI\nTest');
+volunteer.append('committee','invalid');
+assert.equal((await sendVolunteer()).status,400);
+for (const path of ['/slides','/deck/','/deck/p01.webp','/deck/p10.webp','/presentation.webp','/sapling.webp']) {
+  const response = await worker.fetch(new Request(origin+path),env);
+  assert.equal(response.status,200,path);
+  if (path==='/deck/') {
+    assert.equal(response.headers.get('x-frame-options'),'SAMEORIGIN');
+    assert.doesNotMatch(response.headers.get('content-security-policy'),/unsafe-inline|unsafe-eval/);
+    assert.match(await response.text(),/slidev:version/);
+  }
+}

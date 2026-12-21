@@ -291,3 +291,20 @@ body .site-header { position:sticky; top:0; z-index:10; background:#fffbf3; bord
 .questions li::marker { color:var(--clay) }
 .questions h2 { color:var(--green); text-wrap:balance }
 @media(max-width:850px){.event-info { grid-template-columns:1fr; gap:1rem }}
+
+.slide-page { max-width:1020px; padding-block:2rem }
+.slide-page h1 { font-size:clamp(1.75rem,4vw,3rem); margin:1.25rem 0; color:var(--green) }
+.slide-page iframe { display:block; width:100%; aspect-ratio:16/9; border:0; border-radius:1rem; background:#0a1326 }
+.controls { display:flex; align-items:center; justify-content:center; gap:1rem; flex-wrap:wrap; margin-block:1rem }
+.controls button { min-height:44px; background:var(--green); color:white; border:0; border-radius:2rem; padding:.5rem 1rem; font:inherit; cursor:pointer }
+.controls button:disabled { opacity:.5; cursor:default }
+.controls a { margin-inline-start:auto }
+.slide-page details { margin-block:1.5rem; padding:1rem; background:white; border-radius:1rem }
+.slide-page details section { padding-block:1rem; border-bottom:1px solid var(--line) }
+.committees { border:0; margin:0 0 1.5rem; padding:0; min-width:0 }
+.committees legend { font-weight:bold; font-size:1.15rem }
+.committees label { display:flex; gap:.75rem; padding:1rem; border:1px solid var(--line); border-radius:1rem; cursor:pointer; margin-top:.65rem; align-items:flex-start; font-weight:400 }
+.committees label:has(:checked) { background:#e8efde; border-color:var(--green) }
+.committees input { width:1.2rem; height:1.2rem; margin:.15rem 0; flex:none; accent-color:var(--green) }
+.committees strong { display:block; color:var(--green); margin-bottom:.25rem }
+@media(max-width:600px){.controls { gap:.5rem }.controls a { width:100%; text-align:center }.controls button { padding-inline:.65rem }}
