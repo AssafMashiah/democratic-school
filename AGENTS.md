@@ -16,7 +16,7 @@ The site collects **real family data** (parent names, national IDs, addresses, p
 
 ```sh
 npm ci                 # install the pinned wrangler
-npm test               # build + community tests + security tests + migration safety check
+npm test               # build + community, security and admin tests + migration safety check
 npm run preview        # http://127.0.0.1:8788 (never stores submissions)
 ```
 
@@ -77,22 +77,31 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 
 ## Security requirements
 
-- Secrets (`ACCEPT_SUBMISSIONS`, `DATA_CONTROLLER`, `SCHOOL_CONTACT`, `SITE_ORIGIN`) live only in Cloudflare (`wrangler secret put`, per environment). `keep_vars: true` keeps dashboard values across deploys. Never commit `.dev.vars`, `.env` or tokens.
+- Secrets (`ACCEPT_SUBMISSIONS`, `ADMIN_USERS`, `DATA_CONTROLLER`, `SCHOOL_CONTACT`, `SITE_ORIGIN`) live only in Cloudflare (`wrangler secret put`, per environment). `keep_vars: true` keeps dashboard values across deploys. Never commit `.dev.vars`, `.env` or tokens.
 - Submissions are accepted only when the request `Origin` matches a configured site origin, the content type is form-encoded, the body is ≤ 8 KB, the honeypot is empty, the rate limit allows it, and all production switches are set. Keep every one of these checks. `src/security.test.mjs` covers them.
 - Always use D1 prepared statements with `.bind()`. Never build SQL from strings.
 - HTML-escape every dynamic value (`escapeHtml`). Community links must be `https://` or site-relative.
 - Keep the CSP strict: no `unsafe-inline` or `unsafe-eval`, no new third-party origins without the owner's approval. Scripts are self-hosted (`public/vendor/`).
-- There is no public read or export endpoint, and there must not be one. Any admin or reporting feature must sit behind Cloudflare Access (see below).
+- There is no public read or export endpoint, and there must not be one. Any admin or reporting feature must sit behind the admin sign-in (see below).
 - Analytics: only the anonymous PostHog pageview in `public/analytics.js`. Never on the interest form, never with form data or query strings.
 - GitHub Actions are pinned to commit SHAs, use `permissions: contents: read` by default and `persist-credentials: false`. Never interpolate untrusted input (PR titles, branch names) into `run:` scripts.
 - Dependabot (`.github/dependabot.yml`) opens weekly PRs for npm and Actions against `main`. They go through CI and the owner's review like any other change.
 - Report vulnerabilities privately. See `SECURITY.md`.
 
-## Admin interface status
+## Admin pages and event registration
 
-There is no admin interface yet. Staff read submissions in the Cloudflare D1 console (see README). If one is built, the agreed shape is:
+`/admin` manages events and their registrations (`src/admin.mjs`). `src/events.mjs` shows events on the site and takes registrations.
 
-- Routes under `/admin` on the same Worker, protected by **Cloudflare Access** (Zero Trust, email allow-list). The Worker must also verify the `Cf-Access-Jwt-Assertion` JWT against the team's JWKS and audience, and refuse with 403 without it, so a misconfigured Access policy fails closed.
-- Read-only by default: totals by city and grade, and lists of `interest`, `parent_group` and `interest_updates` with national IDs masked. CSV export only for allow-listed admins, with `cache-control: no-store`.
-- Any write action (for example applying an `interest_updates` correction) needs a separate confirmation, a POST with an Origin check, and an audit row in a new additive table.
-- Build and verify it on `dev` first, with Access configured for the dev hostname.
+- **Sign-in** uses the owner's auth service, chosen by the owner in place of Cloudflare Access: project `democratic_school` on `auth.buildingis.art` for production and `democratic_school_dev` on `auth-dev.buildingis.art` for dev. `AUTH_URL` and `AUTH_PROJECT_ID` are in `wrangler.jsonc`.
+- **Anyone can create an account at the service, so an account is not access.** Only the account ids in the `ADMIN_USERS` secret (comma-separated, per environment) get in. Match by id and never by email address. An empty secret lets nobody in.
+- The Worker asks the service who the token belongs to on every request. Passwords go from the browser to the service and never through the Worker.
+- Every POST under `/admin` checks the `Origin`. Every change and every CSV export writes a row to `admin_audit`. Deleting needs a ticked confirmation.
+- `event_registrations` holds personal data. Treat it like `interest`: no public read, no copies in issues, logs or fixtures.
+- `interest`, `parent_group` and `interest_updates` are not in the admin. If they are added, keep them read-only, mask national IDs, and use the same sign-in and audit log.
+
+To add an admin: they open `/admin`, create an account and send the id that the page shows. The owner puts all ids in the secret, which replaces the earlier value:
+
+```sh
+npx wrangler secret put ADMIN_USERS --env dev   # dev
+npx wrangler secret put ADMIN_USERS --env=""    # production
+```

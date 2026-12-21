@@ -1,0 +1,166 @@
+// Events, registration and the admin pages, against an in-memory database and a stand-in auth service.
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { readdirSync, readFileSync } from "node:fs";
+import worker from "./worker.mjs";
+import { israelStart } from "./events.mjs";
+
+const db = new DatabaseSync(":memory:");
+for (const file of readdirSync("migrations").sort()) db.exec(readFileSync("migrations/" + file, "utf8"));
+const statement = sql => ({
+  bind: (...args) => ({
+    run: () => {
+      const { changes, lastInsertRowid } = db.prepare(sql).run(...args);
+      return { meta: { changes, last_row_id: lastInsertRowid } };
+    },
+    all: () => ({ results: db.prepare(sql).all(...args) }),
+    first: () => db.prepare(sql).get(...args) ?? null,
+  }),
+});
+const origin = "https://example.org";
+const auth = "https://auth.example.org";
+const env = {
+  SITE_ORIGIN: origin, ACCEPT_SUBMISSIONS: "true", DATA_CONTROLLER: "Test", SCHOOL_CONTACT: "a@example.org",
+  PUBLIC_RATE: { limit: () => ({ success: true }) },
+  AUTH_URL: auth, AUTH_PROJECT_ID: "school", ADMIN_USERS: "admin-1, admin-2",
+  DB: { prepare: statement, batch: statements => statements.map(s => s.run()) },
+};
+const count = table => db.prepare(`SELECT count(*) n FROM ${table}`).get().n;
+
+let outage = false;
+const users = { good: { id: "admin-1", email: "admin@example.org" }, stranger: { id: "someone", email: "s@example.org" } };
+globalThis.fetch = async (address, init = {}) => {
+  assert.ok(String(address).startsWith(auth + "/api/auth/school/"), "unexpected request to " + address);
+  if (outage) return new Response("down", { status: 502 });
+  const path = String(address).slice((auth + "/api/auth/school").length);
+  const answer = data => data ? Response.json({ success: true, data }) : Response.json({ success: false }, { status: 401 });
+  if (path === "/me") return answer(users[init.headers.authorization.slice(7)]);
+  if (path === "/refresh") return answer(JSON.parse(init.body).refreshToken === "refresh-1" && { accessToken: "good", refreshToken: "refresh-2" });
+  return answer(path === "/logout" && {});
+};
+const signedIn = token => ({ Cookie: "__Host-admin_access=" + token });
+const get = (path, headers = signedIn("good"), environment = env) => worker.fetch(new Request(origin + path, { headers }), environment, {});
+const post = (path, body, headers = signedIn("good"), environment = env) => worker.fetch(new Request(origin + path, {
+  method: "POST", headers: { Origin: origin, ...headers }, body: new URLSearchParams(body),
+}), environment, {});
+
+// Israel's offset follows the date.
+assert.equal(israelStart("2030-01-12", "18:00"), "2030-01-12T18:00:00+02:00");
+assert.equal(israelStart("2030-07-12", "18:00"), "2030-07-12T18:00:00+03:00");
+assert.equal(israelStart("2030-01-12", null), "2030-01-12");
+
+// Nobody gets in without an approved account, and nothing is read or written on the way.
+const meeting = { title: "מפגש <b>", event_date: "2099-01-12", event_time: "18:00", location: "Here", details: "One\nTwo", published: "1", registration_open: "1", capacity: "3" };
+const guarded = ["/admin", "/admin/events/new", "/admin/events/1", "/admin/events/1/registrations.csv"];
+for (const path of guarded) {
+  assert.equal((await get(path, {})).status, 401, path);
+  assert.equal((await get(path, signedIn("forged"))).status, 401, path);
+  assert.equal((await get(path, signedIn("stranger"))).status, 403, path);
+  assert.equal((await get(path, signedIn("good"), { ...env, ADMIN_USERS: undefined })).status, 403, path);
+  assert.equal((await get(path, signedIn("good"), { ...env, AUTH_URL: undefined })).status, 503, path);
+}
+for (const headers of [{}, signedIn("stranger"), { ...signedIn("good"), Origin: "https://evil.example" }, { ...signedIn("good"), Origin: "null" }]) {
+  assert.ok((await post("/admin/events", meeting, headers)).status >= 401);
+  assert.ok((await post("/admin/events/1/delete", { confirm: "yes" }, headers)).status >= 401);
+}
+outage = true;
+const down = await get("/admin");
+assert.equal(down.status, 503);
+assert.equal(down.headers.get("set-cookie"), null, "an outage must not sign anybody out");
+outage = false;
+assert.equal(count("events"), 1);
+assert.equal(count("admin_audit"), 0);
+
+// The session is exchanged at the service and kept in cookies that scripts cannot read.
+const session = (refreshToken, from = origin) => worker.fetch(new Request(origin + "/admin/session", {
+  method: "POST", headers: { Origin: from, "Content-Type": "application/json" }, body: JSON.stringify({ refreshToken }),
+}), env, {});
+assert.equal((await session("made-up")).status, 401);
+assert.equal((await session("refresh-1", "https://evil.example")).status, 403);
+const started = await session("refresh-1");
+assert.equal(started.status, 200);
+assert.equal(started.headers.getSetCookie().length, 2);
+for (const line of started.headers.getSetCookie()) assert.match(line, /^__Host-.*; Path=\/; .*HttpOnly; Secure; SameSite=Lax$/);
+const renewed = await get("/admin", { Cookie: "__Host-admin_access=old; __Host-admin_refresh=refresh-1" });
+assert.equal(renewed.status, 200);
+assert.match(renewed.headers.getSetCookie().join(), /refresh-2/);
+assert.match((await post("/admin/sign-out", {})).headers.getSetCookie().join(), /admin_refresh=; Path=\/; Max-Age=0/);
+
+// Admin pages: strict headers, and only the sign-in service is added to the policy.
+const dashboard = await get("/admin");
+assert.equal(dashboard.headers.get("cache-control"), "no-store");
+assert.match(dashboard.headers.get("x-robots-tag"), /noindex/);
+assert.match(dashboard.headers.get("content-security-policy"), /connect-src 'self' https:\/\/auth\.example\.org;/);
+assert.doesNotMatch(dashboard.headers.get("content-security-policy"), /unsafe-inline|unsafe-eval|posthog/);
+for (const path of ["/confirm-email", "/reset-password"]) assert.equal((await get(path, {})).status, 200);
+
+// Create an event. It shows up on the site, escaped, with its own page.
+for (const wrong of [{ title: "" }, { event_date: "2099-02-30" }, { event_time: "25:00" }, { capacity: "0" }, { capacity: "x" }]) {
+  assert.equal((await post("/admin/events", { ...meeting, ...wrong })).status, 400, JSON.stringify(wrong));
+}
+const created = await post("/admin/events", meeting);
+assert.equal(created.status, 303);
+assert.equal(created.headers.get("location"), "/admin/events/2?saved=1");
+assert.equal((await get("/admin/events/2")).status, 200);
+const calendar = await (await get("/calendar", {})).text();
+assert.match(calendar, /מפגש &lt;b&gt;/);
+assert.match(calendar, /href="\/events\/2"/);
+const eventHtml = await (await get("/events/2", {})).text();
+assert.match(eventHtml, /id="event-form"/);
+assert.doesNotMatch(eventHtml, /{{[A-Z_]+}}|<b>/);
+assert.equal((await get("/events/1", {})).headers.get("location"), "/events/2026-12-27");
+assert.equal((await get("/events/99", {})).status, 404);
+
+// Registration: the shared checks, seat limits, and one registration per contact.
+const family = { event: "2", parent: "=Family", phone: "050-0000001", guests: "2", consent: "yes", note: "hi" };
+const register = (body, headers = {}, environment = env) => post("/api/event-registration", { ...family, ...body }, headers, environment);
+assert.equal((await register({}, { Origin: "https://evil.example" })).status, 403);
+assert.equal((await register({ website: "bot" })).status, 400);
+assert.equal((await register({}, {}, { ...env, ACCEPT_SUBMISSIONS: undefined })).status, 503);
+for (const wrong of [{ consent: "" }, { guests: "0" }, { guests: "11" }, { phone: "" }, { parent: "" }, { event: "x" }]) {
+  assert.equal((await register(wrong)).status, 400, JSON.stringify(wrong));
+}
+assert.equal((await register({ event: "1" })).status, 409, "registration is closed for the first event");
+assert.equal(count("event_registrations"), 0);
+const first = await register({});
+assert.equal(first.status, 200);
+const again = await register({ phone: "+972500000001", guests: "1" });
+assert.deepEqual(await again.json(), await first.json(), "a repeated contact gets the same answer");
+assert.equal(count("event_registrations"), 1);
+assert.equal((await register({ phone: "0500000002", guests: "2" })).status, 409, "two people do not fit in one seat");
+assert.equal((await register({ phone: "0500000002", guests: "1" })).status, 200);
+assert.match(await (await get("/events/2", {})).text(), /כל המקומות למפגש נתפסו/);
+assert.equal((await register({ phone: "0500000003", guests: "1" })).status, 409);
+
+// Registrations are visible to admins only. The export neutralises formulas and is logged.
+assert.match(await (await get("/admin/events/2")).text(), /0500000001/);
+const csv = await get("/admin/events/2/registrations.csv");
+assert.match(csv.headers.get("content-type"), /^text\/csv/);
+assert.equal(csv.headers.get("cache-control"), "no-store");
+assert.match(await csv.text(), /"'=Family"/);
+assert.doesNotMatch(await (await get("/events/2", {})).text(), /0500000001|Family/);
+
+// Deleting needs a confirmation, and an event with registrations stays.
+assert.equal((await post("/admin/events/2/registrations/1/delete", {})).status, 400);
+assert.equal((await post("/admin/events/2/delete", { confirm: "yes" })).status, 409);
+assert.equal((await post("/admin/events/1/registrations/1/delete", { confirm: "yes" })).status, 303);
+assert.equal(count("event_registrations"), 2, "a registration is only deleted through its own event");
+for (const id of [1, 2]) await post(`/admin/events/2/registrations/${id}/delete`, { confirm: "yes" });
+assert.equal(count("event_registrations"), 0);
+
+// Unpublishing hides the event and closes its registration.
+assert.equal((await post("/admin/events/2", { ...meeting, published: "" })).status, 303);
+assert.equal((await get("/events/2", {})).status, 404);
+assert.equal((await register({})).status, 409);
+assert.equal((await post("/admin/events/2/delete", { confirm: "yes" })).status, 303);
+assert.equal(count("events"), 1);
+const log = db.prepare("SELECT DISTINCT action, admin_id FROM admin_audit ORDER BY action").all();
+assert.deepEqual(log.map(row => row.action), ["event.create", "event.delete", "event.update", "registration.delete", "registrations.export"]);
+assert.ok(log.every(row => row.admin_id === "admin-1"));
+assert.equal(db.prepare("SELECT target_id FROM admin_audit WHERE action = 'event.create'").get().target_id, 2);
+
+// Before the migration has run, the site shows the built-in list.
+const old = { ...env, DB: { prepare: () => { throw new Error("no such table: events"); } } };
+assert.equal((await get("/events/2026-12-27", {}, old)).status, 200);
+assert.match(await (await get("/calendar", {}, old)).text(), /\/events\/2026-12-27/);
+console.log("Admin checks passed");

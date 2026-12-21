@@ -1,4 +1,4 @@
-const form = document.querySelector("#interest-form, #parents-form");
+const form = document.querySelector("#interest-form, #parents-form, #event-form");
 const city = document.querySelector("#city");
 const street = document.querySelector("#street");
 const list = document.querySelector("#streets");
