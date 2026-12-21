@@ -12,7 +12,10 @@
   "build": { "command": "node src/build.mjs" },
   "vars": {
     "PUBLIC_SITE_ORIGIN": "https://hertzel.co.il",
-    "ALTERNATE_SITE_ORIGINS": "https://school.buildingis.art,https://www.hertzel.co.il"
+    "ALTERNATE_SITE_ORIGINS": "https://school.buildingis.art,https://www.hertzel.co.il",
+    // Sign-in for /admin. The ids of the admins are in the ADMIN_USERS secret.
+    "AUTH_URL": "https://auth.buildingis.art",
+    "AUTH_PROJECT_ID": "democratic_school"
   },
   "d1_databases": [{
     "binding": "DB",
@@ -36,7 +39,10 @@
       "workers_dev": true,
       "preview_urls": false,
       // No PUBLIC_SITE_ORIGIN: dev pages are always served with noindex.
-      "vars": {},
+      "vars": {
+        "AUTH_URL": "https://auth-dev.buildingis.art",
+        "AUTH_PROJECT_ID": "democratic_school_dev"
+      },
       "d1_databases": [{
         "binding": "DB",
         "database_name": "school-landing-interest-dev",

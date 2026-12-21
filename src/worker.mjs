@@ -1,5 +1,8 @@
-import { renderCommunity } from "./community.mjs";
+import { community, renderCommunity } from "./community.mjs";
 import { committees } from "./committees.mjs";
+import { findEvent, loadEvents, register, registrationForm } from "./events.mjs";
+import { handleAdmin, isAdminRoute } from "./admin.mjs";
+import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
 import assets from "./assets.mjs";
 
 const dataset = "9ad3862c-8391-4b2f-84a4-2d4c68625f4b";
@@ -9,6 +12,7 @@ const types = {
   "/slides.js": "text/javascript",
   "/events/2026-12-27": "text/html",
   "/menu.js": "text/javascript",
+  "/admin.js": "text/javascript",
   "/parents": "text/html",
   "/faculty": "text/html",
   "/calendar": "text/html",
@@ -43,50 +47,8 @@ const imageTypes = {
   "/og-school.jpg": "image/jpeg",
 };
 
-// Applied to every response, including images and errors.
-const securityHeaders = {
-  "x-content-type-options": "nosniff",
-  "strict-transport-security": "max-age=31536000",
-  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
-  "cross-origin-opener-policy": "same-origin",
-  "x-frame-options": "DENY",
-};
-
-function respond(body, type, status = 200, extra = {}) {
-  return new Response(body, {
-    status,
-    headers: {
-      ...securityHeaders,
-      "content-type": type + "; charset=utf-8",
-      "referrer-policy": "same-origin",
-      "content-security-policy": "default-src 'self'; connect-src 'self' https://eu.i.posthog.com; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-      "cache-control": "no-store",
-      ...extra,
-    },
-  });
-}
-
-function json(body, status = 200, headers) {
-  return respond(JSON.stringify(body), "application/json", status, headers);
-}
-
-function escapeHtml(value) {
-  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
-}
-
-function text(value) {
-  return String(value ?? "").normalize("NFKC").trim().replace(/\s+/gu, " ");
-}
-
 function identity(value) {
   return text(value).toLowerCase().replace(/[\p{P}\p{M}\s]/gu, "");
-}
-
-async function allow(env, request, operation) {
-  if (!env.PUBLIC_RATE) return true;
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  return (await env.PUBLIC_RATE.limit({ key: operation + ":" + ip })).success;
 }
 
 async function cityStreets(request, url, env, context) {
@@ -124,25 +86,6 @@ async function cityStreets(request, url, env, context) {
   }
 }
 
-async function readForm(request) {
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  let size = 0;
-  const decoder = new TextDecoder();
-  let body = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > 8192) {
-      await reader.cancel();
-      return null;
-    }
-    body += decoder.decode(value, { stream: true });
-  }
-  return new URLSearchParams(body + decoder.decode());
-}
-
 function acceptsSubmissions(origin, env) {
   return (origin === env.SITE_ORIGIN || origin === env.PUBLIC_SITE_ORIGIN ||
     (env.ALTERNATE_SITE_ORIGINS || "").split(",").includes(origin)) &&
@@ -167,6 +110,7 @@ async function submit(request, url, env) {
       (email && (email.length > 254 || !/^[^\s<>"'@]+@[^\s<>"'@]+\.[^\s<>"'@]+$/u.test(email)))) {
     return json({ message: "יש להזין טלפון או דוא״ל ולוודא שכל הפרטים שהוזנו תקינים." }, 400);
   }
+  if (url.pathname === "/api/event-registration") return register(env, data, { phone, email });
   if (url.pathname === "/api/parents") {
     const parent = text(data.get("parent"));
     const selected = new Set(data.getAll("committee"));
@@ -224,7 +168,8 @@ export default {
   async fetch(request, env, context) {
     const url = new URL(request.url);
     const route = url.pathname;
-    if (route === "/api/interest" || route === "/api/parents") return submit(request, url, env);
+    if (isAdminRoute(route)) return handleAdmin(request, url, env);
+    if (["/api/interest", "/api/parents", "/api/event-registration"].includes(route)) return submit(request, url, env);
     if (route === "/api/streets" && request.method === "GET") return cityStreets(request, url, env, context);
 
     if (!["GET", "HEAD"].includes(request.method)) return respond("Method not allowed", "text/plain", 405, { allow: "GET, HEAD" });
@@ -249,8 +194,19 @@ export default {
     const accepting = acceptsSubmissions(url.origin, env);
     const headers = live ? {} : { "x-robots-tag": "noindex, nofollow" };
     const controller = accepting ? escapeHtml(env.DATA_CONTROLLER) : "";
+    const listed = ["/", "/calendar", "/sitemap.xml"].includes(route) ? await loadEvents(env) : undefined;
+    let page = route;
+    let event;
+    if (route.startsWith("/events/")) {
+      event = await findEvent(env, route);
+      if (!event) return respond("לא נמצא", "text/plain", 404, headers);
+      if (event.url !== route) return respond(null, "text/plain", 302, { ...headers, location: event.url });
+      if (!Object.hasOwn(types, route)) page = "/event-template";
+    }
+    const isPage = page === "/event-template" || types[route] === "text/html";
     const replacements = {
-      ...(types[route] === "text/html" ? renderCommunity(escapeHtml) : {}),
+      ...(isPage ? renderCommunity(escapeHtml, { ...community, events: event ? [event] : listed ?? community.events }, Date.now(), event) : {}),
+      ...(event ? { REGISTRATION: registrationForm(event, accepting, controller, accepting ? escapeHtml(env.SCHOOL_CONTACT) : "") } : {}),
       COMMITTEES: route === "/parents" ? committees.map(([id, name, description]) =>
         '<label><input type="checkbox" name="committee" value="' + escapeHtml(id) +
         '"><span><strong>' + escapeHtml(name) + '</strong>' + escapeHtml(description) + '</span></label>').join("") : "",
@@ -266,18 +222,18 @@ export default {
       CONTACT: accepting ? escapeHtml(env.SCHOOL_CONTACT) : "",
     };
     if (route === "/robots.txt") {
-      const robots = "User-agent: *\nDisallow: /api/\n" + (live ? "Sitemap: " + origin + "/sitemap.xml\n" : "");
+      const robots = "User-agent: *\nDisallow: /api/\nDisallow: /admin\n" + (live ? "Sitemap: " + origin + "/sitemap.xml\n" : "");
       return respond(request.method === "HEAD" ? null : robots, "text/plain", 200, headers);
     }
     if (route === "/sitemap.xml" && live) {
       const sitemap = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + escapeHtml(origin) + '/</loc></url><url><loc>' + escapeHtml(origin) + '/pedagogy</loc></url>' +
-        ["/slides", "/parents", "/calendar", "/faculty", "/events/2026-12-27"].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
+        ["/slides", "/parents", "/calendar", "/faculty", ...listed.map(e => escapeHtml(e.url))].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
       return respond(request.method === "HEAD" ? null : sitemap, "application/xml", 200);
     }
-    if (!Object.hasOwn(types, route)) return respond("לא נמצא", "text/plain", 404, headers);
-    const source = assets[route].replace(/\{\{([A-Z_]+)\}\}/gu, (marker, name) => replacements[name] ?? marker);
+    if (!event && !Object.hasOwn(types, route)) return respond("לא נמצא", "text/plain", 404, headers);
+    const source = assets[page].replace(/\{\{([A-Z_]+)\}\}/gu, (marker, name) => replacements[name] ?? marker);
     if (route === "/school-style-v15.css" || route === "/interest-form-v4.js" || route === "/thanks-v2.js" || route === "/learning-motion.js" || route === "/form-growth.js") headers["cache-control"] = "public, max-age=300";
     if (route === "/vendor/gsap-3.15.1.min.js") headers["cache-control"] = "public, max-age=31536000, immutable";
-    return respond(request.method === "HEAD" ? null : source, types[route], 200, headers);
+    return respond(request.method === "HEAD" ? null : source, isPage ? "text/html" : types[route], 200, headers);
   },
 };
