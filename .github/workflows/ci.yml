@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Migrations are append-only and non-destructive
+        run: node scripts/check-migrations.mjs "origin/${{ github.base_ref || 'main' }}"
+      - name: Build and test
+        run: npm test
+      - name: Production deploy dry run
+        run: npx wrangler deploy --dry-run --env="" --outdir dist
+        env:
+          WRANGLER_SEND_METRICS: "false"
+      - name: Dependency audit
+        run: npm audit --audit-level=high

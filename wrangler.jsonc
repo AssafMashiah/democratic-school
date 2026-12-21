@@ -1,4 +1,9 @@
 {
+  // Production: Worker "school-landing" (hertzel.co.il). Cloudflare Workers Builds
+  // deploys it automatically on every push to main.
+  // Dev: Worker "school-landing-dev" (`--env dev`). GitHub Actions deploys it on
+  // every push to the dev branch. It has its own D1 database, so dev never touches
+  // production data. See AGENTS.md.
   "name": "school-landing",
   "main": "src/worker.mjs",
   "compatibility_date": "2026-12-01",
@@ -22,5 +27,24 @@
     "enabled": true,
     "logs": { "enabled": true, "invocation_logs": false },
     "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  },
+  "env": {
+    "dev": {
+      "name": "school-landing-dev",
+      "workers_dev": true,
+      "preview_urls": false,
+      // No PUBLIC_SITE_ORIGIN: dev pages are always served with noindex.
+      "vars": {},
+      "d1_databases": [{
+        "binding": "DB",
+        "database_name": "school-landing-interest-dev",
+        "database_id": "03a1efbd-e2a8-4bb0-8edc-76b7e843011d"
+      }],
+      "ratelimits": [{
+        "name": "PUBLIC_RATE",
+        "namespace_id": "1002",
+        "simple": { "limit": 12, "period": 60 }
+      }]
+    }
   }
 }

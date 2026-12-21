@@ -41,6 +41,9 @@ function respond(body, type, status = 200, extra = {}) {
       "referrer-policy": "same-origin",
       "content-security-policy": "default-src 'self'; connect-src 'self' https://eu.i.posthog.com; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
       "cache-control": "no-store",
+      "strict-transport-security": "max-age=31536000",
+      "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+      "cross-origin-opener-policy": "same-origin",
       ...extra,
     },
   });
