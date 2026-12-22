@@ -8,3 +8,18 @@
 /downloads/*.potx
   Content-Type: application/vnd.openxmlformats-officedocument.presentationml.template
   Content-Disposition: attachment
+
+/favicon.ico
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  Cache-Control: public, max-age=86400
+
+/favicon-96.png
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  Cache-Control: public, max-age=86400
+
+/apple-touch-icon.png
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  Cache-Control: public, max-age=86400

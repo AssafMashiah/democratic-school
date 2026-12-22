@@ -74,7 +74,7 @@ function page(env, title, content, { status = 200, user, route } = {}) {
   return respond(`<!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)} | ניהול האתר</title><meta name="robots" content="noindex, nofollow"><meta name="color-scheme" content="light dark">
-<link rel="icon" href="/school-logo.webp"><link rel="stylesheet" href="/admin.css">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/admin.css">
 <script type="module" src="/admin.js"></script></head><body>${user && isAdmin(user, env) ? frame(user, route, content)
     : `<main class="signed-out" id="main"><div><img class="logo" src="/school-logo.webp" width="56" height="56" alt="">${content}</div></main>`}</body></html>`, "text/html", status, {
     "x-robots-tag": "noindex, nofollow",
