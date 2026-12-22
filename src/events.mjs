@@ -17,6 +17,7 @@ export function israelStart(date, time) {
   return date + "T" + time + ":00" + zone;
 }
 
+// Registration closes when the event starts. The event itself stays on the site all day (isOver in community.mjs).
 export function isPast(event, now = Date.now()) {
   if (event.start.length > 10) return Date.parse(event.start) < now;
   return event.start < new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jerusalem" }).format(now);
