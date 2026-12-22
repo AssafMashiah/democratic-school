@@ -100,3 +100,11 @@ for (const path of ['/calendar','/slides']) {
   assert.ok(files.some(file=>file.endsWith('.potx')),path);
   for (const file of files) assert.ok(readFileSync('static'+file).length > 0,file);
 }
+
+// Every page names the site icons, and the icon files exist in static/.
+for (const path of ['/','/pedagogy','/interest','/thanks','/parents','/faculty','/calendar','/slides','/events/2026-12-27','/deck/','/admin']) {
+  const page = await (await worker.fetch(new Request(origin+path),env)).text();
+  const icons = [...page.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)].map(match=>match[1]);
+  assert.ok(icons.includes('/favicon.ico'),path);
+  for (const icon of icons) assert.ok(readFileSync('static'+icon).length > 0,path+' '+icon);
+}

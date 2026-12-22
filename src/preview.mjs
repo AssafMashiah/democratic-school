@@ -13,6 +13,12 @@ createServer(async (req, res) => {
       res.writeHead(200, { "content-type": download[1].endsWith(".webp") ? "image/webp" : "application/vnd.openxmlformats-officedocument.presentationml.template" });
       return res.end(file);
     }
+    const icon = req.url.match(/^\/(favicon\.ico|favicon-96\.png|apple-touch-icon\.png)$/);
+    if (icon) {
+      const file = await readFile(new URL("../static/" + icon[1], import.meta.url));
+      res.writeHead(200, { "content-type": icon[1].endsWith(".ico") ? "image/x-icon" : "image/png" });
+      return res.end(file);
+    }
     const body = ["GET", "HEAD"].includes(req.method) ? undefined : Readable.toWeb(req);
     const request = new Request(new URL(req.url, origin), {
       headers: req.headers,
