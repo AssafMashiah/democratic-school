@@ -8,6 +8,7 @@ import assets from "./assets.mjs";
 
 const dataset = "9ad3862c-8391-4b2f-84a4-2d4c68625f4b";
 const noticeVersion = "community-contact-v1";
+const interestNoticeVersion = "interest-per-child-v1";
 const types = {
   "/slides": "text/html",
   "/slides.js": "text/javascript",
@@ -52,6 +53,14 @@ const imageTypes = {
 
 function identity(value) {
   return text(value).toLowerCase().replace(/[\p{P}\p{M}\s]/gu, "");
+}
+
+// Forms with the same parent ID are for the same child when one name holds every word of the other,
+// so "נועה" and "נועה כהן" match, and "נועה כהן" and "דן כהן" do not.
+function sameChild(a, b) {
+  const [short, long] = [a, b].map(name => new Set(text(name).split(/[\s\p{Pd}]+/u).map(identity).filter(Boolean)))
+    .sort((x, y) => x.size - y.size);
+  return short.size > 0 && [...short].every(word => long.has(word));
 }
 
 async function cityStreets(request, url, env, context) {
@@ -145,18 +154,23 @@ async function submit(request, url, env) {
   ));
   const key = Array.from(new Uint8Array(fingerprint), byte => byte.toString(16).padStart(2, "0")).join("");
   try {
-    const fields = [key, ...Object.values(values), noticeVersion, parentId || null, phone || null, email || null];
+    const { results: family } = parentId ? await env.DB.prepare(
+      "SELECT fingerprint, student FROM interest WHERE parent_id = ? OR sibling_parent_id = ?").bind(parentId, parentId).all() : { results: [] };
+    const known = family.find(row => row.fingerprint === key) || family.find(row => sameChild(row.student, values.student));
+    const child = [key, ...Object.values(values), interestNoticeVersion];
     // Record proposals before inserting, atomically. Never disclose matches or change signed records here.
-    await env.DB.batch([
-      env.DB.prepare(`INSERT INTO interest_updates
+    const statements = [env.DB.prepare(`INSERT INTO interest_updates
         (original_fingerprint, proposed_fingerprint, student, grade, city, street, house, apartment, parent, notice_version, parent_id, phone, email)
-        SELECT fingerprint, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM interest
-        WHERE parent_id = ? OR fingerprint = ? ORDER BY parent_id = ? DESC LIMIT 1`)
-        .bind(...fields, parentId || null, key, parentId || null),
-      env.DB.prepare(`INSERT INTO interest
-        (fingerprint, student, grade, city, street, house, apartment, parent, notice_version, parent_id, phone, email)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`).bind(...fields)
-    ]);
+        SELECT fingerprint, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM interest WHERE fingerprint = ?`)
+      .bind(...child, parentId || null, phone || null, email || null, known?.fingerprint || key)];
+    // The database picks the ID column, so brothers and sisters sent at the same moment are both kept.
+    if (!known) statements.push(env.DB.prepare(`INSERT INTO interest
+        (fingerprint, student, grade, city, street, house, apartment, parent, notice_version, parent_id, sibling_parent_id, phone, email)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN taken THEN NULL ELSE id END, CASE WHEN taken THEN id END, ?, ?
+        FROM (SELECT id, EXISTS (SELECT 1 FROM interest WHERE parent_id = id) AS taken FROM (SELECT ? AS id))
+        WHERE true ON CONFLICT DO NOTHING`)
+      .bind(...child, phone || null, email || null, parentId || null));
+    await env.DB.batch(statements);
     if (request.headers.get("Sec-Fetch-Mode") === "navigate") {
       return respond(null, "text/html", 303, { location: "/thanks" });
     }

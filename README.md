@@ -47,7 +47,7 @@ Add and edit events at `/admin`: title, date, time, place, details, number of pl
 
 Edit `src/community.mjs` for the WhatsApp invite URL (`whatsapp`) and for `materials`. Its `events` list is shown only when the database cannot be read. Add public slide or planning links to materials with title, url and detail. Use trusted HTTPS or site-relative URLs only.
 
-Apply 0004_community.sql before enabling the updated forms. Both forms require phone or email. Review parent_group separately. Repeated parent IDs or matching student fingerprints go to interest_updates. Verify the requester independently against the original record before manually applying corrections. Do not count proposals as signatures. Run `npm test` (Node 24) to build and run all checks.
+Apply 0004_community.sql before enabling the updated forms. Both forms require phone or email. Review parent_group separately. A repeated form for the same child (same parent ID and student name, or the same student fingerprint) goes to interest_updates. Another child with the same parent ID is a new row in interest, with the ID in sibling_parent_id (0006_siblings.sql). Verify the requester independently against the original record before manually applying corrections. Do not count proposals as signatures. Run `npm test` (Node 24) to build and run all checks.
 
 ## PowerPoint template
 
