@@ -249,6 +249,8 @@ body .site-header { position:sticky; top:0; z-index:10; background:#fffbf3; bord
 .agenda { background:#e7efde }
 .agenda time { display:inline-block; padding:.3rem .9rem; border-radius:1rem; background:#fff9ee; margin-bottom:.7rem }
 .join a { display:inline-block; padding:.65rem 1rem; border-radius:1.5rem; background:var(--green); color:white; text-decoration:none; font-weight:bold }
+.secondary a { display:inline-flex; align-items:center; justify-content:center; min-height:46px; padding:.7rem 1.25rem; border:1px solid var(--green); border-radius:99px; color:var(--green); text-decoration:none }
+.secondary a:hover { background:#e5efdf }
 .footer { margin-top:2rem; border-top:1px solid #ded5be; padding-block:2rem }
 @media(prefers-reduced-motion:no-preference){
  .explore img { transition:transform .45s ease }
@@ -287,6 +289,7 @@ body .site-header { position:sticky; top:0; z-index:10; background:#fffbf3; bord
 .invitation .duo { padding-block:clamp(1.5rem,4vw,3rem) }
 .invitation h1 { font-size:clamp(2rem,4vw,3.9rem); line-height:1.1; color:var(--green) }
 .invitation .lead { margin:0 }
+.invitation .actions { margin-top:1.45rem }
 .event-info { display:grid; grid-template-columns:1fr 1.5fr auto; align-items:center; gap:1.5rem; background:#e6efdf; border-radius:1.5rem; padding:clamp(1.2rem,3vw,2rem) }
 .event-info strong { display:block; color:var(--green); font-size:1.25rem }
 .questions ul { margin:0; padding-inline-start:1.3rem }
