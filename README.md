@@ -39,7 +39,7 @@ Merging to `main` deploys the `school-landing` Worker through Cloudflare Workers
 
 The form uses a typed parent signature and consent checkbox. It accepts a nine-digit parent national ID if supplied and stores it with the expression of interest. The student’s national ID is not collected. Street suggestions use the Population and Immigration Authority’s public street directory. The lookup sends only the locality name to the directory. Street, house number and other details are sent to the Worker only when the parent submits. If the directory is unavailable, street entry continues manually.
 
-Authorized staff can review records through Cloudflare D1, and event registrations through `/admin`. There is no public read or export endpoint. For totals, run `SELECT city, COUNT(*) AS expressions FROM interest GROUP BY city ORDER BY expressions DESC;` in the D1 console. Names, addresses and signatures remain in the application database.
+Authorized staff can review form submissions and event registrations at `/admin`, with totals by grade and city. There is no public read or export endpoint. Names, addresses and signatures remain in the application database.
 
 ## Community publishing
 

@@ -3,6 +3,7 @@
 import { allEvents, eventById, isPast } from "./events.mjs";
 import { templateCard } from "./template-card.mjs";
 import { allow, escapeHtml, json, readForm, respond, text } from "./http.mjs";
+import { csv, reportCsv, reportLinks, reportPage, submitted } from "./reports.mjs";
 
 const accessCookie = "__Host-admin_access";
 const refreshCookie = "__Host-admin_refresh";
@@ -54,7 +55,9 @@ async function currentUser(request, env) {
 
 const isAdmin = (user, env) => (env.ADMIN_USERS || "").split(",").map(id => id.trim()).filter(Boolean).includes(user.id);
 
-function page(env, title, content, { status = 200, user } = {}) {
+const sections = [["/admin", "מפגשים"], ...reportLinks];
+
+function page(env, title, content, { status = 200, user, route } = {}) {
   const connect = env.AUTH_URL ? "'self' " + env.AUTH_URL : "'self'";
   return respond(`<!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -63,7 +66,8 @@ function page(env, title, content, { status = 200, user } = {}) {
 <script type="module" src="/admin.js"></script></head><body><main class="shell admin" id="main">
 <div class="admin-bar"><a class="brand" href="/admin"><img src="/school-logo.webp" width="45" height="45" alt=""><span>ניהול האתר</span></a>
 ${user ? `<form method="post" action="/admin/sign-out"><bdi>${escapeHtml(user.email)}</bdi><button class="plain">יציאה</button></form>` : '<a href="/">לאתר</a>'}</div>
-${content}</main></body></html>`, "text/html", status, {
+${user && isAdmin(user, env) ? `<nav class="admin-nav" aria-label="ניהול">${sections.map(([path, name]) =>
+    `<a href="${path}"${path === route ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav>` : ""}${content}</main></body></html>`, "text/html", status, {
     "x-robots-tag": "noindex, nofollow",
     "content-security-policy": `default-src 'self'; connect-src ${connect}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
   });
@@ -113,7 +117,7 @@ async function dashboard(env, user) {
   return page(env, "מפגשים", `<div class="admin-bar"><h1>מפגשים</h1><a class="button" href="/admin/events/new">מפגש חדש</a></div>
 ${upcoming.length ? eventTable(upcoming) : "<p>אין מפגשים קרובים.</p>"}
 ${past.length ? "<h2>מפגשים שעברו</h2>" + eventTable(past) : ""}
-<h2>מצגות</h2><p><a href="/slides">למצגת החטיבה באתר</a></p>${templateCard("h3")}`, { user });
+<h2>מצגות</h2><p><a href="/slides">למצגת החטיבה באתר</a></p>${templateCard("h3")}`, { user, route: "/admin" });
 }
 
 function eventForm(event, action, error) {
@@ -140,9 +144,6 @@ async function registrationsOf(env, id) {
   return results;
 }
 
-const submitted = row => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" })
-  .format(new Date(row.submitted_at.replace(" ", "T") + "Z"));
-
 async function eventPage(env, user, event, { error, values, saved } = {}) {
   const rows = await registrationsOf(env, event.id);
   const list = rows.length ? `<p>${rows.length} הרשמות, ${seats(event)} משתתפים. <a href="/admin/events/${event.id}/registrations.csv">הורדת הרשימה (CSV)</a></p>
@@ -160,15 +161,10 @@ ${rows.length ? "" : `<h2>מחיקת המפגש</h2>${confirmForm(`/admin/events
     { user, status: error ? 400 : 200 });
 }
 
-// Spreadsheets run cells that start with these characters as formulas.
-const csvCell = value => '"' + String(value ?? "").replace(/^(?=[=+\-@\t\r])/, "'").replaceAll('"', '""') + '"';
-
 async function registrationsCsv(env, event) {
   const rows = (await registrationsOf(env, event.id))
     .map(row => [row.parent, row.phone, row.email, row.guests, row.note, submitted(row)]);
-  const lines = [["שם", "טלפון", "דוא״ל", "משתתפים", "הערה", "נשלח"], ...rows].map(row => row.map(csvCell).join(","));
-  return respond("\ufeff" + lines.join("\r\n") + "\r\n", "text/csv", 200,
-    { "content-disposition": `attachment; filename="event-${event.id}-registrations.csv"` });
+  return csv(`event-${event.id}-registrations`, [["שם", "טלפון", "דוא״ל", "משתתפים", "הערה", "נשלח"], ...rows]);
 }
 
 function readEvent(data) {
@@ -253,10 +249,17 @@ async function view(env, user, url) {
   const route = url.pathname;
   if (route === "/admin") return dashboard(env, user);
   if (route === "/admin/events/new") return page(env, "מפגש חדש", `<p><a href="/admin">→ לכל המפגשים</a></p><h1>מפגש חדש</h1>${eventForm({}, "/admin/events")}`, { user });
-  const [, id, csv] = route.match(/^\/admin\/events\/([0-9]{1,9})(\/registrations\.csv)?$/) || [];
+  const report = await reportPage(env, route, url.searchParams);
+  if (report) return page(env, report.title, report.content, { user, route });
+  const download = await reportCsv(env, route, url.searchParams);
+  if (download) {
+    await audit(env, user, download.action, null).run();
+    return download.response;
+  }
+  const [, id, list] = route.match(/^\/admin\/events\/([0-9]{1,9})(\/registrations\.csv)?$/) || [];
   const event = id && await eventById(env, +id);
   if (!event) return message(env, "לא נמצא", "העמוד לא נמצא.", 404, user);
-  if (!csv) return eventPage(env, user, event, { saved: url.searchParams.has("saved") });
+  if (!list) return eventPage(env, user, event, { saved: url.searchParams.has("saved") });
   await audit(env, user, "registrations.export", event.id).run();
   return registrationsCsv(env, event);
 }
