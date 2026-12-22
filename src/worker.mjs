@@ -30,6 +30,7 @@ const types = {
   "/thanks-v2.js": "text/javascript",
   "/llms.txt": "text/plain",
   "/learning-motion.js": "text/javascript",
+  "/pedagogy.js": "text/javascript",
   "/form-growth.js": "text/javascript",
   "/vendor/gsap-3.15.1.min.js": "text/javascript",
 };
@@ -235,7 +236,7 @@ export default {
     }
     if (!event && !Object.hasOwn(types, route)) return respond("לא נמצא", "text/plain", 404, headers);
     const source = assets[page].replace(/\{\{([A-Z_]+)\}\}/gu, (marker, name) => replacements[name] ?? marker);
-    if (route === "/school-style-v15.css" || route === "/interest-form-v4.js" || route === "/thanks-v2.js" || route === "/learning-motion.js" || route === "/form-growth.js") headers["cache-control"] = "public, max-age=300";
+    if (route === "/school-style-v15.css" || route === "/interest-form-v4.js" || route === "/thanks-v2.js" || route === "/learning-motion.js" || route === "/pedagogy.js" || route === "/form-growth.js") headers["cache-control"] = "public, max-age=300";
     if (route === "/vendor/gsap-3.15.1.min.js") headers["cache-control"] = "public, max-age=31536000, immutable";
     return respond(request.method === "HEAD" ? null : source, isPage ? "text/html" : types[route], 200, headers);
   },
