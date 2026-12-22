@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import worker from "./worker.mjs";
 import { israelStart } from "./events.mjs";
+import { timeline } from "./reports.mjs";
 
 const db = new DatabaseSync(":memory:");
 for (const file of readdirSync("migrations").sort()) db.exec(readFileSync("migrations/" + file, "utf8"));
@@ -185,6 +186,24 @@ assert.match(await (await get("/admin/updates")).text(), /<td>B<\/td>/);
 assert.match(await (await get("/admin/parents")).text(), /Helper/);
 assert.equal((await post("/admin/interest", {})).status, 404);
 assert.equal(db.prepare("SELECT count(*) n FROM admin_audit WHERE action = 'interest.export'").get().n, 2);
+
+// Missing contact details: counted, marked in the list and filtered.
+db.prepare("INSERT INTO interest (fingerprint, student, grade, city, street, house, apartment, parent, notice_version) VALUES ('old', 'Old form', 'ט׳', 'C', 'S', '1', '', 'P', 'v')").run();
+await post("/api/interest", { ...child, student: "Full", house: "9", parent_id: "", phone: "0500000010" }, {});
+const none = await (await get("/admin/interest?contact=none")).text();
+assert.match(none, /<strong>1<\/strong> בלי שום פרטי קשר/);
+assert.match(none, /Old form.*(חסר.*){2}/s);
+assert.doesNotMatch(none, /Kid|Full/);
+assert.match(await (await get("/admin/interest?contact=both")).text(), /Full/);
+assert.match(await (await get("/admin/interest")).text(), /<strong>103<\/strong> בלי טלפון/);
+assert.equal((await (await get("/admin/interest.csv?contact=none")).text()).trim().split("\r\n").length, 2);
+assert.doesNotMatch(await (await get("/admin/interest")).text(), / style=/);
+const days = timeline([{ hour: "2030-01-01 21", n: 2 }, { hour: "2030-01-01 22", n: 3 }], Date.parse("2030-01-04T10:00:00Z"));
+assert.deepEqual(days.points.map(point => point.n), [2, 3, 0, 0], "days start at midnight in Israel");
+const weeks = timeline([{ hour: "2030-01-02 10", n: 2 }, { hour: "2030-03-03 10", n: 1 }], Date.parse("2030-03-04T10:00:00Z"));
+assert.equal(weeks.weekly, true);
+assert.equal(weeks.points.length, 10);
+assert.equal(weeks.points.at(-1).n, 1);
 
 // Before the migration has run, the site shows the built-in list.
 const old = { ...env, DB: { prepare: () => { throw new Error("no such table: events"); } } };

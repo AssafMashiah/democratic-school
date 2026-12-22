@@ -346,9 +346,19 @@ textarea { display:block; width:100%; min-height:7rem; margin-top:.25rem; paddin
 .figures p { margin:0 }
 .figures strong { display:block; color:var(--green); font-size:2.2rem; line-height:1.2 }
 .breakdown { display:grid; grid-template-columns:1fr 1fr; gap:0 2rem; align-items:start }
-.totals meter { width:100%; min-width:5rem }
-.totals td:nth-child(2) { width:60% }
-.totals th { font-size:1rem }
+.bars svg { display:block; width:100%; min-width:4rem; height:.9rem }
+.bars td:nth-child(2) { width:50%; vertical-align:middle }
+.bars td:last-child { white-space:nowrap }
+.bars th { font-size:1rem; white-space:normal }
+.admin :is(.bars,.time-chart) rect { fill:#396849 }
+.admin .bars .alert { fill:var(--clay) }
+.time-chart { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.35rem .6rem; padding:1rem; background:#fff; border:1px solid var(--line); border-radius:1rem; color:var(--muted); font-size:.88rem }
+.time-chart svg { width:100%; height:11rem; border-block:1px solid var(--line) }
+.time-chart .scale { display:flex; flex-direction:column; justify-content:space-between }
+.time-chart .dates { grid-column:2; display:flex; justify-content:space-between }
+.admin .time-chart .hit { fill:transparent }
+.time-chart g:hover .hit { fill:#e5eadc }
+.badge.missing { background:#fae1d9; color:var(--clay-dark) }
 .filters { display:flex; flex-wrap:wrap; align-items:end; gap:.75rem 1rem; margin-bottom:1.25rem }
 .filters label { min-width:10rem }
 @media(max-width:740px){.breakdown { grid-template-columns:minmax(0,1fr) }}

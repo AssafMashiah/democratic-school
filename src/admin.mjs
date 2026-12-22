@@ -62,7 +62,7 @@ function page(env, title, content, { status = 200, user, route } = {}) {
   return respond(`<!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)} | ניהול האתר</title><meta name="robots" content="noindex, nofollow">
-<link rel="icon" href="/school-logo.webp"><link rel="stylesheet" href="/school-style-v15.css?rev=events">
+<link rel="icon" href="/school-logo.webp"><link rel="stylesheet" href="/school-style-v15.css?rev=reports">
 <script type="module" src="/admin.js"></script></head><body><main class="shell admin" id="main">
 <div class="admin-bar"><a class="brand" href="/admin"><img src="/school-logo.webp" width="45" height="45" alt=""><span>ניהול האתר</span></a>
 ${user ? `<form method="post" action="/admin/sign-out"><bdi>${escapeHtml(user.email)}</bdi><button class="plain">יציאה</button></form>` : '<a href="/">לאתר</a>'}</div>
