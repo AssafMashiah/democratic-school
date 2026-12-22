@@ -3,21 +3,20 @@ import { Readable } from "node:stream";
 import { readFile } from "node:fs/promises";
 import worker from "./worker.mjs";
 
+const staticTypes = {
+  webp: "image/webp", jpg: "image/jpeg", png: "image/png", ico: "image/x-icon",
+  potx: "application/vnd.openxmlformats-officedocument.presentationml.template",
+};
+
 createServer(async (req, res) => {
   try {
     const origin = "http://127.0.0.1:8788";
     // Cloudflare serves static/ before the Worker runs.
-    const download = req.url.match(/^\/downloads\/([\w-]+\.(?:potx|webp))$/);
-    if (download) {
-      const file = await readFile(new URL("../static/downloads/" + download[1], import.meta.url));
-      res.writeHead(200, { "content-type": download[1].endsWith(".webp") ? "image/webp" : "application/vnd.openxmlformats-officedocument.presentationml.template" });
-      return res.end(file);
-    }
-    const icon = req.url.match(/^\/(favicon\.ico|favicon-96\.png|apple-touch-icon\.png)$/);
-    if (icon) {
-      const file = await readFile(new URL("../static/" + icon[1], import.meta.url));
-      res.writeHead(200, { "content-type": icon[1].endsWith(".ico") ? "image/x-icon" : "image/png" });
-      return res.end(file);
+    const file = new URL(req.url, origin).pathname.match(/^\/(?:(?:downloads|images)\/)?[\w-]+\.(potx|webp|jpg|png|ico)$/);
+    const content = file && await readFile(new URL("../static" + file[0], import.meta.url)).catch(() => null);
+    if (content) {
+      res.writeHead(200, { "content-type": staticTypes[file[1]] });
+      return res.end(content);
     }
     const body = ["GET", "HEAD"].includes(req.method) ? undefined : Readable.toWeb(req);
     const request = new Request(new URL(req.url, origin), {
