@@ -77,3 +77,11 @@ for (const path of ['/slides','/deck/','/deck/p01.webp','/deck/p10.webp','/prese
     assert.match(await response.text(),/slidev:version/);
   }
 }
+
+// Every download that a page links to exists in static/, which Cloudflare serves without the Worker.
+for (const path of ['/calendar','/slides']) {
+  const page = await (await worker.fetch(new Request(origin+path),env)).text();
+  const files = [...page.matchAll(/(?:href|src)="(\/downloads\/[^"]+)"/g)].map(match=>match[1]);
+  assert.ok(files.some(file=>file.endsWith('.potx')),path);
+  for (const file of files) assert.ok(readFileSync('static'+file).length > 0,file);
+}
