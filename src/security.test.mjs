@@ -66,6 +66,16 @@ for (const path of ["/api/interest", "/api/parents", "/api/export", "/admin", "/
 const streets = await worker.fetch(new Request(origin + "/api/streets?city=" + encodeURIComponent("<script>")), env, {});
 assert.deepEqual(await streets.json(), { streets: [] });
 
+// Analytics stays off the interest form and the admin, and loads no third-party script.
+for (const [path, counted] of [["/", true], ["/pedagogy", true], ["/slides", true], ["/parents", true], ["/faculty", true],
+  ["/calendar", true], ["/thanks", true], ["/interest", false], ["/admin", false]]) {
+  const page = await (await worker.fetch(new Request(origin + path), env)).text();
+  assert.equal(page.includes("/analytics.js"), counted, `analytics on ${path}`);
+  assert.doesNotMatch(page, /<script[^>]+src="(?!\/(?!\/))/, `third-party script on ${path}`);
+}
+const analytics = await (await worker.fetch(new Request(origin + "/analytics.js"), env)).text();
+assert.doesNotMatch(analytics, /\.search\b|location\.href|\.value\b|FormData/, "analytics must not read query strings or form fields");
+
 // Community links are HTTPS or site-relative only.
 for (const url of [community.whatsapp, ...community.materials.map(m => m.url)].filter(Boolean)) {
   assert.match(url, /^(https:\/\/|\/(?!\/))/, `unsafe community link: ${url}`);

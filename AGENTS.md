@@ -83,7 +83,7 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 - HTML-escape every dynamic value (`escapeHtml`). Community links must be `https://` or site-relative.
 - Keep the CSP strict: no `unsafe-inline` or `unsafe-eval`, no new third-party origins without the owner's approval. Scripts are self-hosted (`public/vendor/`).
 - There is no public read or export endpoint, and there must not be one. Any admin or reporting feature must sit behind the admin sign-in (see below).
-- Analytics: only the anonymous PostHog pageview in `public/analytics.js`. Never on the interest form, never with form data or query strings.
+- Analytics: only `public/analytics.js`, which sends anonymous events to the PostHog project of buildingis.art, marked `site: democratic-school`: page views, clicks towards the interest form, and arrival at `/thanks` after a saved form. A random visit id lives in the browser tab only. Never load it on the interest form or the admin, never send form data or query strings, and do not add the PostHog library, whose autocapture and session recording could read the forms. It sends from the production hostnames only.
 - GitHub Actions are pinned to commit SHAs, use `permissions: contents: read` by default and `persist-credentials: false`. Never interpolate untrusted input (PR titles, branch names) into `run:` scripts.
 - Dependabot (`.github/dependabot.yml`) opens weekly PRs for npm and Actions against `main`. They go through CI and the owner's review like any other change.
 - Report vulnerabilities privately. See `SECURITY.md`.
