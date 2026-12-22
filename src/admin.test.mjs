@@ -95,6 +95,7 @@ assert.equal(dashboard.headers.get("cache-control"), "no-store");
 assert.match(dashboard.headers.get("x-robots-tag"), /noindex/);
 assert.match(await dashboard.clone().text(), /href="\/admin" aria-current="page"/);
 assert.doesNotMatch(await (await get("/admin", {})).text(), /class="menu"/, "only an approved admin sees the menu");
+assert.doesNotMatch(await (await get("/admin", {})).text(), /data-mode="register"/, "the admin offers no sign-up");
 assert.equal((await get("/admin.css", {})).headers.get("content-type").split(";")[0], "text/css");
 assert.match(dashboard.headers.get("content-security-policy"), /connect-src 'self' https:\/\/auth\.example\.org;/);
 assert.doesNotMatch(dashboard.headers.get("content-security-policy"), /unsafe-inline|unsafe-eval|posthog/);
