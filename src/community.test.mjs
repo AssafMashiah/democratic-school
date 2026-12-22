@@ -11,7 +11,7 @@ const env = {
   SITE_ORIGIN: origin, ACCEPT_SUBMISSIONS:'true', DATA_CONTROLLER:'Test', SCHOOL_CONTACT:'a@example.org',
   PUBLIC_RATE:{limit:()=>({success:true})},
   DB: {
-    prepare: sql => ({bind: (...args)=>({run:()=>db.prepare(sql).run(...args)})}),
+    prepare: sql => ({bind: (...args)=>({run:()=>db.prepare(sql).run(...args),all:()=>({results:db.prepare(sql).all(...args)})})}),
     batch: statements => statements.map(s=>s.run())
   }
 };
@@ -33,6 +33,21 @@ for (const path of ['interest','parents']) {
 assert.deepEqual(db.prepare('SELECT house FROM interest').all().map(r=>r.house),['1']);
 assert.equal(db.prepare('SELECT house FROM interest_updates').get().house,'2');
 assert.equal(db.prepare('SELECT count(*) n FROM parent_group').get().n,2);
+// Brothers and sisters share a parent ID and are all counted. A repeated form for one of them is an update.
+const family = {...child,parent_id:'987654321',email:'f@example.org'};
+const total = table => db.prepare(`SELECT count(*) n FROM ${table}`).get().n;
+const [children, updates] = [total('interest'), total('interest_updates')];
+for (const student of ['נועה כהן','דן כהן','מאיה בר-לב']) assert.equal((await submit('interest',{...family,student})).status,200);
+assert.equal(total('interest'),children+3);
+assert.equal(total('interest_updates'),updates);
+for (const change of [{student:'נועה'},{student:'דן כהן',house:'7'},{student:'מאיה בר לב',house:'8'},{student:'דן כהן'}])
+  assert.equal((await submit('interest',{...family,...change})).status,200);
+assert.equal(total('interest'),children+3);
+assert.deepEqual(db.prepare(`SELECT i.student FROM interest_updates u JOIN interest i ON i.fingerprint = u.original_fingerprint
+  WHERE u.parent_id = '987654321' ORDER BY u.id`).all().map(r=>r.student),['נועה כהן','דן כהן','מאיה בר-לב','דן כהן']);
+assert.deepEqual(db.prepare("SELECT count(parent_id) first, count(sibling_parent_id) others FROM interest WHERE '987654321' IN (parent_id, sibling_parent_id)").all().map(r=>({...r})),[{first:1,others:2}]);
+await Promise.all(['טל לוי','גל לוי'].map(student=>submit('interest',{...family,parent_id:'111111118',student})));
+assert.equal(total('interest'),children+5);
 const events = [3,1,2].map(n=>({title:'event'+n,start:'2030-01-0'+n+'T09:00:00Z',location:'A'}));
 const view = renderCommunity(x=>x,{events,materials:[]},Date.parse('2030-01-02'));
 assert.match(view.NEXT,/event2/);

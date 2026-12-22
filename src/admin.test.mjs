@@ -169,11 +169,12 @@ assert.equal(db.prepare("SELECT target_id FROM admin_audit WHERE action = 'event
 // Reports on the forms: read-only, filtered, escaped, and national IDs masked in pages and downloads.
 const child = { student: "<i>A", grade: "ז׳", city: "הרצליה", street: "S", house: "1", parent: "=P", parent_id: "123456789", email: "p@example.org", consent: "yes" };
 await post("/api/interest", child, {});
-await post("/api/interest", { ...child, student: "B", house: "2" }, {}); // the same parent ID: a proposed correction
+await post("/api/interest", { ...child, street: "B", house: "2" }, {}); // the same parent ID and child: a proposed correction
+await post("/api/interest", { ...child, student: "Sister", grade: "ט׳" }, {});
 for (let i = 0; i < 101; i++) await post("/api/interest", { ...child, student: "Kid " + i, grade: "ח׳", city: "רעננה", parent_id: "" }, {});
 await post("/api/parents", { parent: "Helper", phone: "0500000009", help: "x", consent: "yes" }, {});
 const interest = await (await get("/admin/interest")).text();
-assert.match(interest, /<strong>102<\/strong> הבעות עניין/);
+assert.match(interest, /<strong>103<\/strong> הבעות עניין/);
 assert.match(interest, /עמוד 1 מתוך 2/);
 assert.match(await (await get("/admin/interest?page=2")).text(), /&lt;i&gt;A/);
 const filtered = await (await get("/admin/interest?" + new URLSearchParams({ grade: "ז׳", city: "הרצליה" }))).text();
@@ -185,8 +186,9 @@ const interestCsv = await (await get("/admin/interest.csv?" + new URLSearchParam
 assert.equal(interestCsv.trim().split("\r\n").length, 2);
 assert.match(interestCsv, /"'=P"/);
 assert.doesNotMatch(interestCsv, /123456789/);
-assert.equal((await (await get("/admin/interest.csv")).text()).trim().split("\r\n").length, 103);
-assert.match(await (await get("/admin/updates")).text(), /<td>B<\/td>/);
+assert.equal((await (await get("/admin/interest.csv")).text()).trim().split("\r\n").length, 104);
+assert.match(await (await get("/admin/updates")).text(), /<td>B 2<\/td>/);
+assert.match(await (await get("/admin/interest?" + new URLSearchParams({ grade: "ט׳" }))).text(), /Sister.*•••••6789/s);
 assert.match(await (await get("/admin/parents")).text(), /Helper/);
 assert.equal((await post("/admin/interest", {})).status, 404);
 assert.equal(db.prepare("SELECT count(*) n FROM admin_audit WHERE action = 'interest.export'").get().n, 2);
@@ -199,7 +201,7 @@ assert.match(none, /<strong>1<\/strong> בלי שום פרטי קשר/);
 assert.match(none, /Old form.*(חסר.*){2}/s);
 assert.doesNotMatch(none, /Kid|Full/);
 assert.match(await (await get("/admin/interest?contact=both")).text(), /Full/);
-assert.match(await (await get("/admin/interest")).text(), /<strong>103<\/strong> בלי טלפון/);
+assert.match(await (await get("/admin/interest")).text(), /<strong>104<\/strong> בלי טלפון/);
 assert.equal((await (await get("/admin/interest.csv?contact=none")).text()).trim().split("\r\n").length, 2);
 assert.doesNotMatch(await (await get("/admin/interest")).text(), / style=/);
 const days = timeline([{ hour: "2030-01-01 21", n: 2 }, { hour: "2030-01-01 22", n: 3 }], Date.parse("2030-01-04T10:00:00Z"));

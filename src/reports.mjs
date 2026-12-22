@@ -32,11 +32,11 @@ const interestFrom = `FROM interest WHERE (? = '' OR grade = ?) AND (? = '' OR c
 const reports = {
   "/admin/interest": {
     title: "הבעות עניין", icon: "interest", file: "interest", action: "interest.export", filters: true, columns: family,
-    from: interestFrom, select: familyColumns, order: "submitted_at DESC, rowid DESC",
+    from: interestFrom, select: familyColumns.replace("parent_id", "COALESCE(parent_id, sibling_parent_id) AS parent_id"), order: "submitted_at DESC, rowid DESC",
   },
   "/admin/updates": {
     title: "בקשות עדכון", icon: "updates", file: "updates", action: "updates.export", columns: family,
-    intro: "כשמגיע טופס נוסף עם אותה תעודת זהות או עם אותם פרטי תלמיד, הוא נשמר כאן והרישום המקורי אינו משתנה. הבקשות אינן נספרות כהבעות עניין.",
+    intro: "כשמגיע טופס נוסף לאותו תלמיד או תלמידה, הוא נשמר כאן והרישום המקורי אינו משתנה. הבקשות אינן נספרות כהבעות עניין.",
     from: "FROM interest_updates", select: familyColumns, order: "id DESC",
   },
   "/admin/parents": {
