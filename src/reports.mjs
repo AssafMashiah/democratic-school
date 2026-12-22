@@ -1,5 +1,6 @@
 // Read-only admin reports on the site's forms: expressions of interest, proposed corrections and the parents group.
 // National IDs are masked everywhere, downloads included.
+import { badge, card, downloadLink, emptyState, pageHeader } from "./admin-ui.mjs";
 import { escapeHtml, respond, text } from "./http.mjs";
 
 const pageSize = 100;
@@ -30,22 +31,22 @@ const interestFrom = `FROM interest WHERE (? = '' OR grade = ?) AND (? = '' OR c
 
 const reports = {
   "/admin/interest": {
-    title: "הבעות עניין", file: "interest", action: "interest.export", filters: true, columns: family,
+    title: "הבעות עניין", icon: "interest", file: "interest", action: "interest.export", filters: true, columns: family,
     from: interestFrom, select: familyColumns, order: "submitted_at DESC, rowid DESC",
   },
   "/admin/updates": {
-    title: "בקשות עדכון", file: "updates", action: "updates.export", columns: family,
+    title: "בקשות עדכון", icon: "updates", file: "updates", action: "updates.export", columns: family,
     intro: "כשמגיע טופס נוסף עם אותה תעודת זהות או עם אותם פרטי תלמיד, הוא נשמר כאן והרישום המקורי אינו משתנה. הבקשות אינן נספרות כהבעות עניין.",
     from: "FROM interest_updates", select: familyColumns, order: "id DESC",
   },
   "/admin/parents": {
-    title: "קבוצת ההורים", file: "parents", action: "parents.export",
+    title: "קבוצת ההורים", icon: "parents", file: "parents", action: "parents.export",
     columns: [["הורה", row => row.parent], ...contact, ["ועדות ועזרה", row => row.help, "lines"], sentAt],
     from: "FROM parent_group", select: "parent, phone, email, help, submitted_at", order: "id DESC",
   },
 };
 
-export const reportLinks = Object.entries(reports).map(([path, { title }]) => [path, title]);
+export const reportLinks = Object.entries(reports).map(([path, { title, icon }]) => [path, title, icon]);
 
 function filterValues(params) {
   const grade = text(params.get("grade")).slice(0, 5);
@@ -57,10 +58,14 @@ function filterValues(params) {
 const all = async (env, sql, ...values) => (await env.DB.prepare(sql).bind(...values).all()).results;
 
 function table(columns, rows) {
-  const cell = (value, kind) => kind === "contact" && !value ? '<span class="badge missing">חסר</span>' : kind === "contact" || kind === "ltr" ? `<bdi dir="ltr">${value}</bdi>` : kind === "lines" ? `<span class="details">${value}</span>` : value;
-  return `<div class="table-scroll"><table><thead><tr>${columns.map(([name]) => `<th>${name}</th>`).join("")}</tr></thead><tbody>${
+  const cell = (value, kind) => {
+    if (kind === "contact" && !value) return badge("warn", "חסר");
+    if (kind === "contact" || kind === "ltr") return `<bdi class="nowrap" dir="ltr">${value}</bdi>`;
+    return kind === "lines" ? `<span class="lines">${value}</span>` : value;
+  };
+  return `<table><thead><tr>${columns.map(([name]) => `<th>${name}</th>`).join("")}</tr></thead><tbody>${
     rows.map(row => `<tr>${columns.map(([, read, kind]) => `<td>${cell(escapeHtml(String(read(row) ?? "")), kind)}</td>`).join("")}</tr>`).join("")
-  }</tbody></table></div>`;
+  }</tbody></table>`;
 }
 
 // Charts are inline SVG without styles, so the strict content policy stays as it is. They stretch to their box,
@@ -74,12 +79,12 @@ const link = (filter, changes) => {
 function bars(name, key, rows, filter) {
   const most = Math.max(...rows.map(row => row.n));
   const total = rows.reduce((sum, row) => sum + row.n, 0);
-  return `<section><h2>${name}</h2><div class="table-scroll"><table class="bars"><tbody>${rows.map(({ value, label = value, n }) => {
+  return card(name, `<table class="bars"><tbody>${rows.map(({ value, label = value, n }) => {
     const width = 100 * n / most;
     return `<tr><th scope="row"><a href="${link(filter, { [key]: value })}">${escapeHtml(label)}</a></th>
 <td><svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect${value === "none" ? ' class="alert"' : ""} x="${100 - width}" width="${width}" height="10"/></svg></td>
 <td>${n} <small>(${Math.round(100 * n / total)}%)</small></td></tr>`;
-  }).join("")}</tbody></table></div></section>`;
+  }).join("")}</tbody></table>`, { flush: true });
 }
 
 const israelDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jerusalem" });
@@ -104,11 +109,11 @@ function timeChart(hours) {
   const { weekly, points } = timeline(hours);
   const most = Math.max(...points.map(point => point.n));
   const name = point => (weekly ? "שבוע מ־" : "") + shortDay.format(point.start);
-  return `<section><h2>${weekly ? "הטפסים לפי שבוע" : "הטפסים לפי יום"}</h2><div class="time-chart" dir="ltr"><div class="scale"><span>${most}</span><span>0</span></div>
+  return card(weekly ? "הטפסים לפי שבוע" : "הטפסים לפי יום", `<div class="time-chart" dir="ltr"><div class="scale"><span>${most}</span><span>0</span></div>
 <svg viewBox="0 0 ${points.length} 100" preserveAspectRatio="none" role="img" aria-label="מספר הטפסים שהתקבלו לאורך זמן. הנתונים בטבלה שמתחת.">${points.map((point, i) =>
     `<g><title>${name(point)}: ${point.n}</title><rect class="hit" x="${i}" width="1" height="100"/><rect x="${i + .1}" width=".8" y="${100 - 100 * point.n / most}" height="${100 * point.n / most}"/></g>`).join("")}</svg>
 <div class="dates"><span>${shortDay.format(points[0].start)}</span>${points.length > 1 ? `<span>${shortDay.format(points.at(-1).start)}</span>` : ""}</div></div>
-<details><summary>הנתונים בטבלה</summary>${table([[weekly ? "שבוע" : "יום", name], ["טפסים", point => point.n]], points.filter(point => point.n).reverse())}</details></section>`;
+<details><summary>הנתונים בטבלה</summary>${table([[weekly ? "שבוע" : "יום", name], ["טפסים", point => point.n]], points.filter(point => point.n).reverse())}</details>`);
 }
 
 const options = (rows, chosen) => `<option value="">הכול</option>` + rows.map(({ value, label = value }) =>
@@ -130,15 +135,14 @@ async function interestSummary(env, filter) {
   const count = value => states.find(state => state.value === value).n;
   const total = grades.reduce((sum, row) => sum + row.n, 0);
   return `<form class="filters" method="get" action="/admin/interest">
-<label>כיתה<select name="grade">${options(allGrades, grade)}</select></label>
-<label>יישוב<select name="city">${options(allCities, city)}</select></label>
-<label>פרטי קשר<select name="contact">${options(states, contact)}</select></label>
-<button class="button" type="submit">סינון</button>${grade || city || contact ? '<a href="/admin/interest">ניקוי הסינון</a>' : ""}</form>
+<label class="field">כיתה<select name="grade">${options(allGrades, grade)}</select></label>
+<label class="field">יישוב<select name="city">${options(allCities, city)}</select></label>
+<label class="field">פרטי קשר<select name="contact">${options(states, contact)}</select></label>
+<button class="btn" type="submit">סינון</button>${grade || city || contact ? '<a class="btn ghost" href="/admin/interest">ניקוי הסינון</a>' : ""}</form>
 ${total ? `<div class="figures"><p><strong>${total}</strong> הבעות עניין</p><p><strong>${recent.n}</strong> בשבעת הימים האחרונים</p>
 <p><strong>${count("email") + count("none")}</strong> בלי טלפון</p><p><strong>${count("phone") + count("none")}</strong> בלי דוא״ל</p>
 <p><strong>${count("none")}</strong> בלי שום פרטי קשר</p></div>
-${timeChart(hours)}<div class="breakdown">${bars("פרטי קשר", "contact", states, filter)}${bars("לפי כיתה", "grade", grades, filter)}${bars("לפי יישוב", "city", cities, filter)}</div>
-<h2>הרשימה</h2>` : ""}`;
+${timeChart(hours)}<div class="breakdown">${bars("פרטי קשר", "contact", states, filter)}${bars("לפי כיתה", "grade", grades, filter)}${bars("לפי יישוב", "city", cities, filter)}</div>` : ""}`;
 }
 
 export async function reportPage(env, route, params) {
@@ -157,11 +161,11 @@ export async function reportPage(env, route, params) {
     const search = new URLSearchParams(Object.entries({ ...(report.filters && { grade: filter.grade, city: filter.city, contact: filter.contact }), ...changes }).filter(([, value]) => value));
     return search.size ? "?" + escapeHtml(search.toString()) : "";
   };
-  const turn = (to, label) => to < 1 || to > pages ? "" : `<a href="${route}${query({ page: to })}">${label}</a>`;
-  return { title: report.title, content: `<h1>${report.title}</h1>${report.intro ? `<p>${report.intro}</p>` : ""}${summary}
-${count ? `<p>${count === 1 ? "רשומה אחת" : count + " רשומות"}. <a href="${route}.csv${query({})}">הורדת הרשימה (CSV)</a></p>
-${table(report.columns, rows)}${pages > 1 ? `<p class="switches">${turn(current - 1, "→ הקודם")}<span>עמוד ${current} מתוך ${pages}</span>${turn(current + 1, "הבא ←")}</p>` : ""}`
-    : "<p>אין רשומות להצגה.</p>"}` };
+  const turn = (to, label) => to < 1 || to > pages ? "" : `<a class="btn small" href="${route}${query({ page: to })}">${label}</a>`;
+  const title = count === 1 ? "רשומה אחת" : count + " רשומות";
+  return { title: report.title, content: `${pageHeader(report.title, { description: report.intro, actions: count ? downloadLink(`${route}.csv${query({})}`) : "" })}${summary}
+${card(count ? title : "", count ? table(report.columns, rows) : emptyState(report.icon, "אין רשומות להצגה"), { flush: true })}
+${pages > 1 ? `<div class="pages"><span>עמוד ${current} מתוך ${pages}</span><div>${turn(current - 1, "הקודם")}${turn(current + 1, "הבא")}</div></div>` : ""}` };
 }
 
 // The download has the same filter as the page. `action` is the name for the audit log.

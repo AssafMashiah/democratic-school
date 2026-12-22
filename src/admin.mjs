@@ -2,6 +2,7 @@
 // anyone and carry no roles, so only the account ids in the ADMIN_USERS secret get in.
 import { allEvents, eventById, isPast } from "./events.mjs";
 import { templateCard } from "./template-card.mjs";
+import { badge, card, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
 import { allow, escapeHtml, json, readForm, respond, text } from "./http.mjs";
 import { csv, reportCsv, reportLinks, reportPage, submitted } from "./reports.mjs";
 
@@ -55,88 +56,112 @@ async function currentUser(request, env) {
 
 const isAdmin = (user, env) => (env.ADMIN_USERS || "").split(",").map(id => id.trim()).filter(Boolean).includes(user.id);
 
-const sections = [["/admin", "מפגשים"], ...reportLinks];
+const sections = [["/admin", "מפגשים", "events"], ...reportLinks];
 
+const frame = (user, route, content) => `<div class="app"><aside class="side">
+<a class="brand" href="/admin"><img src="/school-logo.webp" width="32" height="32" alt=""><span>ניהול האתר</span></a>
+<nav class="menu" aria-label="ניהול">${sections.map(([path, name, symbol]) =>
+    `<a href="${path}"${path === route ? ' aria-current="page"' : ""}>${icon(symbol)}${name}</a>`).join("")}</nav>
+<div class="foot"><a class="to-site" href="/" aria-label="לאתר">${icon("site")}<span>לאתר</span></a>
+<form class="account" method="post" action="/admin/sign-out"><span class="avatar" aria-hidden="true">${escapeHtml(user.email.slice(0, 2).toUpperCase())}</span>
+<div class="who"><bdi title="${escapeHtml(user.email)}">${escapeHtml(user.email)}</bdi><span>חשבון ניהול</span></div>
+<button class="btn ghost square" aria-label="יציאה" title="יציאה">${icon("out")}</button></form></div>
+</aside><main class="page" id="main">${content}</main></div>`;
+
+// An approved admin gets the menu around the page. Everybody else gets the narrow page from before sign-in.
 function page(env, title, content, { status = 200, user, route } = {}) {
   const connect = env.AUTH_URL ? "'self' " + env.AUTH_URL : "'self'";
   return respond(`<!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escapeHtml(title)} | ניהול האתר</title><meta name="robots" content="noindex, nofollow">
-<link rel="icon" href="/school-logo.webp"><link rel="stylesheet" href="/school-style-v15.css?rev=reports">
-<script type="module" src="/admin.js"></script></head><body><main class="shell admin" id="main">
-<div class="admin-bar"><a class="brand" href="/admin"><img src="/school-logo.webp" width="45" height="45" alt=""><span>ניהול האתר</span></a>
-${user ? `<form method="post" action="/admin/sign-out"><bdi>${escapeHtml(user.email)}</bdi><button class="plain">יציאה</button></form>` : '<a href="/">לאתר</a>'}</div>
-${user && isAdmin(user, env) ? `<nav class="admin-nav" aria-label="ניהול">${sections.map(([path, name]) =>
-    `<a href="${path}"${path === route ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav>` : ""}${content}</main></body></html>`, "text/html", status, {
+<title>${escapeHtml(title)} | ניהול האתר</title><meta name="robots" content="noindex, nofollow"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="/school-logo.webp"><link rel="stylesheet" href="/admin.css">
+<script type="module" src="/admin.js"></script></head><body>${user && isAdmin(user, env) ? frame(user, route, content)
+    : `<main class="signed-out" id="main"><div><img class="logo" src="/school-logo.webp" width="56" height="56" alt="">${content}</div></main>`}</body></html>`, "text/html", status, {
     "x-robots-tag": "noindex, nofollow",
     "content-security-policy": `default-src 'self'; connect-src ${connect}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
   });
 }
 
 const redirect = location => respond(null, "text/plain", 303, { location });
-const message = (env, title, body, status, user) =>
-  page(env, title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(body)}</p><p><a href="/admin">חזרה לניהול</a></p>`, { status, user });
+const message = (env, title, body, status, user) => {
+  const back = '<a class="btn" href="/admin">חזרה לניהול</a>';
+  const content = user && isAdmin(user, env) ? pageHeader(escapeHtml(title), { description: escapeHtml(body) }) + back
+    : `<h1>${escapeHtml(title)}</h1><p class="intro">${escapeHtml(body)}</p><p class="center">${back}</p>`;
+  return page(env, title, content, { status, user });
+};
+
+const passwordRule = "8 עד 72 תווים, עם אות לטינית קטנה, אות לטינית גדולה וספרה.";
 
 function signInPage(env) {
-  return page(env, "כניסה", `<div class="admin-narrow" data-auth="${escapeHtml(authBase(env))}">
-<form class="form-card" id="sign-in"><h1>כניסה לניהול</h1>
-<div class="fields"><label class="wide">דוא״ל<input type="email" name="email" dir="ltr" autocomplete="username" required></label>
-<label class="wide" id="password-field">סיסמה<input type="password" name="password" dir="ltr" autocomplete="current-password" maxlength="72" required></label></div>
-<p id="password-rule" hidden>8 עד 72 תווים, עם אות לטינית קטנה, אות לטינית גדולה וספרה.</p>
-<p><button class="button" type="submit">כניסה</button></p><p id="form-result" role="status" tabindex="-1"></p>
-<p class="switches"><button class="plain" type="button" data-mode="register">יצירת חשבון</button>
-<button class="plain" type="button" data-mode="forgot">שכחתי סיסמה</button>
-<button class="plain" type="button" data-mode="login" hidden>חזרה לכניסה</button></p></form>
-<noscript><p>הכניסה דורשת JavaScript.</p></noscript></div>`, { status: 401 });
+  return page(env, "כניסה", `<h1>כניסה לניהול</h1><p class="intro">מפגשים, הרשמות וטפסים של בית הספר.</p>
+<form id="sign-in" data-auth="${escapeHtml(authBase(env))}">
+<label class="field">דוא״ל<input type="email" name="email" dir="ltr" autocomplete="username" required></label>
+<label class="field" id="password-field">סיסמה<input type="password" name="password" dir="ltr" autocomplete="current-password" maxlength="72" required>
+<small id="password-rule" hidden>${passwordRule}</small></label>
+<button class="btn primary full" type="submit">כניסה</button><p id="form-result" role="status" tabindex="-1"></p></form>
+<p class="center"><button class="btn ghost small" type="button" data-mode="register">יצירת חשבון</button>
+<button class="btn ghost small" type="button" data-mode="forgot">שכחתי סיסמה</button>
+<button class="btn ghost small" type="button" data-mode="login" hidden>חזרה לכניסה</button>
+<a class="btn ghost small" href="/">לאתר</a></p>
+<noscript><p class="intro">הכניסה דורשת JavaScript.</p></noscript>`, { status: 401 });
 }
 
 function accountPage(env, route) {
-  const form = route === "/reset-password" ? `<form id="new-password"><label>סיסמה חדשה
-<input type="password" name="password" dir="ltr" autocomplete="new-password" minlength="8" maxlength="72" required></label>
-<p>8 עד 72 תווים, עם אות לטינית קטנה, אות לטינית גדולה וספרה.</p><button class="button" type="submit">שמירה</button></form>` : "";
-  return page(env, accountPages[route], `<div class="admin-narrow form-card" id="account" data-auth="${escapeHtml(authBase(env))}">
-<h1>${accountPages[route]}</h1>${form}<p id="form-result" role="status" tabindex="-1"></p><p><a href="/admin">לכניסה לניהול</a></p></div>`);
+  const form = route === "/reset-password" ? `<form id="new-password"><label class="field">סיסמה חדשה
+<input type="password" name="password" dir="ltr" autocomplete="new-password" minlength="8" maxlength="72" required>
+<small>${passwordRule}</small></label><button class="btn primary full" type="submit">שמירה</button></form>` : "";
+  return page(env, accountPages[route], `<div id="account" data-auth="${escapeHtml(authBase(env))}">
+<h1>${accountPages[route]}</h1>${form}<p id="form-result" role="status" tabindex="-1"></p>
+<p class="center"><a class="btn ghost small" href="/admin">לכניסה לניהול</a></p></div>`);
 }
 
 const day = new Intl.DateTimeFormat("he-IL", { timeZone: "UTC", dateStyle: "medium" });
 const when = event => day.format(new Date(event.event_date)) + (event.event_time ? ", " + event.event_time : "");
-const badge = (on, yes, no) => `<span class="badge${on ? " on" : ""}">${on ? yes : no}</span>`;
+const publishedBadge = event => event.published ? badge("ok", "מפורסם") : badge("", "טיוטה");
+const openBadge = event => event.registration_open ? badge("ok", "הרשמה פתוחה") : badge("", "הרשמה סגורה");
 const seats = event => event.registered + (event.capacity === null ? "" : " מתוך " + event.capacity);
 
 function eventTable(events) {
-  return `<div class="table-scroll"><table><thead><tr><th>מפגש</th><th>מועד</th><th>באתר</th><th>הרשמה</th><th>משתתפים</th></tr></thead><tbody>${
-    events.map(event => `<tr><td><a href="/admin/events/${event.id}">${escapeHtml(event.title)}</a></td><td>${when(event)}</td>
-<td>${badge(event.published, "מפורסם", "טיוטה")}</td><td>${badge(event.registration_open, "פתוחה", "סגורה")}</td><td>${seats(event)}</td></tr>`).join("")
-  }</tbody></table></div>`;
+  return `<table><thead><tr><th>מפגש</th><th>מועד</th><th>באתר</th><th>הרשמה</th><th>משתתפים</th></tr></thead><tbody>${
+    events.map(event => `<tr><td><a href="/admin/events/${event.id}">${escapeHtml(event.title)}</a><div class="place">${escapeHtml(event.location)}</div></td>
+<td class="nowrap">${when(event)}</td><td>${publishedBadge(event)}</td><td>${openBadge(event)}</td><td class="nowrap">${seats(event)}</td></tr>`).join("")
+  }</tbody></table>`;
 }
 
 async function dashboard(env, user) {
   const events = await allEvents(env);
   const upcoming = events.filter(event => !isPast(event));
   const past = events.filter(event => isPast(event)).reverse();
-  return page(env, "מפגשים", `<div class="admin-bar"><h1>מפגשים</h1><a class="button" href="/admin/events/new">מפגש חדש</a></div>
-${upcoming.length ? eventTable(upcoming) : "<p>אין מפגשים קרובים.</p>"}
-${past.length ? "<h2>מפגשים שעברו</h2>" + eventTable(past) : ""}
-<h2>מצגות</h2><p><a href="/slides">למצגת החטיבה באתר</a></p>${templateCard("h3")}`, { user, route: "/admin" });
+  return page(env, "מפגשים", `${pageHeader("מפגשים", { description: "המפגשים שבאתר וההרשמה אליהם.",
+    actions: `<a class="btn primary" href="/admin/events/new">${icon("plus")}מפגש חדש</a>` })}
+${card("", upcoming.length ? eventTable(upcoming) : emptyState("events", "אין מפגשים קרובים", "מפגש חדש יופיע כאן אחרי השמירה."), { flush: true })}
+${past.length ? card("מפגשים שעברו", eventTable(past), { flush: true }) : ""}
+${card("מצגות", templateCard("h3"), { action: '<a class="btn small" href="/slides">למצגת החטיבה</a>' })}`, { user, route: "/admin" });
 }
 
 function eventForm(event, action, error) {
   const value = name => escapeHtml(String(event[name] ?? ""));
-  const checked = name => event[name] ? " checked" : "";
-  return `${error ? `<p class="notice error" role="alert">${escapeHtml(error)}</p>` : ""}<form class="form-card" method="post" action="${action}">
-<div class="fields"><label class="wide">שם המפגש<input name="title" maxlength="120" required value="${value("title")}"></label>
-<label>תאריך<input type="date" name="event_date" required value="${value("event_date")}"></label>
-<label>שעה (רשות)<input type="time" name="event_time" value="${value("event_time")}"></label>
-<label class="wide">מקום<input name="location" maxlength="200" required value="${value("location")}"></label>
-<label class="wide">פרטים (רשות)<textarea name="details" maxlength="2000">${value("details")}</textarea></label>
-<label>מספר מקומות (ריק: ללא הגבלה)<input type="number" name="capacity" min="1" max="5000" value="${value("capacity")}"></label></div>
-<label class="consent"><input type="checkbox" name="published" value="1"${checked("published")}><span>להציג באתר</span></label>
-<label class="consent"><input type="checkbox" name="registration_open" value="1"${checked("registration_open")}><span>לפתוח הרשמה בעמוד המפגש</span></label>
-<button class="button" type="submit">שמירה</button></form>`;
+  const toggle = (name, label, hint) => `<label class="toggle"><span>${label}<small>${hint}</small></span>
+<input type="checkbox" role="switch" name="${name}" value="1"${event[name] ? " checked" : ""}></label>`;
+  return card("פרטי המפגש", `<form id="event" method="post" action="${action}">
+${error ? `<p class="notice error" role="alert">${escapeHtml(error)}</p>` : ""}
+<div class="fields"><label class="field wide">שם המפגש<input name="title" maxlength="120" required value="${value("title")}"></label>
+<label class="field">תאריך<input type="date" name="event_date" required value="${value("event_date")}"></label>
+<label class="field">שעה (רשות)<input type="time" name="event_time" value="${value("event_time")}"></label>
+<label class="field wide">מקום<input name="location" maxlength="200" required value="${value("location")}"></label>
+<label class="field wide">פרטים (רשות)<textarea name="details" maxlength="2000">${value("details")}</textarea></label>
+<label class="field">מספר מקומות<input type="number" name="capacity" min="1" max="5000" value="${value("capacity")}"><small>שדה ריק: ללא הגבלה</small></label></div>
+${toggle("published", "להציג באתר", "מפגש שאינו מוצג נשמר כטיוטה")}
+${toggle("registration_open", "לפתוח הרשמה", "טופס ההרשמה יופיע בעמוד המפגש")}
+<div class="form-end"><button class="btn primary" type="submit">שמירה</button></div></form>`);
 }
 
-const confirmForm = (action, question, button) => `<form class="confirm" method="post" action="${action}">
-<label><input type="checkbox" name="confirm" value="yes" required> ${question}</label><button class="plain">${button}</button></form>`;
+const confirmForm = (action, question, button, style = "") => `<form class="confirm" method="post" action="${action}">
+<label><input type="checkbox" name="confirm" value="yes" required> ${question}</label><button class="btn small danger${style}">${button}</button></form>`;
+
+const newEventPage = (env, user, values = {}, error) => page(env, "מפגש חדש",
+  pageHeader("מפגש חדש", { actions: '<a class="btn" href="/admin">ביטול</a>' }) + eventForm(values, "/admin/events", error),
+  { user, route: "/admin", status: error ? 400 : 200 });
 
 async function registrationsOf(env, id) {
   const { results } = await env.DB.prepare(`SELECT id, parent, phone, email, guests, note, submitted_at
@@ -146,19 +171,22 @@ async function registrationsOf(env, id) {
 
 async function eventPage(env, user, event, { error, values, saved } = {}) {
   const rows = await registrationsOf(env, event.id);
-  const list = rows.length ? `<p>${rows.length} הרשמות, ${seats(event)} משתתפים. <a href="/admin/events/${event.id}/registrations.csv">הורדת הרשימה (CSV)</a></p>
-<div class="table-scroll"><table><thead><tr><th>שם</th><th>טלפון</th><th>דוא״ל</th><th>משתתפים</th><th>הערה</th><th>נשלח</th><th>מחיקה</th></tr></thead><tbody>${
-    rows.map(row => `<tr><td>${escapeHtml(row.parent)}</td><td><bdi dir="ltr">${escapeHtml(row.phone || "")}</bdi></td>
-<td><bdi>${escapeHtml(row.email || "")}</bdi></td><td>${row.guests}</td><td>${escapeHtml(row.note)}</td><td>${submitted(row)}</td>
-<td>${confirmForm(`/admin/events/${event.id}/registrations/${row.id}/delete`, "לצמיתות", "מחיקה")}</td></tr>`).join("")
-  }</tbody></table></div>` : "<p>עדיין אין הרשמות.</p>";
-  return page(env, event.title, `<p><a href="/admin">→ לכל המפגשים</a></p><h1>${escapeHtml(event.title)}</h1>
+  const list = rows.length ? `<table><thead><tr><th>שם</th><th>טלפון</th><th>דוא״ל</th><th>משתתפים</th><th>הערה</th><th>נשלח</th><th>מחיקה</th></tr></thead><tbody>${
+    rows.map(row => `<tr><td>${escapeHtml(row.parent)}</td><td class="nowrap"><bdi dir="ltr">${escapeHtml(row.phone || "")}</bdi></td>
+<td><bdi>${escapeHtml(row.email || "")}</bdi></td><td>${row.guests}</td><td>${escapeHtml(row.note)}</td><td class="nowrap">${submitted(row)}</td>
+<td>${confirmForm(`/admin/events/${event.id}/registrations/${row.id}/delete`, "לצמיתות", "מחיקה", " ghost")}</td></tr>`).join("")
+  }</tbody></table>` : emptyState("parents", "עדיין אין הרשמות", event.registration_open ? "" : "ההרשמה למפגש הזה סגורה.");
+  return page(env, event.title, `${pageHeader(escapeHtml(event.title), {
+    badges: publishedBadge(event) + openBadge(event), description: when(event) + " · " + escapeHtml(event.location),
+    actions: event.published ? `<a class="btn" href="${escapeHtml(event.url)}">${icon("site")}לעמוד באתר</a>` : "",
+  })}
 ${saved ? '<p class="notice" role="status">השינויים נשמרו.</p>' : ""}
-${event.published ? `<p><a href="${escapeHtml(event.url)}">לעמוד המפגש באתר</a></p>` : "<p>המפגש הוא טיוטה ואינו מוצג באתר.</p>"}
-${event.path ? "<p>לעמוד של המפגש הזה יש כותרת וטקסט פתיחה קבועים. המועד, המקום, הפרטים וההרשמה מתעדכנים מכאן.</p>" : ""}
-${eventForm(values || event, "/admin/events/" + event.id, error)}<h2>הרשמות</h2>${list}
-${rows.length ? "" : `<h2>מחיקת המפגש</h2>${confirmForm(`/admin/events/${event.id}/delete`, "למחוק את המפגש לצמיתות", "מחיקה")}`}`,
-    { user, status: error ? 400 : 200 });
+<div class="split">${eventForm(values || event, "/admin/events/" + event.id, error)}
+<div class="stack">${card("הרשמה", `<dl class="facts"><div><dt>הרשמות</dt><dd>${rows.length}</dd></div><div><dt>משתתפים</dt><dd>${seats(event)}</dd></div></dl>`)}
+${event.path ? card("עמוד קבוע", '<p class="muted">לעמוד של המפגש הזה יש כותרת וטקסט פתיחה קבועים. המועד, המקום, הפרטים וההרשמה מתעדכנים מכאן.</p>') : ""}
+${rows.length ? "" : card("מחיקת המפגש", confirmForm(`/admin/events/${event.id}/delete`, "לצמיתות", "מחיקת המפגש"))}</div></div>
+${card("הרשמות", list, { flush: true, action: rows.length ? downloadLink(`/admin/events/${event.id}/registrations.csv`) : "" })}`,
+    { user, route: "/admin", status: error ? 400 : 200 });
 }
 
 async function registrationsCsv(env, event) {
@@ -203,7 +231,7 @@ async function change(request, env, user, route) {
 
   if (route === "/admin/events") {
     const { values, error } = readEvent(data);
-    if (error) return page(env, "מפגש חדש", `<h1>מפגש חדש</h1>${eventForm(values, "/admin/events", error)}`, { status: 400, user });
+    if (error) return newEventPage(env, user, values, error);
     const [created] = await env.DB.batch([
       env.DB.prepare(`INSERT INTO events (title, event_date, event_time, location, details, published, registration_open, capacity)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(...eventFields.map(name => values[name])),
@@ -248,7 +276,7 @@ async function change(request, env, user, route) {
 async function view(env, user, url) {
   const route = url.pathname;
   if (route === "/admin") return dashboard(env, user);
-  if (route === "/admin/events/new") return page(env, "מפגש חדש", `<p><a href="/admin">→ לכל המפגשים</a></p><h1>מפגש חדש</h1>${eventForm({}, "/admin/events")}`, { user });
+  if (route === "/admin/events/new") return newEventPage(env, user);
   const report = await reportPage(env, route, url.searchParams);
   if (report) return page(env, report.title, report.content, { user, route });
   const download = await reportCsv(env, route, url.searchParams);
@@ -292,7 +320,8 @@ export async function handleAdmin(request, url, env) {
     if (!user) return withCookies(signInPage(env), cookies);
     if (!isAdmin(user, env)) {
       return withCookies(page(env, "אין הרשאה", `<h1>החשבון עדיין לא אושר לניהול</h1>
-<p>כדי לקבל גישה, שלחו לאחראי האתר את מזהה החשבון:</p><p class="notice"><bdi dir="ltr">${escapeHtml(user.id)}</bdi></p>`, { status: 403, user }), cookies);
+<p class="intro">כדי לקבל גישה, שלחו לאחראי האתר את מזהה החשבון:</p><p class="account-id mono"><bdi dir="ltr">${escapeHtml(user.id)}</bdi></p>
+<div class="center"><form method="post" action="/admin/sign-out"><button class="btn ghost small">יציאה</button></form><a class="btn ghost small" href="/">לאתר</a></div>`, { status: 403, user }), cookies);
     }
     return withCookies(read ? await view(env, user, url) : await change(request, env, user, route), cookies);
   } catch (error) {

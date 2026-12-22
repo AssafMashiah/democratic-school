@@ -14,6 +14,7 @@ const types = {
   "/events/2026-12-27": "text/html",
   "/menu.js": "text/javascript",
   "/admin.js": "text/javascript",
+  "/admin.css": "text/css",
   "/parents": "text/html",
   "/faculty": "text/html",
   "/calendar": "text/html",
