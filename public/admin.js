@@ -18,7 +18,8 @@ async function call(path, body) {
   return answer.data;
 }
 
-function show(message) {
+function show(message, failed = false) {
+  result.classList.toggle("error", failed);
   result.textContent = message;
   result.focus();
 }
@@ -30,7 +31,7 @@ async function run(form, work, messages = {}) {
   try {
     await work();
   } catch (error) {
-    show(messages[error.status] || problems[error.status] || "שירות הכניסה לא ענה. אפשר לנסות שוב.");
+    show(messages[error.status] || problems[error.status] || "שירות הכניסה לא ענה. אפשר לנסות שוב.", true);
   } finally {
     button.disabled = false;
   }
@@ -40,7 +41,7 @@ const signIn = document.querySelector("#sign-in");
 if (signIn) {
   const names = { login: "כניסה", register: "יצירת חשבון", forgot: "שליחת קישור לאיפוס" };
   const { email, password } = signIn.elements;
-  const switches = [...signIn.querySelectorAll("[data-mode]")];
+  const switches = [...document.querySelectorAll("[data-mode]")];
   let mode = "login";
 
   const setMode = next => {
@@ -68,7 +69,7 @@ if (signIn) {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refreshToken }),
       });
       if (!response.ok) {
-        show((await response.json()).message);
+        show((await response.json()).message, true);
         return;
       }
       location.reload();
@@ -92,6 +93,6 @@ if (account) {
     });
   } else {
     call("/confirm-email?token=" + encodeURIComponent(token))
-      .then(() => show("כתובת הדוא״ל אושרה."), error => show(expired[error.status] || "שירות הכניסה לא ענה. אפשר לנסות שוב."));
+      .then(() => show("כתובת הדוא״ל אושרה."), error => show(expired[error.status] || "שירות הכניסה לא ענה. אפשר לנסות שוב.", true));
   }
 }
