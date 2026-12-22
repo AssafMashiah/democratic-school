@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import worker from "./worker.mjs";
 import { israelStart } from "./events.mjs";
+import { timeline } from "./reports.mjs";
 
 const db = new DatabaseSync(":memory:");
 for (const file of readdirSync("migrations").sort()) db.exec(readFileSync("migrations/" + file, "utf8"));
@@ -51,7 +52,8 @@ assert.equal(israelStart("2030-01-12", null), "2030-01-12");
 
 // Nobody gets in without an approved account, and nothing is read or written on the way.
 const meeting = { title: "מפגש <b>", event_date: "2099-01-12", event_time: "18:00", location: "Here", details: "One\nTwo", published: "1", registration_open: "1", capacity: "3" };
-const guarded = ["/admin", "/admin/events/new", "/admin/events/1", "/admin/events/1/registrations.csv"];
+const guarded = ["/admin", "/admin/events/new", "/admin/events/1", "/admin/events/1/registrations.csv",
+  "/admin/interest", "/admin/interest.csv", "/admin/updates", "/admin/updates.csv", "/admin/parents", "/admin/parents.csv"];
 for (const path of guarded) {
   assert.equal((await get(path, {})).status, 401, path);
   assert.equal((await get(path, signedIn("forged"))).status, 401, path);
@@ -159,6 +161,49 @@ const log = db.prepare("SELECT DISTINCT action, admin_id FROM admin_audit ORDER 
 assert.deepEqual(log.map(row => row.action), ["event.create", "event.delete", "event.update", "registration.delete", "registrations.export"]);
 assert.ok(log.every(row => row.admin_id === "admin-1"));
 assert.equal(db.prepare("SELECT target_id FROM admin_audit WHERE action = 'event.create'").get().target_id, 2);
+
+// Reports on the forms: read-only, filtered, escaped, and national IDs masked in pages and downloads.
+const child = { student: "<i>A", grade: "ז׳", city: "הרצליה", street: "S", house: "1", parent: "=P", parent_id: "123456789", email: "p@example.org", consent: "yes" };
+await post("/api/interest", child, {});
+await post("/api/interest", { ...child, student: "B", house: "2" }, {}); // the same parent ID: a proposed correction
+for (let i = 0; i < 101; i++) await post("/api/interest", { ...child, student: "Kid " + i, grade: "ח׳", city: "רעננה", parent_id: "" }, {});
+await post("/api/parents", { parent: "Helper", phone: "0500000009", help: "x", consent: "yes" }, {});
+const interest = await (await get("/admin/interest")).text();
+assert.match(interest, /<strong>102<\/strong> הבעות עניין/);
+assert.match(interest, /עמוד 1 מתוך 2/);
+assert.match(await (await get("/admin/interest?page=2")).text(), /&lt;i&gt;A/);
+const filtered = await (await get("/admin/interest?" + new URLSearchParams({ grade: "ז׳", city: "הרצליה" }))).text();
+assert.match(filtered, /&lt;i&gt;A/);
+assert.match(filtered, /•••••6789/);
+assert.doesNotMatch(filtered, /<i>|Kid 1|123456789/);
+assert.match(await (await get("/admin/interest?city=" + encodeURIComponent("' OR 1=1 --"))).text(), /אין רשומות להצגה/);
+const interestCsv = await (await get("/admin/interest.csv?" + new URLSearchParams({ grade: "ז׳" }))).text();
+assert.equal(interestCsv.trim().split("\r\n").length, 2);
+assert.match(interestCsv, /"'=P"/);
+assert.doesNotMatch(interestCsv, /123456789/);
+assert.equal((await (await get("/admin/interest.csv")).text()).trim().split("\r\n").length, 103);
+assert.match(await (await get("/admin/updates")).text(), /<td>B<\/td>/);
+assert.match(await (await get("/admin/parents")).text(), /Helper/);
+assert.equal((await post("/admin/interest", {})).status, 404);
+assert.equal(db.prepare("SELECT count(*) n FROM admin_audit WHERE action = 'interest.export'").get().n, 2);
+
+// Missing contact details: counted, marked in the list and filtered.
+db.prepare("INSERT INTO interest (fingerprint, student, grade, city, street, house, apartment, parent, notice_version) VALUES ('old', 'Old form', 'ט׳', 'C', 'S', '1', '', 'P', 'v')").run();
+await post("/api/interest", { ...child, student: "Full", house: "9", parent_id: "", phone: "0500000010" }, {});
+const none = await (await get("/admin/interest?contact=none")).text();
+assert.match(none, /<strong>1<\/strong> בלי שום פרטי קשר/);
+assert.match(none, /Old form.*(חסר.*){2}/s);
+assert.doesNotMatch(none, /Kid|Full/);
+assert.match(await (await get("/admin/interest?contact=both")).text(), /Full/);
+assert.match(await (await get("/admin/interest")).text(), /<strong>103<\/strong> בלי טלפון/);
+assert.equal((await (await get("/admin/interest.csv?contact=none")).text()).trim().split("\r\n").length, 2);
+assert.doesNotMatch(await (await get("/admin/interest")).text(), / style=/);
+const days = timeline([{ hour: "2030-01-01 21", n: 2 }, { hour: "2030-01-01 22", n: 3 }], Date.parse("2030-01-04T10:00:00Z"));
+assert.deepEqual(days.points.map(point => point.n), [2, 3, 0, 0], "days start at midnight in Israel");
+const weeks = timeline([{ hour: "2030-01-02 10", n: 2 }, { hour: "2030-03-03 10", n: 1 }], Date.parse("2030-03-04T10:00:00Z"));
+assert.equal(weeks.weekly, true);
+assert.equal(weeks.points.length, 10);
+assert.equal(weeks.points.at(-1).n, 1);
 
 // Before the migration has run, the site shows the built-in list.
 const old = { ...env, DB: { prepare: () => { throw new Error("no such table: events"); } } };

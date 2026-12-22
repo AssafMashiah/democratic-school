@@ -97,7 +97,7 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 - The Worker asks the service who the token belongs to on every request. Passwords go from the browser to the service and never through the Worker.
 - Every POST under `/admin` checks the `Origin`. Every change and every CSV export writes a row to `admin_audit`. Deleting needs a ticked confirmation.
 - `event_registrations` holds personal data. Treat it like `interest`: no public read, no copies in issues, logs or fixtures.
-- `interest`, `parent_group` and `interest_updates` are not in the admin. If they are added, keep them read-only, mask national IDs, and use the same sign-in and audit log.
+- `src/reports.mjs` shows `interest`, `interest_updates` and `parent_group` with CSV downloads. Keep these reports read-only and national IDs masked, in the downloads too.
 
 To add an admin: they open `/admin`, create an account and send the id that the page shows. The owner puts all ids in the secret, which replaces the earlier value:
 
