@@ -49,6 +49,10 @@ Edit `src/community.mjs` for the WhatsApp invite URL (`whatsapp`) and for `mater
 
 Apply 0004_community.sql before enabling the updated forms. Both forms require phone or email. Review parent_group separately. Repeated parent IDs or matching student fingerprints go to interest_updates. Verify the requester independently against the original record before manually applying corrections. Do not count proposals as signatures. Run `npm test` (Node 24) to build and run all checks.
 
+## PowerPoint template
+
+`static/downloads/democratic-school-template.potx` is the template that `/calendar`, `/slides` and `/admin` offer (`src/template-card.mjs`). Edit it in PowerPoint: right-click the file, choose Open (a double click starts a new presentation from it), change the slide master or the sample slides, and save it as a PowerPoint Template. If the first slides change, replace `template-preview.webp` too. Files in `static/` are public and Cloudflare serves them without running the Worker, so never put anything private there.
+
 ## Slides and parent committees
 
 The build runs Slidev in deck/ with local fonts and hash navigation. Run npm ci before npm test. Edit deck/slides.md and the rendered WebP slides in deck/public/ together with the accessible Hebrew transcript in public/slides.html. Only the same-origin player at /deck/ permits framing. After upgrading Slidev check the player in Chrome for CSP violations, including the two pinned style hashes. The dependency overrides select patched versions for build-time export and editor dependencies.

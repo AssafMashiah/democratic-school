@@ -231,6 +231,9 @@ body .site-header { position:sticky; top:0; z-index:10; background:#fffbf3; bord
 .duo,.explore { display:grid; align-items:center; gap:clamp(1rem,4vw,4rem); grid-template-columns:1fr 1fr }
 .duo h1 { font-size:clamp(2.4rem,5vw,4.7rem) }
 .columns .scene { margin-bottom:1.65rem }
+.template-download { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); align-items:center; gap:1.25rem 2.5rem; margin-top:1.65rem; padding-top:1.65rem; border-top:1px solid var(--line) }
+.template-download .scene { margin:0 }
+.template-download h2 { font-size:1.75rem; margin-bottom:.65rem }
 .explore { padding-top:3rem; grid-template-columns:repeat(3,1fr); gap:1.4rem; align-items:stretch }
 .explore a,.form-card { background:#fff; box-shadow:0 10px 32px #243d3010; border:1px solid #25493320; border-radius:1.6rem }
 .explore a { display:grid; grid-template-columns:1fr auto; text-decoration:none; color:var(--green); align-items:center; padding:.5rem; gap:.8rem }

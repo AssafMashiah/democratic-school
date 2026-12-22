@@ -1,6 +1,7 @@
 // The admin pages. People sign in with the auth service (AUTH_URL, AUTH_PROJECT_ID). Its accounts are open to
 // anyone and carry no roles, so only the account ids in the ADMIN_USERS secret get in.
 import { allEvents, eventById, isPast } from "./events.mjs";
+import { templateCard } from "./template-card.mjs";
 import { allow, escapeHtml, json, readForm, respond, text } from "./http.mjs";
 
 const accessCookie = "__Host-admin_access";
@@ -111,7 +112,8 @@ async function dashboard(env, user) {
   const past = events.filter(event => isPast(event)).reverse();
   return page(env, "מפגשים", `<div class="admin-bar"><h1>מפגשים</h1><a class="button" href="/admin/events/new">מפגש חדש</a></div>
 ${upcoming.length ? eventTable(upcoming) : "<p>אין מפגשים קרובים.</p>"}
-${past.length ? "<h2>מפגשים שעברו</h2>" + eventTable(past) : ""}`, { user });
+${past.length ? "<h2>מפגשים שעברו</h2>" + eventTable(past) : ""}
+<h2>מצגות</h2><p><a href="/slides">למצגת החטיבה באתר</a></p>${templateCard("h3")}`, { user });
 }
 
 function eventForm(event, action, error) {

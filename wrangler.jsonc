@@ -10,6 +10,9 @@
   "compatibility_date": "2026-12-01",
   "keep_vars": true,
   "build": { "command": "node src/build.mjs" },
+  // Files served as they are, before the Worker runs. Kept out of the Worker bundle because
+  // of its size limit. Both environments inherit this. Headers are in static/_headers.
+  "assets": { "directory": "static", "html_handling": "none" },
   "vars": {
     "PUBLIC_SITE_ORIGIN": "https://hertzel.co.il",
     "ALTERNATE_SITE_ORIGINS": "https://school.buildingis.art,https://www.hertzel.co.il",
