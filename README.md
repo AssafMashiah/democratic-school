@@ -51,7 +51,7 @@ Apply 0004_community.sql before enabling the updated forms. Both forms require p
 
 ## PowerPoint template
 
-`static/downloads/democratic-school-template.potx` is the template that `/calendar` and `/slides` offer. Edit it in PowerPoint: right-click the file, choose Open (a double click starts a new presentation from it), change the slide master or the sample slides, and save it as a PowerPoint Template. If the first slides change, replace `template-preview.webp` too. Files in `static/` are public and Cloudflare serves them without running the Worker, so never put anything private there.
+`static/downloads/democratic-school-template.potx` is the template that `/calendar`, `/slides` and `/admin` offer (`src/template-card.mjs`). Edit it in PowerPoint: right-click the file, choose Open (a double click starts a new presentation from it), change the slide master or the sample slides, and save it as a PowerPoint Template. If the first slides change, replace `template-preview.webp` too. Files in `static/` are public and Cloudflare serves them without running the Worker, so never put anything private there.
 
 ## Slides and parent committees
 

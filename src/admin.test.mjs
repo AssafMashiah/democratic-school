@@ -88,6 +88,7 @@ assert.match((await post("/admin/sign-out", {})).headers.getSetCookie().join(), 
 
 // Admin pages: strict headers, and only the sign-in service is added to the policy.
 const dashboard = await get("/admin");
+assert.match(await dashboard.clone().text(), /href="\/downloads\/democratic-school-template\.potx" download/);
 assert.equal(dashboard.headers.get("cache-control"), "no-store");
 assert.match(dashboard.headers.get("x-robots-tag"), /noindex/);
 assert.match(dashboard.headers.get("content-security-policy"), /connect-src 'self' https:\/\/auth\.example\.org;/);

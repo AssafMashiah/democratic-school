@@ -3,6 +3,7 @@ import { committees } from "./committees.mjs";
 import { findEvent, loadEvents, register, registrationForm } from "./events.mjs";
 import { handleAdmin, isAdminRoute } from "./admin.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
+import { templateCard } from "./template-card.mjs";
 import assets from "./assets.mjs";
 
 const dataset = "9ad3862c-8391-4b2f-84a4-2d4c68625f4b";
@@ -210,6 +211,7 @@ export default {
       COMMITTEES: route === "/parents" ? committees.map(([id, name, description]) =>
         '<label><input type="checkbox" name="committee" value="' + escapeHtml(id) +
         '"><span><strong>' + escapeHtml(name) + '</strong>' + escapeHtml(description) + '</span></label>').join("") : "",
+      TEMPLATE: templateCard(route === "/slides" ? "h2" : "h3"),
       ORIGIN: escapeHtml(origin),
       ROBOTS: live ? "index, follow" : "noindex, nofollow",
       PREVIEW_HIDDEN: accepting ? "hidden" : "",
