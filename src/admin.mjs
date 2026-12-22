@@ -1,6 +1,7 @@
 // The admin pages. People sign in with the auth service (AUTH_URL, AUTH_PROJECT_ID). Its accounts are open to
 // anyone and carry no roles, so only the account ids in the ADMIN_USERS secret get in.
-import { allEvents, eventById, isPast } from "./events.mjs";
+import { isOver } from "./community.mjs";
+import { allEvents, eventById } from "./events.mjs";
 import { templateCard } from "./template-card.mjs";
 import { badge, card, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
 import { allow, escapeHtml, json, readForm, respond, text } from "./http.mjs";
@@ -128,8 +129,8 @@ function eventTable(events) {
 
 async function dashboard(env, user) {
   const events = await allEvents(env);
-  const upcoming = events.filter(event => !isPast(event));
-  const past = events.filter(event => isPast(event)).reverse();
+  const upcoming = events.filter(event => !isOver(event));
+  const past = events.filter(event => isOver(event)).reverse();
   return page(env, "מפגשים", `${pageHeader("מפגשים", { description: "המפגשים שבאתר וההרשמה אליהם.",
     actions: `<a class="btn primary" href="/admin/events/new">${icon("plus")}מפגש חדש</a>` })}
 ${card("", upcoming.length ? eventTable(upcoming) : emptyState("events", "אין מפגשים קרובים", "מפגש חדש יופיע כאן אחרי השמירה."), { flush: true })}

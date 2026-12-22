@@ -108,3 +108,12 @@ for (const path of ['/','/pedagogy','/interest','/thanks','/parents','/faculty',
   assert.ok(icons.includes('/favicon.ico'),path);
   for (const icon of icons) assert.ok(readFileSync('static'+icon).length > 0,path+' '+icon);
 }
+// An event with a start time keeps its schedule until midnight in Israel.
+const timed = { title:'Timed', start:'2026-12-27T19:45:00+02:00', location:'', note:'Schedule' };
+const during = iso => renderCommunity(x=>x, { events:[timed], materials:[] }, Date.parse(iso), timed);
+for (const iso of ['2026-12-27T18:30:00Z','2026-12-27T21:59:59Z']) {
+  assert.equal(during(iso).EVENT_NOTE, 'Schedule');
+  assert.match(during(iso).NEXT, /Timed/);
+}
+assert.equal(during('2026-12-27T22:00:00Z').EVENT_NOTE, 'המפגש עבר.');
+assert.doesNotMatch(during('2026-12-27T22:00:00Z').EVENTS, /Timed/);

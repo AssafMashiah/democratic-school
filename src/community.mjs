@@ -12,18 +12,22 @@ export const community = {
   ]
 };
 
+// An event stays on the site until its day ends in Israel, so its schedule is there while it takes place.
+export function isOver(event, now = Date.now()) {
+  const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jerusalem" });
+  return day.format(new Date(event.start)) < day.format(now);
+}
+
 export function renderCommunity(escape, data = community, now = Date.now(), current = undefined) {
   const timeZone = "Asia/Jerusalem";
-  const today = new Intl.DateTimeFormat("sv-SE", { timeZone }).format(now);
   const dateOnly = e => e.start.length === 10;
   const day = new Intl.DateTimeFormat("he-IL", { timeZone, dateStyle: "full" });
-  const events = data.events.filter(e => dateOnly(e) ? e.start >= today : Date.parse(e.start) >= now)
+  const events = data.events.filter(e => !isOver(e, now))
     .sort((a,b) => Date.parse(a.start) - Date.parse(b.start));
   const date = new Intl.DateTimeFormat("he-IL", {
     timeZone, dateStyle: "full", timeStyle: "short"
   });
   const when = e => '<time datetime="' + escape(e.start) + '">' + (dateOnly(e) ? day : date).format(new Date(e.start)) + '</time>';
-  const past = e => dateOnly(e) ? e.start < today : Date.parse(e.start) < now;
   const invite = data.whatsapp;
   const request = "https://wa.me/972549319574?text=" + encodeURIComponent("שלום אסף, אשמח לקבל קישור לקבוצת העדכונים של החטיבה");
   return {
@@ -34,7 +38,7 @@ export function renderCommunity(escape, data = community, now = Date.now(), curr
     EVENT_URL: current ? escape(current.url) : "",
     EVENT_DATE: current ? when(current) : "",
     EVENT_LOCATION: current ? escape(current.location) : "",
-    EVENT_NOTE: current && !past(current) ? escape(current.note || "") : "המפגש עבר.",
+    EVENT_NOTE: current && !isOver(current, now) ? escape(current.note || "") : "המפגש עבר.",
     EVENT_MAP: current ? escape("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(current.location)) : "",
     NEXT: events.length ? 'המפגש הבא · ' + escape(events[0].title) + '<br>' + when(events[0]) : "לוח מפגשים ומסמכי תכנון ←",
     EVENTS: events.map(e => '<article>' + when(e) + '<h3>' + escape(e.title) + '</h3>' + escape(e.location) +
