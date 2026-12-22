@@ -314,18 +314,23 @@ dd { margin:0 }
 }
 
 /* Pedagogy page: drawings, model map and student picker */
+.pedagogy :is(.story,.plan-section,.family-guide,.picture-cards),.pedagogy .model-band { padding-block:clamp(2rem,3.4vw,2.9rem) }
+.pedagogy h2 { font-size:clamp(1.7rem,3vw,2.5rem); margin-bottom:1rem }
+.pedagogy .duo .scene { aspect-ratio:16/9; object-fit:cover }
+.pedagogy #skills .duo { grid-template-columns:1.35fr 1fr }
+.pedagogy .answers summary { padding-block:.7rem }
 .art { display:block; width:100%; height:auto; border-radius:1.2rem }
-.picture-cards { display:grid; grid-template-columns:1fr 1fr; gap:clamp(1.25rem,4vw,3rem); padding-block:clamp(2.4rem,5vw,4rem) }
-.picture-cards :is(svg,img) { display:block; width:100%; height:auto; aspect-ratio:16/10; object-fit:cover; border-radius:1.2rem }
-.picture-cards h2 { margin:1.1rem 0 .4rem; font-size:clamp(1.6rem,3vw,2.2rem) }
+.picture-cards { display:grid; grid-template-columns:1fr 1fr; gap:clamp(1.25rem,4vw,3rem) }
+.picture-cards :is(svg,img) { display:block; width:100%; height:auto; aspect-ratio:2/1; object-fit:cover; border-radius:1.2rem }
+.pedagogy .picture-cards h2 { margin:.9rem 0 .3rem; font-size:clamp(1.5rem,2.6vw,2rem) }
 .picture-cards p { max-width:48ch; margin:0 }
-.model-band { padding-block:clamp(2.4rem,5vw,4rem); background:var(--green); color:#fff }
+.model-band { background:var(--green); color:#fff }
 .model-band .status { color:#dfe9d6; text-align:center }
-.model-map { position:relative; display:grid; grid-template-columns:repeat(3,1fr); gap:2.2rem 1.4rem }
-.model-map .core { grid-row:2; grid-column:1/-1; justify-self:center; z-index:1; width:min(100%,27rem); padding:1.2rem 1.5rem; border-radius:3rem; background:#edb33b; color:var(--ink); text-align:center }
+.model-map { position:relative; display:grid; grid-template-columns:repeat(3,1fr); gap:1.8rem 1.4rem }
+.model-map .core { grid-row:2; grid-column:1/-1; justify-self:center; z-index:1; width:min(100%,27rem); padding:.8rem 1.5rem; border-radius:3rem; background:#edb33b; color:var(--ink); text-align:center }
 .core :is(h3,p) { margin:0; color:inherit }
 .model-map ul { display:contents; list-style:none }
-.model-map li { position:relative; z-index:1; display:grid; justify-items:center; align-content:center; padding:1rem; border-radius:1.2rem; background:#fffbf3; color:var(--ink); text-align:center }
+.model-map li { position:relative; z-index:1; display:grid; justify-items:center; align-content:center; padding:.8rem; border-radius:1.2rem; background:#fffbf3; color:var(--ink); text-align:center }
 .model-map li strong { margin-top:.4rem; color:var(--green); font-size:1.15rem }
 .links { position:absolute; inset:0; width:100%; height:100% }
 .links path { fill:none; stroke:#edb33b; stroke-width:3; vector-effect:non-scaling-stroke; stroke-dasharray:100 }
@@ -333,9 +338,9 @@ dd { margin:0 }
 .unit-cards h3 { margin:.8rem 0 .25rem }
 .unit-cards p { margin:0; color:var(--muted); line-height:1.5 }
 .unit-cards .outcome { margin-top:.3rem; color:var(--ink); font-weight:700 }
-.journey-title { margin:2.6rem 0 1rem; font-size:1.4rem }
+.journey-title { margin:1.8rem 0 .8rem; font-size:1.4rem }
 .journey { display:grid; grid-template-columns:repeat(3,1fr); gap:1.15rem }
-.journey img { display:block; width:100%; height:auto; aspect-ratio:3/2; object-fit:cover; border-radius:1.2rem }
+.journey img { display:block; width:100%; height:auto; aspect-ratio:2/1; object-fit:cover; border-radius:1.2rem }
 .journey strong { display:block; margin-top:.7rem; color:var(--clay-dark); font-size:1.15rem }
 .answers details ul { margin:0 0 1.2rem; padding-inline-start:1.3rem }
 .answers .button { margin-top:1.5rem }
@@ -365,6 +370,7 @@ dd { margin:0 }
 }
 @media(max-width:640px) {
   .picture-cards { grid-template-columns:minmax(0,1fr) }
+  .pedagogy #skills .duo { grid-template-columns:minmax(0,1fr) }
   .model-map { grid-template-columns:1fr 1fr; gap:.75rem }
   .model-map .core { grid-row:1 }
   .links { display:none }
