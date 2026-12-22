@@ -2,6 +2,7 @@ import { community, renderCommunity } from "./community.mjs";
 import { committees } from "./committees.mjs";
 import { findEvent, loadEvents, register, registrationForm } from "./events.mjs";
 import { handleAdmin, isAdminRoute } from "./admin.mjs";
+import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
 import { templateCard } from "./template-card.mjs";
 import assets from "./assets.mjs";
@@ -20,6 +21,7 @@ const types = {
   "/faculty": "text/html",
   "/calendar": "text/html",
   "/analytics.js": "text/javascript",
+  "/google-tag.js": "text/javascript",
   "/": "text/html",
   "/pedagogy": "text/html",
   "/interest": "text/html",
@@ -250,8 +252,10 @@ export default {
     }
     if (!event && !Object.hasOwn(types, route)) return respond("לא נמצא", "text/plain", 404, headers);
     const source = assets[page].replace(/\{\{([A-Z_]+)\}\}/gu, (marker, name) => replacements[name] ?? marker);
+    const tag = googleTag(route, env);
+    if (tag) Object.assign(headers, tag.headers);
     if (route === "/school-style-v15.css" || route === "/interest-form-v4.js" || route === "/thanks-v2.js" || route === "/learning-motion.js" || route === "/pedagogy.js" || route === "/form-growth.js") headers["cache-control"] = "public, max-age=300";
     if (route === "/vendor/gsap-3.15.1.min.js") headers["cache-control"] = "public, max-age=31536000, immutable";
-    return respond(request.method === "HEAD" ? null : source, isPage ? "text/html" : types[route], 200, headers);
+    return respond(request.method === "HEAD" ? null : tag ? source.replace("</head>", tag.script + "\n</head>") : source, isPage ? "text/html" : types[route], 200, headers);
   },
 };
