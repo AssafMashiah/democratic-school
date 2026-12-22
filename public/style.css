@@ -249,8 +249,8 @@ body .site-header { position:sticky; top:0; z-index:10; background:#fffbf3; bord
 .agenda { background:#e7efde }
 .agenda time { display:inline-block; padding:.3rem .9rem; border-radius:1rem; background:#fff9ee; margin-bottom:.7rem }
 .join a { display:inline-block; padding:.65rem 1rem; border-radius:1.5rem; background:var(--green); color:white; text-decoration:none; font-weight:bold }
-.secondary a { display:inline-flex; align-items:center; justify-content:center; min-height:46px; padding:.7rem 1.25rem; border:1px solid var(--green); border-radius:99px; color:var(--green); text-decoration:none }
-.secondary a:hover { background:#e5efdf }
+.secondary a,a.secondary { display:inline-flex; align-items:center; justify-content:center; min-height:46px; padding:.7rem 1.25rem; border:1px solid var(--green); border-radius:99px; color:var(--green); font-weight:bold; text-decoration:none }
+.secondary a:hover,a.secondary:hover { background:#e5efdf }
 .footer { margin-top:2rem; border-top:1px solid #ded5be; padding-block:2rem }
 @media(prefers-reduced-motion:no-preference){
  .explore img { transition:transform .45s ease }
