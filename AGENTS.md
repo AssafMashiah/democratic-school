@@ -100,7 +100,9 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 - `event_registrations` holds personal data. Treat it like `interest`: no public read, no copies in issues, logs or fixtures.
 - `src/reports.mjs` shows `interest`, `interest_updates` and `parent_group` with CSV downloads. Keep these reports read-only and national IDs masked, in the downloads too.
 
-To add an admin: they open `/admin`, create an account and send the id that the page shows. The owner puts all ids in the secret, which replaces the earlier value:
+The admin has no sign-up form, on the owner's request. The service itself still accepts registrations for the project, so the `ADMIN_USERS` check above stays the real lock.
+
+To add an admin, the owner creates the account with `authctl users create --project democratic_school --email <address>` (dev: `democratic_school_dev` on the dev service). The person sets a password with "שכחתי סיסמה". Then the owner puts all ids in the secret, which replaces the earlier value:
 
 ```sh
 npx wrangler secret put ADMIN_USERS --env dev   # dev

@@ -5,7 +5,6 @@ const authBase = document.querySelector("[data-auth]")?.dataset.auth;
 const problems = {
   400: "הפרטים אינם תקינים. סיסמה צריכה 8 עד 72 תווים, עם אות לטינית קטנה, אות לטינית גדולה וספרה.",
   401: "הדוא״ל או הסיסמה אינם נכונים.",
-  409: "כבר יש חשבון עם הכתובת הזו. אפשר להיכנס או לאפס סיסמה.",
   429: "ניסיונות רבים. אפשר לנסות שוב מאוחר יותר.",
 };
 
@@ -39,7 +38,7 @@ async function run(form, work, messages = {}) {
 
 const signIn = document.querySelector("#sign-in");
 if (signIn) {
-  const names = { login: "כניסה", register: "יצירת חשבון", forgot: "שליחת קישור לאיפוס" };
+  const names = { login: "כניסה", forgot: "שליחת קישור לאיפוס" };
   const { email, password } = signIn.elements;
   const switches = [...document.querySelectorAll("[data-mode]")];
   let mode = "login";
@@ -49,8 +48,6 @@ if (signIn) {
     for (const button of switches) button.hidden = button.dataset.mode === mode;
     document.querySelector("#password-field").hidden = mode === "forgot";
     password.disabled = mode === "forgot";
-    password.autocomplete = mode === "register" ? "new-password" : "current-password";
-    document.querySelector("#password-rule").hidden = mode !== "register";
     signIn.querySelector("[type=submit]").textContent = names[mode];
     result.textContent = "";
   };
@@ -64,7 +61,7 @@ if (signIn) {
         show("אם יש חשבון עם הכתובת הזו, נשלח אליה קישור לאיפוס הסיסמה.");
         return;
       }
-      const { refreshToken } = await call(mode === "register" ? "/register" : "/login", { email: email.value, password: password.value });
+      const { refreshToken } = await call("/login", { email: email.value, password: password.value });
       const response = await fetch("/admin/session", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refreshToken }),
       });

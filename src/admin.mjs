@@ -96,11 +96,9 @@ function signInPage(env) {
   return page(env, "כניסה", `<h1>כניסה לניהול</h1><p class="intro">מפגשים, הרשמות וטפסים של בית הספר.</p>
 <form id="sign-in" data-auth="${escapeHtml(authBase(env))}">
 <label class="field">דוא״ל<input type="email" name="email" dir="ltr" autocomplete="username" required></label>
-<label class="field" id="password-field">סיסמה<input type="password" name="password" dir="ltr" autocomplete="current-password" maxlength="72" required>
-<small id="password-rule" hidden>${passwordRule}</small></label>
+<label class="field" id="password-field">סיסמה<input type="password" name="password" dir="ltr" autocomplete="current-password" maxlength="72" required></label>
 <button class="btn primary full" type="submit">כניסה</button><p id="form-result" role="status" tabindex="-1"></p></form>
-<p class="center"><button class="btn ghost small" type="button" data-mode="register">יצירת חשבון</button>
-<button class="btn ghost small" type="button" data-mode="forgot">שכחתי סיסמה</button>
+<p class="center"><button class="btn ghost small" type="button" data-mode="forgot">שכחתי סיסמה</button>
 <button class="btn ghost small" type="button" data-mode="login" hidden>חזרה לכניסה</button>
 <a class="btn ghost small" href="/">לאתר</a></p>
 <noscript><p class="intro">הכניסה דורשת JavaScript.</p></noscript>`, { status: 401 });
