@@ -1,6 +1,6 @@
 ---
 theme: default
-favicon: /school-logo.webp
+favicon: /favicon.ico
 contextMenu: false
 title: חטיבת הביניים הדמוקרטית בהרצליה
 routerMode: hash
