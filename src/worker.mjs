@@ -2,6 +2,7 @@ import { community, renderCommunity } from "./community.mjs";
 import { committees } from "./committees.mjs";
 import { findEvent, loadEvents, register, registrationForm } from "./events.mjs";
 import { handleAdmin, isAdminRoute } from "./admin.mjs";
+import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
 import { templateCard } from "./template-card.mjs";
 import assets, { versions } from "./assets.mjs";
@@ -20,6 +21,7 @@ const types = {
   "/faculty": "text/html",
   "/calendar": "text/html",
   "/analytics.js": "text/javascript",
+  "/google-tag.js": "text/javascript",
   "/": "text/html",
   "/pedagogy": "text/html",
   "/interest": "text/html",
@@ -250,12 +252,14 @@ export default {
     }
     if (!event && !Object.hasOwn(types, route)) return notFound();
     const source = assets[page].replace(/\{\{([A-Z_]+)\}\}/gu, (marker, name) => replacements[name] ?? marker);
+    const tag = googleTag(route, env, versions["/google-tag.js"]);
+    if (tag) Object.assign(headers, tag.headers);
     if (versions[route]) {
       headers["cache-control"] = url.searchParams.get("v") === versions[route] ? "public, max-age=31536000, immutable" : "public, max-age=300";
     } else if (isPage && !["/interest", "/thanks"].includes(route)) {
       // Pages without a visitor's own details may come back instantly with the Back button.
       headers["cache-control"] = "no-cache";
     }
-    return respond(request.method === "HEAD" ? null : source, isPage ? "text/html" : types[route], 200, headers);
+    return respond(request.method === "HEAD" ? null : tag ? source.replace("</head>", tag.script + "\n</head>") : source, isPage ? "text/html" : types[route], 200, headers);
   },
 };

@@ -82,3 +82,28 @@ for (const url of [community.whatsapp, ...community.materials.map(m => m.url)].f
   assert.match(url, /^(https:\/\/|\/(?!\/))/, `unsafe community link: ${url}`);
 }
 console.log("Security checks passed");
+
+// Google Analytics reaches only pages without a form, and only when an ID is set.
+{
+  const tagged = { ...env, GOOGLE_TAG_ID: "G-TEST123" };
+  const load = async (path, settings) => {
+    const response = await worker.fetch(new Request(origin + path), settings);
+    return { html: await response.text(), policy: response.headers.get("content-security-policy") };
+  };
+  for (const path of ["/", "/pedagogy", "/slides", "/faculty", "/calendar", "/thanks"]) {
+    const { html, policy } = await load(path, tagged);
+    assert.match(html, /google-tag\.js\?v=\w+" data-id="G-TEST123"/, path);
+    assert.doesNotMatch(html, /<form/, `${path} has a form, so it must not load the Google tag`);
+    assert.match(policy, /googletagmanager/);
+    assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/);
+  }
+  for (const path of ["/interest", "/parents", "/events/2026-12-27", "/admin"]) {
+    const { html, policy } = await load(path, tagged);
+    assert.doesNotMatch(html, /google-tag/, path);
+    assert.doesNotMatch(policy, /google/, path);
+  }
+  for (const id of [undefined, "", 'G-"><script>', "AW-123"]) {
+    const { html, policy } = await load("/", { ...env, GOOGLE_TAG_ID: id });
+    assert.doesNotMatch(html + policy, /google-tag|googletagmanager/);
+  }
+}
