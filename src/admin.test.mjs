@@ -27,6 +27,12 @@ const env = {
   AUTH_URL: auth, AUTH_PROJECT_ID: "school", ADMIN_USERS: "admin-1, admin-2",
   DB: { prepare: statement, batch: statements => statements.map(s => s.run()) },
 };
+const files = new Map();
+env.IMAGES = {
+  put: async (key, bytes) => { files.set(key, Buffer.from(bytes)); },
+  get: async key => files.has(key) ? { body: files.get(key), size: files.get(key).length } : null,
+  delete: async keys => { for (const key of keys) files.delete(key); },
+};
 const count = table => db.prepare(`SELECT count(*) n FROM ${table}`).get().n;
 
 let outage = false;
@@ -182,14 +188,91 @@ assert.equal(count("event_registrations"), 2, "a registration is only deleted th
 for (const id of [1, 2]) await post(`/admin/events/2/registrations/${id}/delete`, { confirm: "yes" });
 assert.equal(count("event_registrations"), 0);
 
+// Questions and answers: optional, in pairs, escaped, and also there for search engines.
+const withQuestions = pairs => {
+  const body = new URLSearchParams(meeting);
+  for (const [question, answer] of pairs) {
+    body.append("question", question);
+    body.append("answer", answer);
+  }
+  return post("/admin/events/2", body);
+};
+const sharePage = async () => (await get("/events/2", {})).text();
+assert.doesNotMatch(await sharePage(), /שאלות ותשובות|FAQPage/, "no questions, no section");
+for (const wrong of [[["Q", ""]], [["", "A"]], [["Q".repeat(201), "A"]], Array(21).fill(["Q", "A"])]) assert.equal((await withQuestions(wrong)).status, 400);
+assert.match(await (await withQuestions([["Kept?", ""]])).text(), /value="Kept\?"/, "a refused form keeps what was typed");
+assert.equal((await withQuestions([["Where <i>?", "One\r\nTwo </script>"], ["", ""]])).status, 303);
+const answered = await sharePage();
+assert.match(answered, /<summary>Where &lt;i&gt;\?<\/summary><p class="details">One\nTwo &lt;\/script&gt;<\/p>/);
+assert.equal(JSON.parse(answered.match(/ld\+json">([^<]*FAQPage[^<]*)</)[1]).mainEntity.length, 1);
+assert.equal((await withQuestions(Array(20).fill(["ש".repeat(200), "ת".repeat(2000)]))).status, 303, "the longest form fits");
+assert.equal((await withQuestions([])).status, 303);
+assert.doesNotMatch(await sharePage(), /שאלות ותשובות/);
+
+// The title and the description for search and sharing come from the event.
+assert.match(answered, /<title>מפגש &lt;b&gt; \| /);
+assert.match(answered, /og:title" content="מפגש &lt;b&gt; \| 12\.1\.2099"/);
+assert.match(answered, /name="description" content="[^"]*2099[^"]*18:00, Here\. One · Two"/);
+assert.match(answered, /og:image" content="https:\/\/example\.org\/images\/og-event\.jpg"/);
+
+// Images: only a JPEG or a PNG by its bytes, only from an admin, and kept at an address that changes with the content.
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, 2, 0x76, 4, 0xb0, 1, 1, 0x11, 0, 0xff, 0xd9]);
+const upload = (kind, body, headers = signedIn("good"), id = 2) => worker.fetch(new Request(`${origin}/admin/events/${id}/images/${kind}`, {
+  method: "POST", headers: { Origin: origin, "Content-Type": "image/png", ...headers }, body,
+}), env, {});
+assert.equal((await upload("logo", png, {})).status, 401);
+assert.equal((await upload("logo", png, signedIn("stranger"))).status, 403);
+assert.equal((await upload("logo", png, { ...signedIn("good"), Origin: "https://evil.example" })).status, 403);
+assert.equal((await upload("logo", png, signedIn("good"), 99)).status, 404);
+assert.equal((await upload("cover", png)).status, 403);
+for (const bad of ["<svg xmlns='http://www.w3.org/2000/svg'/>", Buffer.alloc(0), Buffer.from([0xff, 0xd8, 0xff]), png.subarray(0, 20), Buffer.concat([png, Buffer.alloc(600_000)])]) {
+  assert.equal((await upload("logo", bad)).status, 400);
+}
+assert.equal(count("event_images"), 0);
+assert.equal(files.size, 0);
+const share = html => html.match(/og:image" content="https:\/\/example\.org([^"]*)"/)[1];
+assert.equal((await upload("logo", png)).status, 200);
+const logoOnly = await sharePage();
+assert.match(share(logoOnly), /^\/event-images\/2-logo-[0-9a-f]{16}\.png$/);
+assert.match(logoOnly, /twitter:card" content="summary"/);
+assert.match(logoOnly, /class="scene"/, "the illustration stays until there is a background");
+assert.equal((await upload("background", jpeg)).status, 200);
+const pictured = await sharePage();
+assert.match(share(pictured), /^\/event-images\/2-background-[0-9a-f]{16}\.jpg$/);
+assert.match(pictured, /og:image:width" content="1200">\n<meta property="og:image:height" content="630"/);
+assert.match(pictured, /class="event-top"/);
+assert.match(pictured, /class="event-logo" src="\/event-images\/2-logo-/);
+assert.doesNotMatch(pictured, /class="scene"|{{[A-Z_]+}}/);
+const served = await get(share(pictured), {});
+assert.equal(served.headers.get("content-type"), "image/jpeg");
+assert.match(served.headers.get("cache-control"), /immutable/);
+assert.deepEqual(Buffer.from(await served.arrayBuffer()), jpeg);
+assert.equal((await get(share(pictured).replace(/-[0-9a-f]{16}/, "-0000000000000000"), {})).status, 404);
+assert.equal((await get("/event-images/x", {})).status, 404);
+assert.equal((await upload("background", png)).status, 200);
+assert.equal(count("event_images"), 2, "a new image replaces the old one");
+assert.equal(files.size, 2, "and its file is removed");
+assert.equal((await upload("background", png)).status, 200);
+assert.equal(files.size, 2, "the same image again keeps its file");
+assert.equal((await get(share(pictured), {})).status, 404);
+assert.equal((await post("/admin/events/2/images/background/delete", {})).status, 400);
+assert.equal((await post("/admin/events/2/images/background/delete", { confirm: "yes" })).status, 303);
+assert.match(share(await sharePage()), /2-logo-/);
+assert.equal(files.size, 1);
+assert.equal((await upload("logo", png, signedIn("good"), 1)).status, 200);
+assert.match(share(await (await get("/events/2026-12-27", {})).text()), /1-logo-/, "the fixed page follows its event too");
+
 // Unpublishing hides the event and closes its registration.
 assert.equal((await post("/admin/events/2", { ...meeting, published: "" })).status, 303);
 assert.equal((await get("/events/2", {})).status, 404);
 assert.equal((await register({})).status, 409);
 assert.equal((await post("/admin/events/2/delete", { confirm: "yes" })).status, 303);
 assert.equal(count("events"), 1);
+assert.equal(db.prepare("SELECT group_concat(event_id) ids FROM event_images").get().ids, "1", "images go with their event");
+assert.deepEqual([...files.keys()].map(key => key.slice(0, 14)), ["events/1-logo-"]);
 const log = db.prepare("SELECT DISTINCT action, admin_id FROM admin_audit ORDER BY action").all();
-assert.deepEqual(log.map(row => row.action), ["event.create", "event.delete", "event.update", "location.create", "location.delete", "location.update", "registration.delete", "registrations.export"]);
+assert.deepEqual(log.map(row => row.action), ["event.background.delete", "event.background.update", "event.create", "event.delete", "event.logo.update", "event.update", "location.create", "location.delete", "location.update", "registration.delete", "registrations.export"]);
 assert.ok(log.every(row => row.admin_id === "admin-1"));
 assert.equal(db.prepare("SELECT target_id FROM admin_audit WHERE action = 'event.create'").get().target_id, 2);
 
@@ -242,4 +325,11 @@ assert.equal(weeks.points.at(-1).n, 1);
 const old = { ...env, DB: { prepare: () => { throw new Error("no such table: events"); } } };
 assert.equal((await get("/events/2026-12-27", {}, old)).status, 200);
 assert.match(await (await get("/calendar", {}, old)).text(), /\/events\/2026-12-27/);
+// Between the release and its migration, events come from the database and only the images are missing.
+const between = { ...env, DB: { ...env.DB, prepare: sql => {
+  if (sql.includes("event_images")) throw new Error("no such table: event_images");
+  return statement(sql);
+} } };
+const early = await (await get("/events/2026-12-27", {}, between)).text();
+assert.match(early, /class="scene"/);
 console.log("Admin checks passed");

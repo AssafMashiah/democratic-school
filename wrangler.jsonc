@@ -29,6 +29,8 @@
     "database_id": "482939a2-7127-43b2-a879-2403434d7485",
     "migrations_dir": "migrations"
   }],
+  // Event images. The bucket is private: visitors get images through the Worker and Cloudflare's cache.
+  "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "democratic-school-images-eu", "jurisdiction": "eu" }],
   "ratelimits": [{
     "name": "PUBLIC_RATE",
     "namespace_id": "1001",
@@ -55,6 +57,7 @@
         "database_id": "03a1efbd-e2a8-4bb0-8edc-76b7e843011d",
         "migrations_dir": "migrations"
       }],
+      "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "democratic-school-images-dev" }],
       "ratelimits": [{
         "name": "PUBLIC_RATE",
         "namespace_id": "1002",

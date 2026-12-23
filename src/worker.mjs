@@ -1,6 +1,7 @@
 import { community, renderCommunity } from "./community.mjs";
 import { committees } from "./committees.mjs";
 import { findEvent, loadEvents, register, registrationForm } from "./events.mjs";
+import { serveImage, withBackground } from "./event-images.mjs";
 import { handleAdmin, isAdminRoute } from "./admin.mjs";
 import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
@@ -196,6 +197,7 @@ export default {
       }
       return respond(body, route.endsWith(".css") ? "text/css" : "text/javascript");
     }
+    if (route.startsWith("/event-images/")) return await serveImage(request, url, env, context) || respond("Not found", "text/plain", 404);
     if (movedImages.test(route)) return respond(null, "text/plain", 301, { location: "/images" + route, "cache-control": "public, max-age=86400" });
     if (route.startsWith("/deck/") && route.endsWith(".webp") && Object.hasOwn(assets, route)) {
       const picture = request.method === "HEAD" ? null : Uint8Array.from(atob(assets[route]), char => char.charCodeAt(0));
@@ -251,7 +253,7 @@ export default {
       return respond(request.method === "HEAD" ? null : sitemap, "application/xml", 200);
     }
     if (!event && !Object.hasOwn(types, route)) return notFound();
-    const source = assets[page].replace(/\{\{([A-Z_]+)\}\}/gu, (marker, name) => replacements[name] ?? marker);
+    const source = withBackground(assets[page], event).replace(/\{\{([A-Z_]+)\}\}/gu, (marker, name) => replacements[name] ?? marker);
     const tag = googleTag(route, env, versions["/google-tag.js"]);
     if (tag) Object.assign(headers, tag.headers);
     if (versions[route]) {

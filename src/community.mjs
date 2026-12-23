@@ -1,3 +1,5 @@
+import { logoTag, shareTags } from "./event-images.mjs";
+
 // Use ISO timestamps including Israel's UTC offset. Only publish public information.
 export const community = {
   whatsapp: "https://chat.whatsapp.com/J2OVbamUMOaBk4xh8rHwIo",
@@ -27,21 +29,38 @@ export function mapUrl(event) {
     encodeURIComponent(event.google_address || known?.google_address || event.location);
 }
 
-// The event for search engines (schema.org), as data and not as a script that runs.
+// Facts for search engines (schema.org), as data and not as a script that runs.
+const dataScript = data => '<script type="application/ld+json">' +
+  JSON.stringify({ "@context": "https://schema.org", ...data }).replaceAll("<", "\\u003c") + "</script>";
+
 function eventData(event, origin) {
-  return '<script type="application/ld+json">' + JSON.stringify({
-    "@context": "https://schema.org",
+  const images = [event.background, event.logo].filter(Boolean).map(image => origin + image.url);
+  return dataScript({
     "@type": "Event",
     name: event.title,
     startDate: event.start,
     eventStatus: "https://schema.org/EventScheduled",
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     location: { "@type": "Place", name: event.location.split(",")[0], address: event.google_address || event.location, hasMap: mapUrl(event) },
-    image: [origin + "/images/og-event.jpg"],
+    image: images.length ? images : [origin + "/images/og-event.jpg"],
     description: event.note || event.title,
     url: origin + event.url,
-  }).replaceAll("<", "\\u003c") + "</script>";
+  }) + (event.questions?.length ? dataScript({
+    "@type": "FAQPage",
+    mainEntity: event.questions.map(({ question, answer }) =>
+      ({ "@type": "Question", name: question, acceptedAnswer: { "@type": "Answer", text: answer } })),
+  }) : "");
 }
+
+// The text under the title in search results and shared links: when, where, and as much of the details as fits.
+function summary(event, when) {
+  const full = [when + ", " + event.location, event.note?.trim().replace(/\s*\n\s*/gu, " · ")].filter(Boolean).join(". ").replace(/\s+/gu, " ");
+  return full.length <= 200 ? full : full.slice(0, 199).replace(/\s+\S*$/u, "") + "…";
+}
+
+const questionList = (event, escape) => event.questions?.length ? '<section class="answers event-questions"><h2>שאלות ותשובות</h2>' +
+  event.questions.map(({ question, answer }) =>
+    '<details><summary>' + escape(question) + '</summary><p class="details">' + escape(answer) + '</p></details>').join("") + '</section>' : "";
 
 export function renderCommunity(escape, data = community, now = Date.now(), current = undefined, origin = "") {
   const timeZone = "Asia/Jerusalem";
@@ -52,7 +71,9 @@ export function renderCommunity(escape, data = community, now = Date.now(), curr
   const date = new Intl.DateTimeFormat("he-IL", {
     timeZone, dateStyle: "full", timeStyle: "short"
   });
-  const when = e => '<time datetime="' + escape(e.start) + '">' + (dateOnly(e) ? day : date).format(new Date(e.start)) + '</time>';
+  const plainWhen = e => (dateOnly(e) ? day : date).format(new Date(e.start));
+  const when = e => '<time datetime="' + escape(e.start) + '">' + plainWhen(e) + '</time>';
+  const shortDay = new Intl.DateTimeFormat("he-IL", { timeZone, dateStyle: "short" });
   const invite = data.whatsapp;
   const request = "https://wa.me/972549319574?text=" + encodeURIComponent("שלום אסף, אשמח לקבל קישור לקבוצת העדכונים של החטיבה");
   return {
@@ -62,7 +83,12 @@ export function renderCommunity(escape, data = community, now = Date.now(), curr
     EVENT_TITLE: current ? escape(current.title) : "",
     EVENT_URL: current ? escape(current.url) : "",
     EVENT_DATE: current ? when(current) : "",
-    EVENT_WHEN: current ? escape((dateOnly(current) ? day : date).format(new Date(current.start))) : "",
+    EVENT_SHARE_TITLE: current ? escape(current.title + " | " + shortDay.format(new Date(current.start))) : "",
+    EVENT_SUMMARY: current ? escape(summary(current, plainWhen(current))) : "",
+    EVENT_SHARE: current ? shareTags(current, origin) : "",
+    EVENT_TOP: current?.background ? "event-top" : "duo",
+    EVENT_LOGO: current ? logoTag(current) : "",
+    EVENT_QUESTIONS: current ? questionList(current, escape) : "",
     EVENT_DATA: current ? eventData(current, origin) : "",
     EVENT_LOCATION: current ? escape(current.location) : "",
     EVENT_NOTE: current && !isOver(current, now) ? escape(current.note || "") : "המפגש עבר.",
