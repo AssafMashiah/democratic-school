@@ -49,7 +49,7 @@ Rules for agents:
 - Never push directly to `main`. Production changes go through a reviewed PR. Pushing to `dev` is fine when the user asks for it.
 - Never run `wrangler deploy` against production by hand. `main` is the only path to production.
 - Never run any write (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `wrangler d1 execute` with a file, `wrangler d1 migrations apply`) against the production database `school-landing-interest`. Read-only schema queries (`sqlite_master`, `PRAGMA`) are fine. Do not read family rows unless the user explicitly asks, and never copy them into issues, PRs, logs, commits, fixtures or chat.
-- Keep `env.dev` and the top-level config in step. Wrangler does not inherit `vars`, `d1_databases` or `ratelimits` into environments.
+- Keep `env.dev` and the top-level config in step. Wrangler does not inherit `vars`, `d1_databases`, `r2_buckets` or `ratelimits` into environments.
 - The dev Worker must never be bound to the production database ID `482939a2-7127-43b2-a879-2403434d7485`.
 
 ## Database changes: do not break data
@@ -103,6 +103,9 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 - Every POST under `/admin` checks the `Origin`. Every change and every CSV export writes a row to `admin_audit`. Deleting needs a ticked confirmation.
 - **Look:** the admin follows the admin of the auth service (repo `AssafMashiah/auth`), in Hebrew. `public/admin.css` holds its design tokens and is separate from the site's `style.css`; `src/admin-ui.mjs` holds the building blocks (header, card, badge, icon). Use the tokens, and no other colours.
 - **Places:** `/admin/locations` (`src/locations.mjs`) keeps places to choose from in the event form. An event copies the place, its Google location and its Google Maps link. Only Google Maps links are accepted, because the site sends visitors there.
+- **Event images** (`src/event-images.mjs`): each event can have a background and a logo, stored in the private R2 bucket bound as `IMAGES`, with a row in D1 (`event_images`). The Worker serves them from `/event-images/` at an address with a hash of the content, through Cloudflare's cache (on the custom domains only: `workers.dev` has no cache). The admin page shrinks a photo in the browser, which also removes its location data. The server accepts only JPEG and PNG, by their bytes, up to 600 KB. Never accept SVG: it can carry scripts.
+- **Event questions** (`events.faq`) are an optional JSON list of `question` and `answer`. The section shows only when it has entries.
+- The title, description and `og:` tags of every event page come from the event, including the fixed page `public/families.html`. Do not write event facts into the templates.
 - `event_registrations` holds personal data. Treat it like `interest`: no public read, no copies in issues, logs or fixtures.
 - `src/reports.mjs` shows `interest`, `interest_updates` and `parent_group` with CSV downloads. Keep these reports read-only and national IDs masked, in the downloads too.
 

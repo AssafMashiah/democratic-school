@@ -1,5 +1,6 @@
 // Public events and registration. Events are rows in D1, managed from /admin (src/admin.mjs).
 import { community } from "./community.mjs";
+import { withImages } from "./event-images.mjs";
 import { json, text } from "./http.mjs";
 
 const noticeVersion = "event-registration-v1";
@@ -24,8 +25,16 @@ export function isPast(event, now = Date.now()) {
   return event.start < new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jerusalem" }).format(now);
 }
 
+function questionsOf(row) {
+  try {
+    return JSON.parse(row.faq || "[]");
+  } catch {
+    return [];
+  }
+}
+
 export function fromRow(row) {
-  return { ...row, url: row.path || "/events/" + row.id, start: israelStart(row.event_date, row.event_time), note: row.details };
+  return { ...row, questions: questionsOf(row), url: row.path || "/events/" + row.id, start: israelStart(row.event_date, row.event_time), note: row.details };
 }
 
 export async function allEvents(env) {
@@ -50,7 +59,7 @@ export async function loadEvents(env) {
 }
 
 export async function findEvent(env, route) {
-  return (await loadEvents(env)).find(event => event.url === route || "/events/" + event.id === route);
+  return withImages(env, (await loadEvents(env)).find(event => event.url === route || "/events/" + event.id === route));
 }
 
 export function registrationForm(event, accepting, controller, contact) {
