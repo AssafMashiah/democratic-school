@@ -42,12 +42,12 @@ export async function allow(env, request, operation) {
   return (await env.PUBLIC_RATE.limit({ key: operation + ":" + ip })).success;
 }
 
-export async function readForm(request, limit = 8192) {
+// The body, or null when there is none or it is longer than the limit.
+export async function readBytes(request, limit) {
   const reader = request.body?.getReader();
   if (!reader) return null;
   let size = 0;
-  const decoder = new TextDecoder();
-  let body = "";
+  const parts = [];
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -56,7 +56,18 @@ export async function readForm(request, limit = 8192) {
       await reader.cancel();
       return null;
     }
-    body += decoder.decode(value, { stream: true });
+    parts.push(value);
   }
-  return new URLSearchParams(body + decoder.decode());
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) {
+    bytes.set(part, at);
+    at += part.byteLength;
+  }
+  return bytes;
+}
+
+export async function readForm(request, limit = 8192) {
+  const bytes = await readBytes(request, limit);
+  return bytes && new URLSearchParams(new TextDecoder().decode(bytes));
 }

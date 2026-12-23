@@ -111,3 +111,68 @@ if (savedPlace) {
   });
   for (const name of names) elements[name].addEventListener("input", sync);
 }
+
+// Questions and answers in the event form.
+const questions = document.querySelector("#questions");
+if (questions) {
+  const add = questions.querySelector("[data-add]");
+  const pairs = () => questions.querySelectorAll(".pair");
+  const sync = () => { add.hidden = pairs().length >= Number(questions.dataset.max); };
+  add.addEventListener("click", () => {
+    add.before(questions.querySelector("template").content.cloneNode(true));
+    [...pairs()].at(-1).querySelector("input").focus();
+    sync();
+  });
+  questions.addEventListener("click", event => {
+    if (!event.target.closest("[data-remove]")) return;
+    event.target.closest(".pair").remove();
+    sync();
+    (add.hidden ? questions.querySelector("input") : add).focus();
+  });
+  sync();
+}
+
+// Event images are made smaller here, so a photo straight from a phone is fine. Drawing it again also drops
+// what the camera wrote into the file, such as where it was taken.
+async function shrink(file, { type, side, limit }) {
+  const picture = await createImageBitmap(file);
+  const canvas = document.createElement("canvas");
+  for (let scale = Math.min(1, side / Math.max(picture.width, picture.height)); ; scale *= .8) {
+    canvas.width = Math.max(1, Math.round(picture.width * scale));
+    canvas.height = Math.max(1, Math.round(picture.height * scale));
+    const context = canvas.getContext("2d");
+    if (type === "image/jpeg") {
+      context.fillStyle = "white";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(done => canvas.toBlob(done, type, .82));
+    if (!blob) throw new Error("The image could not be drawn");
+    if (blob.size <= limit) return blob;
+  }
+}
+
+for (const input of document.querySelectorAll("[data-upload]")) {
+  const status = input.closest(".image").querySelector("[role=status]");
+  input.addEventListener("change", async () => {
+    if (!input.files[0]) return;
+    status.textContent = "";
+    input.disabled = true;
+    let problem = "הקובץ אינו תמונה שאפשר לפתוח. מתאימים JPG, PNG ו־WebP.";
+    try {
+      const { type, side, limit } = input.dataset;
+      const image = await shrink(input.files[0], { type, side: Number(side), limit: Number(limit) });
+      problem = "התמונה לא נשמרה. אפשר לנסות שוב.";
+      const response = await fetch(input.dataset.upload, { method: "POST", headers: { "Content-Type": type }, body: image });
+      if (!response.ok) {
+        problem = (await response.json()).message;
+        throw new Error("refused");
+      }
+      location.assign(location.pathname + "?saved=1");
+    } catch {
+      status.textContent = problem;
+      input.value = "";
+      input.disabled = false;
+    }
+  });
+}

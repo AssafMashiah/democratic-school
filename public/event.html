@@ -5,19 +5,14 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{EVENT_TITLE}} | חטיבה דמוקרטית בהרצליה</title>
-<meta name="description" content="{{EVENT_WHEN}}, {{EVENT_LOCATION}}">
+<meta name="description" content="{{EVENT_SUMMARY}}">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="he_IL">
-<meta property="og:title" content="{{EVENT_TITLE}}">
-<meta property="og:description" content="{{EVENT_WHEN}}, {{EVENT_LOCATION}}">
+<meta property="og:title" content="{{EVENT_SHARE_TITLE}}">
+<meta property="og:description" content="{{EVENT_SUMMARY}}">
 <meta property="og:url" content="{{ORIGIN}}{{EVENT_URL}}">
 <meta property="og:site_name" content="בית החינוך הדמוקרטי ע״ש יאנוש קורצ׳אק, הרצליה">
-<meta property="og:image" content="{{ORIGIN}}/images/og-event.jpg">
-<meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="איור של משפחות במפגש בחצר בית הספר">
-<meta name="twitter:card" content="summary_large_image">
+{{EVENT_SHARE}}
 <link rel="canonical" href="{{ORIGIN}}{{EVENT_URL}}">
 <meta name="robots" content="{{ROBOTS}}">
 <link rel="stylesheet" href="/school-style-v15.css">
@@ -26,11 +21,12 @@
 </head><body>
 <!--navigation-->
 <main class="shell invitation" id="main">
-  <a href="/calendar">→ לכל המפגשים והמצגות</a>
-  <section class="duo">
+  <a href="/calendar">→ לכל המפגשים</a>
+  <section class="{{EVENT_TOP}}">
     <div>
+      {{EVENT_LOGO}}
       <h1>{{EVENT_TITLE}}</h1>
-      <p class="lead details">{{EVENT_NOTE}}</p>
+      <p class="lead">{{EVENT_DATE}}</p>
     </div>
     <img class="scene" fetchpriority="high" src="/images/families.webp" width="1200" height="800" sizes="(min-width: 1144px) 540px, (min-width: 741px) 48vw, 94vw" alt="">
   </section>
@@ -39,6 +35,8 @@
     <div><strong>איפה נפגשים?</strong>{{EVENT_LOCATION}}</div>
     <a class="button" href="{{EVENT_MAP}}">ניווט במפות Google ↗</a>
   </div>
+  <p class="lead details event-note">{{EVENT_NOTE}}</p>
+  {{EVENT_QUESTIONS}}
   {{REGISTRATION}}
   <p class="join">{{WHATSAPP}}</p>
 </main>

@@ -101,6 +101,9 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 - Every POST under `/admin` checks the `Origin`. Every change and every CSV export writes a row to `admin_audit`. Deleting needs a ticked confirmation.
 - **Look:** the admin follows the admin of the auth service (repo `AssafMashiah/auth`), in Hebrew. `public/admin.css` holds its design tokens and is separate from the site's `style.css`; `src/admin-ui.mjs` holds the building blocks (header, card, badge, icon). Use the tokens, and no other colours.
 - **Places:** `/admin/locations` (`src/locations.mjs`) keeps places to choose from in the event form. An event copies the place, its Google location and its Google Maps link. Only Google Maps links are accepted, because the site sends visitors there.
+- **Event images** (`src/event-images.mjs`): each event can have a background and a logo, kept in D1 (`event_images`) and served from `/event-images/` at an address with a hash of the content. The admin page shrinks a photo in the browser, which also removes its location data. The server accepts only JPEG and PNG, by their bytes, up to 600 KB. Never accept SVG: it can carry scripts.
+- **Event questions** (`events.faq`) are an optional JSON list of `question` and `answer`. The section shows only when it has entries.
+- The title, description and `og:` tags of every event page come from the event, including the fixed page `public/families.html`. Do not write event facts into the templates.
 - `event_registrations` holds personal data. Treat it like `interest`: no public read, no copies in issues, logs or fixtures.
 - `src/reports.mjs` shows `interest`, `interest_updates` and `parent_group` with CSV downloads. Keep these reports read-only and national IDs masked, in the downloads too.
 

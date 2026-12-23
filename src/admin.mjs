@@ -2,10 +2,11 @@
 // anyone and carry no roles, so only the account ids in the ADMIN_USERS secret get in.
 import { isOver, mapUrl } from "./community.mjs";
 import { allEvents, eventById } from "./events.mjs";
+import { imageKinds, maxImageBytes, readImage, saveImage, withImages } from "./event-images.mjs";
 import { templateCard } from "./template-card.mjs";
 import { badge, card, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
 import { allLocations, locationById, readGoogle, readLocation } from "./locations.mjs";
-import { allow, escapeHtml, json, readForm, respond, text } from "./http.mjs";
+import { allow, escapeHtml, json, readBytes, readForm, respond, text } from "./http.mjs";
 import { csv, reportCsv, reportLinks, reportPage, submitted } from "./reports.mjs";
 
 const accessCookie = "__Host-admin_access";
@@ -149,6 +150,18 @@ const savedPlaces = locations => locations.length ? `<label class="field wide" i
 <option value="">מקום אחר</option>${locations.map(place => `<option value="${place.id}" data-location="${escapeHtml(place.name)}" data-google_address="${
     escapeHtml(place.google_address)}" data-map_url="${escapeHtml(place.map_url)}">${escapeHtml(place.name)}</option>`).join("")}</select></label>` : "";
 
+const maxQuestions = 20;
+const questionPair = ({ question = "", answer = "" } = {}) => `<div class="pair">
+<label class="field">שאלה<input name="question" maxlength="200" value="${escapeHtml(question)}"></label>
+<label class="field">תשובה<textarea name="answer" maxlength="2000">${escapeHtml(answer)}</textarea></label>
+<button class="btn small ghost danger" type="button" data-remove>הסרת השאלה</button></div>`;
+
+// admin.js adds and removes pairs. Nothing changes on the site until the form is saved.
+const questionFields = (questions = []) => `<fieldset class="questions" id="questions" data-max="${maxQuestions}">
+<legend>שאלות ותשובות (רשות)<small>יופיעו בעמוד המפגש. בלי שאלות, החלק הזה לא מוצג.</small></legend>
+${questions.map(questionPair).join("")}<button class="btn small" type="button" data-add>${icon("plus")}הוספת שאלה</button>
+<template>${questionPair()}</template></fieldset>`;
+
 function eventForm(event, action, locations, error) {
   const value = name => escapeHtml(String(event[name] ?? ""));
   const toggle = (name, label, hint) => `<label class="toggle"><span>${label}<small>${hint}</small></span>
@@ -163,6 +176,7 @@ ${savedPlaces(locations)}
 ${googleFields(value)}
 <label class="field wide">פרטים (רשות)<textarea name="details" maxlength="2000">${value("details")}</textarea></label>
 <label class="field">מספר מקומות<input type="number" name="capacity" min="1" max="5000" value="${value("capacity")}"><small>שדה ריק: ללא הגבלה</small></label></div>
+${questionFields(event.questions)}
 ${toggle("published", "להציג באתר", "מפגש שאינו מוצג נשמר כטיוטה")}
 ${toggle("registration_open", "לפתוח הרשמה", "טופס ההרשמה יופיע בעמוד המפגש")}
 <div class="form-end"><button class="btn primary" type="submit">שמירה</button></div></form>`);
@@ -171,8 +185,22 @@ ${toggle("registration_open", "לפתוח הרשמה", "טופס ההרשמה י
 const confirmForm = (action, question, button, style = "") => `<form class="confirm" method="post" action="${action}">
 <label><input type="checkbox" name="confirm" value="yes" required> ${question}</label><button class="btn small danger${style}">${button}</button></form>`;
 
+// admin.js shrinks the chosen image and sends it. A background is a JPEG, and a logo is a PNG that stays transparent.
+const imageSizes = { background: { type: "image/jpeg", side: 1920 }, logo: { type: "image/png", side: 600 } };
+const imageHints = {
+  background: "ברוחב מלא בראש העמוד, עם מעבר לכהה בחלק התחתון מאחורי הכותרת. כדאי תמונה לרוחב.",
+  logo: "מעל הכותרת בעמוד המפגש. כדאי PNG עם רקע שקוף.",
+};
+const imageForms = event => card("תמונות", Object.entries(imageKinds).map(([kind, name]) => `<div class="image">
+<label class="field">${name} (רשות)${event[kind] ? `<img src="${event[kind].url}" alt="">` : ""}
+<input type="file" accept="image/jpeg,image/png,image/webp" data-upload="/admin/events/${event.id}/images/${kind}" data-type="${
+  imageSizes[kind].type}" data-side="${imageSizes[kind].side}" data-limit="${maxImageBytes}"><small>${imageHints[kind]}</small></label>
+<p role="status"></p>${event[kind] ? confirmForm(`/admin/events/${event.id}/images/${kind}/delete`, "לצמיתות", "הסרת התמונה") : ""}</div>`).join(""),
+{ hint: "תמונה נשמרת מיד עם הבחירה. בשיתוף הקישור תופיע תמונת הרקע, ובלעדיה הלוגו. שינויים בטופס יש לשמור לפני כן." });
+
 const newEventPage = async (env, user, values = {}, error) => page(env, "מפגש חדש",
-  pageHeader("מפגש חדש", { actions: '<a class="btn" href="/admin">ביטול</a>' }) + eventForm(values, "/admin/events", await allLocations(env), error),
+  pageHeader("מפגש חדש", { actions: '<a class="btn" href="/admin">ביטול</a>' }) + eventForm(values, "/admin/events", await allLocations(env), error) +
+    '<p class="muted">תמונת רקע ולוגו אפשר להוסיף אחרי השמירה.</p>',
   { user, route: "/admin", status: error ? 400 : 200 });
 
 async function registrationsOf(env, id) {
@@ -234,7 +262,7 @@ async function changeLocation(env, user, data, id, rest) {
 }
 
 async function eventPage(env, user, event, { error, values, saved } = {}) {
-  const [rows, locations] = await Promise.all([registrationsOf(env, event.id), allLocations(env)]);
+  const [rows, locations, pictured] = await Promise.all([registrationsOf(env, event.id), allLocations(env), withImages(env, event)]);
   const list = rows.length ? `<table><thead><tr><th>שם</th><th>טלפון</th><th>דוא״ל</th><th>משתתפים</th><th>הערה</th><th>נשלח</th><th>מחיקה</th></tr></thead><tbody>${
     rows.map(row => `<tr><td>${escapeHtml(row.parent)}</td><td class="nowrap"><bdi dir="ltr">${escapeHtml(row.phone || "")}</bdi></td>
 <td><bdi>${escapeHtml(row.email || "")}</bdi></td><td>${row.guests}</td><td>${escapeHtml(row.note)}</td><td class="nowrap">${submitted(row)}</td>
@@ -247,8 +275,9 @@ async function eventPage(env, user, event, { error, values, saved } = {}) {
 ${saved ? '<p class="notice" role="status">השינויים נשמרו.</p>' : ""}
 <div class="split">${eventForm(values || event, "/admin/events/" + event.id, locations, error)}
 <div class="stack">${card("הרשמה", `<dl class="facts"><div><dt>הרשמות</dt><dd>${rows.length}</dd></div><div><dt>משתתפים</dt><dd>${seats(event)}</dd></div></dl>`)}
+${imageForms(pictured)}
 ${card("ניווט", `<p>${mapLink(event, "בדיקה ב־Google Maps")}</p>`, { hint: "לשם מוביל כפתור הניווט באתר." })}
-${event.path ? card("עמוד קבוע", '<p class="muted">לעמוד של המפגש הזה יש כותרת וטקסט פתיחה קבועים. המועד, המקום, הפרטים וההרשמה מתעדכנים מכאן.</p>') : ""}
+${event.path ? card("עמוד קבוע", '<p class="muted">לעמוד של המפגש הזה יש כותרת וטקסט פתיחה קבועים. כל השאר מתעדכן מכאן, גם הכותרת והתיאור בחיפוש ובשיתוף.</p>') : ""}
 ${rows.length ? "" : card("מחיקת המפגש", confirmForm(`/admin/events/${event.id}/delete`, "לצמיתות", "מחיקת המפגש"))}</div></div>
 ${card("הרשמות", list, { flush: true, action: rows.length ? downloadLink(`/admin/events/${event.id}/registrations.csv`) : "" })}`,
     { user, route: "/admin", status: error ? 400 : 200 });
@@ -260,7 +289,12 @@ async function registrationsCsv(env, event) {
   return csv(`event-${event.id}-registrations`, [["שם", "טלפון", "דוא״ל", "משתתפים", "הערה", "נשלח"], ...rows]);
 }
 
+const lines = value => String(value ?? "").replace(/\r\n?/g, "\n").trim();
+
 function readEvent(data) {
+  const answers = data.getAll("answer");
+  const questions = data.getAll("question").map((question, index) => ({ question: text(question), answer: lines(answers[index]) }))
+    .filter(({ question, answer }) => question || answer);
   const google = readGoogle(data);
   const values = {
     title: text(data.get("title")),
@@ -268,7 +302,9 @@ function readEvent(data) {
     event_time: text(data.get("event_time")) || null,
     location: text(data.get("location")),
     ...google.values,
-    details: String(data.get("details") ?? "").replace(/\r\n?/g, "\n").trim(),
+    details: lines(data.get("details")),
+    questions,
+    faq: JSON.stringify(questions),
     published: data.get("published") ? 1 : 0,
     registration_open: data.get("registration_open") ? 1 : 0,
     capacity: text(data.get("capacity")) || null,
@@ -280,6 +316,9 @@ function readEvent(data) {
   else if (!date || Number.isNaN(+date) || date.toISOString().slice(0, 10) !== values.event_date) error = "התאריך אינו תקין.";
   else if (values.event_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.event_time)) error = "השעה אינה תקינה.";
   else if (values.details.length > 2000) error = "הפרטים ארוכים מ־2,000 תווים.";
+  else if (questions.length > maxQuestions) error = `אפשר להוסיף עד ${maxQuestions} שאלות.`;
+  else if (questions.some(({ question, answer }) => !question || !answer)) error = "לכל שאלה צריך למלא גם תשובה, ולכל תשובה גם שאלה.";
+  else if (questions.some(({ question, answer }) => question.length > 200 || answer.length > 2000)) error = "שאלה יכולה לכלול עד 200 תווים, ותשובה עד 2,000.";
   else if (values.capacity && (!/^[1-9]\d{0,3}$/.test(values.capacity) || +values.capacity > 5000)) error = "מספר המקומות צריך להיות בין 1 ל־5,000.";
   else if (values.capacity) values.capacity = +values.capacity;
   return { values, error };
@@ -290,11 +329,24 @@ const audit = (env, user, action, target) => target === undefined
   ? env.DB.prepare("INSERT INTO admin_audit (admin_id, admin_email, action, target_id) VALUES (?, ?, ?, last_insert_rowid())").bind(user.id, user.email, action)
   : env.DB.prepare("INSERT INTO admin_audit (admin_id, admin_email, action, target_id) VALUES (?, ?, ?, ?)").bind(user.id, user.email, action, target);
 
-const eventFields = ["title", "event_date", "event_time", "location", "google_address", "map_url", "details", "published", "registration_open", "capacity"];
+const eventFields = ["title", "event_date", "event_time", "location", "google_address", "map_url", "details", "published", "registration_open", "capacity", "faq"];
+
+// The browser sends the image itself, already small, and gets a short answer.
+async function uploadImage(request, env, user, id, kind) {
+  const event = await eventById(env, +id);
+  if (!event) return json({ message: "המפגש לא נמצא." }, 404);
+  const bytes = await readBytes(request, maxImageBytes);
+  const image = bytes && readImage(bytes);
+  if (!image) return json({ message: "התמונה לא נשמרה. אפשר לשמור תמונת JPG או PNG עד 600KB." }, 400);
+  await env.DB.batch([await saveImage(env, event.id, kind, bytes, image), audit(env, user, `event.${kind}.update`, event.id)]);
+  return json({ message: "" });
+}
 
 async function change(request, env, user, route) {
+  const upload = route.match(/^\/admin\/events\/([0-9]{1,9})\/images\/(background|logo)$/);
+  if (upload) return uploadImage(request, env, user, upload[1], upload[2]);
   if (!request.headers.get("Content-Type")?.startsWith("application/x-www-form-urlencoded")) return message(env, "הבקשה לא התקבלה", "יש לשלוח את הטופס מתוך האתר.", 403, user);
-  const data = await readForm(request, 32768);
+  const data = await readForm(request, 512 * 1024); // Hebrew takes six bytes a letter in a form.
   if (!data) return message(env, "הבקשה לא התקבלה", "הטופס ריק או ארוך מדי.", 400, user);
 
   if (route === "/admin/events") {
@@ -329,10 +381,19 @@ async function change(request, env, user, route) {
   if (rest === "/delete") {
     const [deleted] = await env.DB.batch([
       env.DB.prepare("DELETE FROM events WHERE id = ? AND NOT EXISTS (SELECT 1 FROM event_registrations WHERE event_id = events.id)").bind(event.id),
+      env.DB.prepare("DELETE FROM event_images WHERE event_id = ? AND NOT EXISTS (SELECT 1 FROM events WHERE id = event_id)").bind(event.id),
       audit(env, user, "event.delete", event.id),
     ]);
     if (!deleted.meta.changes) return message(env, "המפגש לא נמחק", "יש למפגש הרשמות. אפשר להסיר אותו מהאתר במקום למחוק.", 409, user);
     return redirect("/admin");
+  }
+  const kind = rest.match(/^\/images\/(background|logo)\/delete$/)?.[1];
+  if (kind) {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM event_images WHERE event_id = ? AND kind = ?").bind(event.id, kind),
+      audit(env, user, `event.${kind}.delete`, event.id),
+    ]);
+    return redirect(`/admin/events/${event.id}?saved=1`);
   }
   const registration = rest.match(/^\/registrations\/([0-9]{1,9})\/delete$/)?.[1];
   if (!registration) return message(env, "לא נמצא", "העמוד לא נמצא.", 404, user);
