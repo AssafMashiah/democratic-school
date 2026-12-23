@@ -123,7 +123,7 @@ assert.equal((await get("/events/99", {})).status, 404);
 // Places: the navigation button uses the link, then the Google location, then the place itself.
 const mapOf = async route => (await (await get(route, {})).text()).match(/href="([^"]*)">ניווט/)[1];
 assert.equal(await mapOf("/events/2026-12-27"), "https://www.google.com/maps/search/?api=1&amp;query=Jabotinski%20St%2029%2C%20Herzliya%2C%204680001%2C%20Israel");
-assert.match(await mapOf("/events/2"), new RegExp("query=" + encodeURIComponent(meeting.location).replace(/[()*.]/g, "\\$&")));
+assert.ok((await mapOf("/events/2")).endsWith("query=" + encodeURIComponent(meeting.location)));
 await post("/admin/events/2", { ...meeting, google_address: "Town Hall" });
 assert.match(await mapOf("/events/2"), /query=Town%20Hall$/);
 await post("/admin/events/2", { ...meeting, google_address: "Town Hall", map_url: "https://maps.app.goo.gl/abc" });
