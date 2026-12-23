@@ -74,7 +74,8 @@ for (const [path, counted] of [["/", true], ["/pedagogy", true], ["/slides", tru
   assert.doesNotMatch(page, /<script[^>]+src="(?!\/(?!\/))/, `third-party script on ${path}`);
 }
 const analytics = await (await worker.fetch(new Request(origin + "/analytics.js"), env)).text();
-assert.doesNotMatch(analytics, /\.search\b|location\.href|\.value\b|FormData/, "analytics must not read query strings or form fields");
+assert.doesNotMatch(analytics, /\.search\b|location\.href|\.value\b|FormData/, "analytics must not read whole query strings or form fields");
+assert.deepEqual(analytics.match(/searchParams.*?\)/g), ['searchParams.get("utm_source")'], "analytics may read only the link label");
 
 // Community links are HTTPS or site-relative only.
 for (const url of [community.whatsapp, ...community.materials.map(m => m.url)].filter(Boolean)) {

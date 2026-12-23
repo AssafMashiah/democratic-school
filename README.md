@@ -33,7 +33,7 @@ The deployed Worker uses `src/worker.mjs` as its entry point and loads `src/asse
 
 ## Production
 
-Cloudflare serves the site and D1 stores submissions. Anonymous page views, clicks towards the interest form and completed forms are counted in the PostHog project of buildingis.art, with the property `site` set to `democratic-school`. Only the production hostnames send events. Analytics excludes the interest form page, the admin, query strings and submission data.
+Cloudflare serves the site and D1 stores submissions. Anonymous page views, clicks towards the interest form and completed forms are counted in the PostHog project of buildingis.art, with the property `site` set to `democratic-school`. Only the production hostnames send events. A link can carry a label, such as `https://hertzel.co.il/?utm_source=whatsapp`, which is counted with the visit. Analytics excludes the interest form page, the admin, all other query parameters and submission data.
 
 Merging to `main` deploys the `school-landing` Worker through Cloudflare Workers Builds. Merging to `dev` deploys a separate `school-landing-dev` Worker with its own test database. Run `npm ci && npm test` before opening a pull request. CI runs the same checks. See [AGENTS.md](AGENTS.md) for the deployment flow and the rules that protect stored data. The canonical domain is https://hertzel.co.il/. The same application serves https://school.buildingis.art/ and the www hostname. Wrangler builds the asset module before deployment. Production secrets stay in Cloudflare.
 

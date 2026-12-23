@@ -18,7 +18,23 @@ export function isOver(event, now = Date.now()) {
   return day.format(new Date(event.start)) < day.format(now);
 }
 
-export function renderCommunity(escape, data = community, now = Date.now(), current = undefined) {
+// The event for search engines (schema.org), as data and not as a script that runs.
+function eventData(event, origin) {
+  return '<script type="application/ld+json">' + JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Event",
+    name: event.title,
+    startDate: event.start,
+    eventStatus: "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    location: { "@type": "Place", name: event.location.split(",")[0], address: event.location },
+    image: [origin + "/images/og-event.jpg"],
+    description: event.note || event.title,
+    url: origin + event.url,
+  }).replaceAll("<", "\\u003c") + "</script>";
+}
+
+export function renderCommunity(escape, data = community, now = Date.now(), current = undefined, origin = "") {
   const timeZone = "Asia/Jerusalem";
   const dateOnly = e => e.start.length === 10;
   const day = new Intl.DateTimeFormat("he-IL", { timeZone, dateStyle: "full" });
@@ -37,6 +53,8 @@ export function renderCommunity(escape, data = community, now = Date.now(), curr
     EVENT_TITLE: current ? escape(current.title) : "",
     EVENT_URL: current ? escape(current.url) : "",
     EVENT_DATE: current ? when(current) : "",
+    EVENT_WHEN: current ? escape((dateOnly(current) ? day : date).format(new Date(current.start))) : "",
+    EVENT_DATA: current ? eventData(current, origin) : "",
     EVENT_LOCATION: current ? escape(current.location) : "",
     EVENT_NOTE: current && !isOver(current, now) ? escape(current.note || "") : "המפגש עבר.",
     EVENT_MAP: current ? escape("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(current.location)) : "",

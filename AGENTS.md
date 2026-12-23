@@ -7,7 +7,9 @@ The site collects **real family data** (parent names, national IDs, addresses, p
 ## Stack
 
 - One Cloudflare Worker, plain ES modules, no framework. Entry point: `src/worker.mjs`.
-- `public/` holds pages, CSS, client JS and base64 images. `node src/build.mjs` bundles them into `src/assets.mjs`, which is generated and git-ignored.
+- `public/` holds pages, CSS and client JS. `node src/build.mjs` bundles them into `src/assets.mjs`, which is generated and git-ignored. It adds `?v=<hash>` to the scripts and styles that pages link to, and browsers keep those for a year.
+- `static/` holds images, icons and downloads. Cloudflare serves them without the Worker. Browsers keep `static/images/` for a year, so **a changed image needs a new file name**. For an `<img>` with a `sizes` attribute the build adds the smaller copies it finds (`lab-480.webp` next to `lab.webp`). `static/school-logo.webp` stays at that address because the sign-in emails use it.
+- Every public page needs a title, a description and the `og:` tags. `src/community.test.mjs` checks this.
 - D1 database bound as `DB`. The schema lives in `migrations/` (numbered SQL files).
 - Rate limiting is bound as `PUBLIC_RATE`.
 - Node 24 in CI (Node ≥ 22.13 locally, for `node:sqlite`). The only dependency is `wrangler`, a dev dependency pinned in `package-lock.json`.
@@ -83,7 +85,7 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 - HTML-escape every dynamic value (`escapeHtml`). Community links must be `https://` or site-relative.
 - Keep the CSP strict: no `unsafe-inline` or `unsafe-eval`, no new third-party origins without the owner's approval. Scripts are self-hosted (`public/vendor/`).
 - There is no public read or export endpoint, and there must not be one. Any admin or reporting feature must sit behind the admin sign-in (see below).
-- Analytics: only `public/analytics.js`, which sends anonymous events to the PostHog project of buildingis.art, marked `site: democratic-school`: page views, clicks towards the interest form, and arrival at `/thanks` after a saved form. A random visit id lives in the browser tab only. Never load it on the interest form or the admin, never send form data or query strings, and do not add the PostHog library, whose autocapture and session recording could read the forms. It sends from the production hostnames only.
+- Analytics: only `public/analytics.js`, which sends anonymous events to the PostHog project of buildingis.art, marked `site: democratic-school`: page views, clicks towards the interest form, and arrival at `/thanks` after a saved form. A random visit id lives in the browser tab only. Never load it on the interest form or the admin, never send form data or any query parameter except the `utm_source` label of a shared link (letters, digits, `-` and `_` only), and do not add the PostHog library, whose autocapture and session recording could read the forms. It sends from the production hostnames only.
 - GitHub Actions are pinned to commit SHAs, use `permissions: contents: read` by default and `persist-credentials: false`. Never interpolate untrusted input (PR titles, branch names) into `run:` scripts.
 - Dependabot (`.github/dependabot.yml`) opens weekly PRs for npm and Actions against `main`. They go through CI and the owner's review like any other change.
 - Report vulnerabilities privately. See `SECURITY.md`.

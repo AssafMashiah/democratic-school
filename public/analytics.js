@@ -1,6 +1,7 @@
 // Anonymous visit counts for the owner's PostHog project (the one buildingis.art uses).
-// Only page paths, the referring site's name and clicks towards the interest form are sent.
-// Never load this file on /interest or /admin, and never read form fields or query strings here.
+// Only page paths, the referring site's name, the utm_source label of a shared link and clicks
+// towards the interest form are sent. Never load this file on /interest or /admin, and never read
+// form fields or any other query parameter here.
 const hosts = ["hertzel.co.il", "www.hertzel.co.il", "school.buildingis.art"];
 const idle = 30 * 60 * 1000;
 
@@ -14,18 +15,27 @@ function visitId(now) {
     .replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
 }
 
-// The id lives in this tab only and is replaced after 30 idle minutes, so visits are not linked.
-function visit() {
+// The label of a shared link, such as ?utm_source=whatsapp. Emails, phone numbers and free text are ignored.
+function label(url) {
+  const value = url?.searchParams.get("utm_source")?.toLowerCase();
+  return /^[a-z][a-z0-9_-]{0,39}$/.test(value) ? value : "";
+}
+
+// The id and the label live in this tab only and are replaced after 30 idle minutes, so visits are not linked.
+function visit(from) {
   const now = Date.now();
   let id;
+  let source = label(new URL(location)) || (from?.origin === location.origin ? label(from) : "");
   try {
-    const [saved, last] = (sessionStorage.getItem("visit") || "").split(" ");
-    id = saved && now - Number(last) < idle ? saved : visitId(now);
-    sessionStorage.setItem("visit", id + " " + now);
+    const [saved, last, known] = (sessionStorage.getItem("visit") || "").split(" ");
+    const current = saved && now - Number(last) < idle;
+    id = current ? saved : visitId(now);
+    source ||= current && known || "";
+    sessionStorage.setItem("visit", id + " " + now + " " + source);
   } catch {
     id ||= visitId(now);
   }
-  return id;
+  return { id, source };
 }
 
 function referrer() {
@@ -37,7 +47,7 @@ function referrer() {
 }
 
 function capture(event, properties) {
-  const id = visit();
+  const { id, source } = visit(referrer());
   fetch("https://eu.i.posthog.com/i/v0/e/", {
     method: "POST",
     credentials: "omit",
@@ -57,6 +67,7 @@ function capture(event, properties) {
         $process_person_profile: false,
         $geoip_disable: true,
         site: "democratic-school",
+        ...(source ? { utm_source: source } : {}),
         ...properties
       }
     })
