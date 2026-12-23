@@ -93,3 +93,21 @@ if (account) {
       .then(() => show("כתובת הדוא״ל אושרה."), error => show(expired[error.status] || "שירות הכניסה לא ענה. אפשר לנסות שוב.", true));
   }
 }
+
+// The event form: a saved place fills in the place and its Google fields, which stay editable.
+const savedPlace = document.querySelector("#saved-place");
+if (savedPlace) {
+  const list = savedPlace.querySelector("select");
+  const { elements } = list.form;
+  const names = ["location", "google_address", "map_url"];
+  const matches = option => names.every(name => (option.dataset[name] ?? "") === elements[name].value.trim());
+  const sync = () => { list.value = [...list.options].slice(1).find(matches)?.value ?? ""; };
+  savedPlace.hidden = false;
+  sync();
+  list.addEventListener("change", () => {
+    const chosen = list.selectedOptions[0];
+    for (const name of names) elements[name].value = chosen.dataset[name] ?? "";
+    if (!chosen.value) elements.location.focus();
+  });
+  for (const name of names) elements[name].addEventListener("input", sync);
+}
