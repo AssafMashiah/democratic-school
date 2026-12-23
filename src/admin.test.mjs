@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import worker from "./worker.mjs";
 import { israelStart } from "./events.mjs";
+import { isMapUrl } from "./locations.mjs";
 import { timeline } from "./reports.mjs";
 
 const db = new DatabaseSync(":memory:");
@@ -102,7 +103,8 @@ assert.doesNotMatch(dashboard.headers.get("content-security-policy"), /unsafe-in
 for (const path of ["/confirm-email", "/reset-password"]) assert.equal((await get(path, {})).status, 200);
 
 // Create an event. It shows up on the site, escaped, with its own page.
-for (const wrong of [{ title: "" }, { event_date: "2099-02-30" }, { event_time: "25:00" }, { capacity: "0" }, { capacity: "x" }]) {
+for (const wrong of [{ title: "" }, { event_date: "2099-02-30" }, { event_time: "25:00" }, { capacity: "0" }, { capacity: "x" },
+  { map_url: "javascript:alert(1)" }, { map_url: "https://evil.example/maps/" }, { map_url: "http://maps.app.goo.gl/x" }]) {
   assert.equal((await post("/admin/events", { ...meeting, ...wrong })).status, 400, JSON.stringify(wrong));
 }
 const created = await post("/admin/events", meeting);
@@ -117,6 +119,31 @@ assert.match(eventHtml, /id="event-form"/);
 assert.doesNotMatch(eventHtml, /{{[A-Z_]+}}|<b>/);
 assert.equal((await get("/events/1", {})).headers.get("location"), "/events/2026-12-27");
 assert.equal((await get("/events/99", {})).status, 404);
+
+// Places: the navigation button uses the link, then the Google location, then the place itself.
+const mapOf = async route => (await (await get(route, {})).text()).match(/href="([^"]*)">ניווט/)[1];
+assert.equal(await mapOf("/events/2026-12-27"), "https://www.google.com/maps/search/?api=1&amp;query=Jabotinski%20St%2029%2C%20Herzliya%2C%204680001%2C%20Israel");
+assert.match(await mapOf("/events/2"), new RegExp("query=" + encodeURIComponent(meeting.location).replace(/[()*.]/g, "\\$&")));
+await post("/admin/events/2", { ...meeting, google_address: "Town Hall" });
+assert.match(await mapOf("/events/2"), /query=Town%20Hall$/);
+await post("/admin/events/2", { ...meeting, google_address: "Town Hall", map_url: "https://maps.app.goo.gl/abc" });
+assert.equal(await mapOf("/events/2"), "https://maps.app.goo.gl/abc");
+assert.equal(isMapUrl("https://www.google.com/maps/place/X/@32.1,34.8,17z"), true);
+for (const bad of ["https://www.google.com/url?q=https://evil.example", "https://maps.app.goo.gl@evil.example/x", "https://google.com.evil.example/maps/", "x"]) assert.equal(isMapUrl(bad), false, bad);
+const place = { name: 'Hall "<b>', google_address: "Hall St 1", map_url: "https://maps.app.goo.gl/hall" };
+assert.equal((await get("/admin/locations", {})).status, 401);
+assert.equal((await post("/admin/locations", place, {})).status, 401);
+assert.equal((await post("/admin/locations", { ...place, name: "" })).status, 400);
+assert.equal((await post("/admin/locations", { ...place, map_url: "https://evil.example" })).status, 400);
+assert.equal((await post("/admin/locations", place)).headers.get("location"), "/admin/locations/2?saved=1");
+assert.match(await (await get("/admin/locations")).text(), /Hall &quot;&lt;b&gt;/);
+assert.match(await (await get("/admin/events/new")).text(), /data-map_url="https:\/\/maps\.app\.goo\.gl\/hall"/);
+assert.equal((await post("/admin/locations/2", { ...place, name: "Hall" })).status, 303);
+assert.match(await (await get("/admin/locations/2")).text(), /<h1>Hall<\/h1>/);
+assert.equal((await post("/admin/locations/2/delete", {})).status, 400);
+assert.equal((await post("/admin/locations/2/delete", { confirm: "yes" })).status, 303);
+assert.equal((await get("/admin/locations/2")).status, 404);
+assert.equal(count("locations"), 1);
 
 // Registration: the shared checks, seat limits, and one registration per contact.
 const family = { event: "2", parent: "=Family", phone: "050-0000001", guests: "2", consent: "yes", note: "hi" };
@@ -162,7 +189,7 @@ assert.equal((await register({})).status, 409);
 assert.equal((await post("/admin/events/2/delete", { confirm: "yes" })).status, 303);
 assert.equal(count("events"), 1);
 const log = db.prepare("SELECT DISTINCT action, admin_id FROM admin_audit ORDER BY action").all();
-assert.deepEqual(log.map(row => row.action), ["event.create", "event.delete", "event.update", "registration.delete", "registrations.export"]);
+assert.deepEqual(log.map(row => row.action), ["event.create", "event.delete", "event.update", "location.create", "location.delete", "location.update", "registration.delete", "registrations.export"]);
 assert.ok(log.every(row => row.admin_id === "admin-1"));
 assert.equal(db.prepare("SELECT target_id FROM admin_audit WHERE action = 'event.create'").get().target_id, 2);
 

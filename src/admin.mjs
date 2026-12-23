@@ -1,9 +1,10 @@
 // The admin pages. People sign in with the auth service (AUTH_URL, AUTH_PROJECT_ID). Its accounts are open to
 // anyone and carry no roles, so only the account ids in the ADMIN_USERS secret get in.
-import { isOver } from "./community.mjs";
+import { isOver, mapUrl } from "./community.mjs";
 import { allEvents, eventById } from "./events.mjs";
 import { templateCard } from "./template-card.mjs";
 import { badge, card, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
+import { allLocations, locationById, readGoogle, readLocation } from "./locations.mjs";
 import { allow, escapeHtml, json, readForm, respond, text } from "./http.mjs";
 import { csv, reportCsv, reportLinks, reportPage, submitted } from "./reports.mjs";
 
@@ -57,7 +58,7 @@ async function currentUser(request, env) {
 
 const isAdmin = (user, env) => (env.ADMIN_USERS || "").split(",").map(id => id.trim()).filter(Boolean).includes(user.id);
 
-const sections = [["/admin", "מפגשים", "events"], ...reportLinks];
+const sections = [["/admin", "מפגשים", "events"], ["/admin/locations", "מקומות", "locations"], ...reportLinks];
 
 const frame = (user, route, content) => `<div class="app"><aside class="side">
 <a class="brand" href="/admin"><img src="/school-logo.webp" width="32" height="32" alt=""><span>ניהול האתר</span></a>
@@ -138,7 +139,17 @@ ${past.length ? card("מפגשים שעברו", eventTable(past), { flush: true 
 ${card("מצגות", templateCard("h3"), { action: '<a class="btn small" href="/slides">למצגת החטיבה</a>' })}`, { user, route: "/admin" });
 }
 
-function eventForm(event, action, error) {
+const googleFields = value => `<label class="field wide">מיקום בגוגל (רשות)<input name="google_address" maxlength="200" value="${value("google_address")}">
+<small>השם או הכתובת כפי שהם מופיעים ב־Google. לפיהם ייפתח הניווט כשאין קישור.</small></label>
+<label class="field wide">קישור ל־Google Maps (רשות)<input type="url" name="map_url" dir="ltr" maxlength="1000" placeholder="https://maps.app.goo.gl/…" value="${value("map_url")}">
+<small>ב־Google Maps: שיתוף, ואז העתקת הקישור. כפתור הניווט באתר יוביל אליו.</small></label>`;
+
+// admin.js shows the list of saved places and copies the chosen one into the fields below it.
+const savedPlaces = locations => locations.length ? `<label class="field wide" id="saved-place" hidden>בחירה ממקום שמור<select>
+<option value="">מקום אחר</option>${locations.map(place => `<option value="${place.id}" data-location="${escapeHtml(place.name)}" data-google_address="${
+    escapeHtml(place.google_address)}" data-map_url="${escapeHtml(place.map_url)}">${escapeHtml(place.name)}</option>`).join("")}</select></label>` : "";
+
+function eventForm(event, action, locations, error) {
   const value = name => escapeHtml(String(event[name] ?? ""));
   const toggle = (name, label, hint) => `<label class="toggle"><span>${label}<small>${hint}</small></span>
 <input type="checkbox" role="switch" name="${name}" value="1"${event[name] ? " checked" : ""}></label>`;
@@ -147,7 +158,9 @@ ${error ? `<p class="notice error" role="alert">${escapeHtml(error)}</p>` : ""}
 <div class="fields"><label class="field wide">שם המפגש<input name="title" maxlength="120" required value="${value("title")}"></label>
 <label class="field">תאריך<input type="date" name="event_date" required value="${value("event_date")}"></label>
 <label class="field">שעה (רשות)<input type="time" name="event_time" value="${value("event_time")}"></label>
-<label class="field wide">מקום<input name="location" maxlength="200" required value="${value("location")}"></label>
+${savedPlaces(locations)}
+<label class="field wide">מקום<input name="location" maxlength="200" required value="${value("location")}"><small>כך המקום מופיע באתר</small></label>
+${googleFields(value)}
 <label class="field wide">פרטים (רשות)<textarea name="details" maxlength="2000">${value("details")}</textarea></label>
 <label class="field">מספר מקומות<input type="number" name="capacity" min="1" max="5000" value="${value("capacity")}"><small>שדה ריק: ללא הגבלה</small></label></div>
 ${toggle("published", "להציג באתר", "מפגש שאינו מוצג נשמר כטיוטה")}
@@ -158,8 +171,8 @@ ${toggle("registration_open", "לפתוח הרשמה", "טופס ההרשמה י
 const confirmForm = (action, question, button, style = "") => `<form class="confirm" method="post" action="${action}">
 <label><input type="checkbox" name="confirm" value="yes" required> ${question}</label><button class="btn small danger${style}">${button}</button></form>`;
 
-const newEventPage = (env, user, values = {}, error) => page(env, "מפגש חדש",
-  pageHeader("מפגש חדש", { actions: '<a class="btn" href="/admin">ביטול</a>' }) + eventForm(values, "/admin/events", error),
+const newEventPage = async (env, user, values = {}, error) => page(env, "מפגש חדש",
+  pageHeader("מפגש חדש", { actions: '<a class="btn" href="/admin">ביטול</a>' }) + eventForm(values, "/admin/events", await allLocations(env), error),
   { user, route: "/admin", status: error ? 400 : 200 });
 
 async function registrationsOf(env, id) {
@@ -168,8 +181,60 @@ async function registrationsOf(env, id) {
   return results;
 }
 
+function locationForm(place, action, error) {
+  const value = name => escapeHtml(String(place[name] ?? ""));
+  return card("פרטי המקום", `<form id="location" method="post" action="${action}">
+${error ? `<p class="notice error" role="alert">${escapeHtml(error)}</p>` : ""}
+<div class="fields"><label class="field wide">שם וכתובת<input name="name" maxlength="200" required value="${value("name")}"><small>כך המקום מופיע באתר</small></label>
+${googleFields(value)}</div><div class="form-end"><button class="btn primary" type="submit">שמירה</button></div></form>`);
+}
+
+const mapLink = (place, label) => `<a href="${escapeHtml(mapUrl({ ...place, location: place.location ?? place.name }))}" target="_blank" rel="noopener">${label}</a>`;
+
+async function locationsPage(env, user) {
+  const locations = await allLocations(env);
+  const list = locations.length ? `<table><thead><tr><th>מקום</th><th>ניווט</th></tr></thead><tbody>${locations.map(place =>
+    `<tr><td><a href="/admin/locations/${place.id}">${escapeHtml(place.name)}</a><div class="place">${escapeHtml(place.google_address)}</div></td>
+<td class="nowrap">${mapLink(place, "פתיחה במפה")}</td></tr>`).join("")}</tbody></table>` : emptyState("locations", "אין מקומות שמורים", "מקום שמור אפשר לבחור בטופס של כל מפגש.");
+  return page(env, "מקומות", `${pageHeader("מקומות", { description: "מקומות שאפשר לבחור בטופס המפגש.",
+    actions: `<a class="btn primary" href="/admin/locations/new">${icon("plus")}מקום חדש</a>` })}${card("", list, { flush: true })}`, { user, route: "/admin/locations" });
+}
+
+const newLocationPage = (env, user, values = {}, error) => page(env, "מקום חדש",
+  pageHeader("מקום חדש", { actions: '<a class="btn" href="/admin/locations">ביטול</a>' }) + locationForm(values, "/admin/locations", error),
+  { user, route: "/admin/locations", status: error ? 400 : 200 });
+
+const locationPage = (env, user, place, { error, values, saved } = {}) => page(env, place.name, `${pageHeader(escapeHtml(place.name), {
+  actions: '<a class="btn" href="/admin/locations">לכל המקומות</a>' })}
+${saved ? '<p class="notice" role="status">השינויים נשמרו.</p>' : ""}
+<div class="split">${locationForm(values || place, "/admin/locations/" + place.id, error)}
+<div class="stack">${card("ניווט", `<p>${mapLink(place, "בדיקה ב־Google Maps")}</p>`)}
+${card("מחיקת המקום", confirmForm(`/admin/locations/${place.id}/delete`, "לצמיתות", "מחיקת המקום"), { hint: "מפגשים שכבר נשמרו עם המקום לא ישתנו." })}</div></div>`,
+  { user, route: "/admin/locations", status: error ? 400 : 200 });
+
+async function changeLocation(env, user, data, id, rest) {
+  if (rest === "/delete") {
+    if (data.get("confirm") !== "yes") return message(env, "הפעולה לא בוצעה", "יש לסמן את תיבת האישור לפני מחיקה.", 400, user);
+    await env.DB.batch([env.DB.prepare("DELETE FROM locations WHERE id = ?").bind(+id), audit(env, user, "location.delete", +id)]);
+    return redirect("/admin/locations");
+  }
+  const place = id ? await locationById(env, +id) : null;
+  if (rest || (id && !place)) return message(env, "לא נמצא", "המקום לא נמצא.", 404, user);
+  const { values, error } = readLocation(data);
+  if (error) return place ? locationPage(env, user, place, { error, values }) : newLocationPage(env, user, values, error);
+  const fields = [values.name, values.google_address, values.map_url];
+  const [saved] = await env.DB.batch(place ? [
+    env.DB.prepare("UPDATE locations SET name = ?, google_address = ?, map_url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(...fields, place.id),
+    audit(env, user, "location.update", place.id),
+  ] : [
+    env.DB.prepare("INSERT INTO locations (name, google_address, map_url) VALUES (?, ?, ?)").bind(...fields),
+    audit(env, user, "location.create"),
+  ]);
+  return redirect(`/admin/locations/${place?.id ?? saved.meta.last_row_id}?saved=1`);
+}
+
 async function eventPage(env, user, event, { error, values, saved } = {}) {
-  const rows = await registrationsOf(env, event.id);
+  const [rows, locations] = await Promise.all([registrationsOf(env, event.id), allLocations(env)]);
   const list = rows.length ? `<table><thead><tr><th>שם</th><th>טלפון</th><th>דוא״ל</th><th>משתתפים</th><th>הערה</th><th>נשלח</th><th>מחיקה</th></tr></thead><tbody>${
     rows.map(row => `<tr><td>${escapeHtml(row.parent)}</td><td class="nowrap"><bdi dir="ltr">${escapeHtml(row.phone || "")}</bdi></td>
 <td><bdi>${escapeHtml(row.email || "")}</bdi></td><td>${row.guests}</td><td>${escapeHtml(row.note)}</td><td class="nowrap">${submitted(row)}</td>
@@ -180,8 +245,9 @@ async function eventPage(env, user, event, { error, values, saved } = {}) {
     actions: event.published ? `<a class="btn" href="${escapeHtml(event.url)}">${icon("site")}לעמוד באתר</a>` : "",
   })}
 ${saved ? '<p class="notice" role="status">השינויים נשמרו.</p>' : ""}
-<div class="split">${eventForm(values || event, "/admin/events/" + event.id, error)}
+<div class="split">${eventForm(values || event, "/admin/events/" + event.id, locations, error)}
 <div class="stack">${card("הרשמה", `<dl class="facts"><div><dt>הרשמות</dt><dd>${rows.length}</dd></div><div><dt>משתתפים</dt><dd>${seats(event)}</dd></div></dl>`)}
+${card("ניווט", `<p>${mapLink(event, "בדיקה ב־Google Maps")}</p>`, { hint: "לשם מוביל כפתור הניווט באתר." })}
 ${event.path ? card("עמוד קבוע", '<p class="muted">לעמוד של המפגש הזה יש כותרת וטקסט פתיחה קבועים. המועד, המקום, הפרטים וההרשמה מתעדכנים מכאן.</p>') : ""}
 ${rows.length ? "" : card("מחיקת המפגש", confirmForm(`/admin/events/${event.id}/delete`, "לצמיתות", "מחיקת המפגש"))}</div></div>
 ${card("הרשמות", list, { flush: true, action: rows.length ? downloadLink(`/admin/events/${event.id}/registrations.csv`) : "" })}`,
@@ -195,11 +261,13 @@ async function registrationsCsv(env, event) {
 }
 
 function readEvent(data) {
+  const google = readGoogle(data);
   const values = {
     title: text(data.get("title")),
     event_date: text(data.get("event_date")),
     event_time: text(data.get("event_time")) || null,
     location: text(data.get("location")),
+    ...google.values,
     details: String(data.get("details") ?? "").replace(/\r\n?/g, "\n").trim(),
     published: data.get("published") ? 1 : 0,
     registration_open: data.get("registration_open") ? 1 : 0,
@@ -208,6 +276,7 @@ function readEvent(data) {
   const date = /^20\d\d-\d\d-\d\d$/.test(values.event_date) ? new Date(values.event_date + "T00:00:00Z") : null;
   let error;
   if (!values.title || values.title.length > 120 || !values.location || values.location.length > 200) error = "יש למלא שם ומקום.";
+  else if (google.error) error = google.error;
   else if (!date || Number.isNaN(+date) || date.toISOString().slice(0, 10) !== values.event_date) error = "התאריך אינו תקין.";
   else if (values.event_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.event_time)) error = "השעה אינה תקינה.";
   else if (values.details.length > 2000) error = "הפרטים ארוכים מ־2,000 תווים.";
@@ -221,7 +290,7 @@ const audit = (env, user, action, target) => target === undefined
   ? env.DB.prepare("INSERT INTO admin_audit (admin_id, admin_email, action, target_id) VALUES (?, ?, ?, last_insert_rowid())").bind(user.id, user.email, action)
   : env.DB.prepare("INSERT INTO admin_audit (admin_id, admin_email, action, target_id) VALUES (?, ?, ?, ?)").bind(user.id, user.email, action, target);
 
-const eventFields = ["title", "event_date", "event_time", "location", "details", "published", "registration_open", "capacity"];
+const eventFields = ["title", "event_date", "event_time", "location", "google_address", "map_url", "details", "published", "registration_open", "capacity"];
 
 async function change(request, env, user, route) {
   if (!request.headers.get("Content-Type")?.startsWith("application/x-www-form-urlencoded")) return message(env, "הבקשה לא התקבלה", "יש לשלוח את הטופס מתוך האתר.", 403, user);
@@ -232,12 +301,15 @@ async function change(request, env, user, route) {
     const { values, error } = readEvent(data);
     if (error) return newEventPage(env, user, values, error);
     const [created] = await env.DB.batch([
-      env.DB.prepare(`INSERT INTO events (title, event_date, event_time, location, details, published, registration_open, capacity)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(...eventFields.map(name => values[name])),
+      env.DB.prepare(`INSERT INTO events (${eventFields.join(", ")})
+        VALUES (${eventFields.map(() => "?").join(", ")})`).bind(...eventFields.map(name => values[name])),
       audit(env, user, "event.create"),
     ]);
     return redirect(`/admin/events/${created.meta.last_row_id}?saved=1`);
   }
+
+  const place = route.match(/^\/admin\/locations(?:\/([0-9]{1,9})(\/delete)?)?$/);
+  if (place) return changeLocation(env, user, data, place[1], place[2]);
 
   const [, id, rest] = route.match(/^\/admin\/events\/([0-9]{1,9})(\/.*)?$/) || [];
   const event = id && await eventById(env, +id);
@@ -247,8 +319,7 @@ async function change(request, env, user, route) {
     const { values, error } = readEvent(data);
     if (error) return eventPage(env, user, event, { error, values });
     await env.DB.batch([
-      env.DB.prepare(`UPDATE events SET title = ?, event_date = ?, event_time = ?, location = ?, details = ?, published = ?,
-        registration_open = ?, capacity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`).bind(...eventFields.map(name => values[name]), event.id),
+      env.DB.prepare(`UPDATE events SET ${eventFields.map(name => name + " = ?").join(", ")}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`).bind(...eventFields.map(name => values[name]), event.id),
       audit(env, user, "event.update", event.id),
     ]);
     return redirect(`/admin/events/${event.id}?saved=1`);
@@ -276,6 +347,13 @@ async function view(env, user, url) {
   const route = url.pathname;
   if (route === "/admin") return dashboard(env, user);
   if (route === "/admin/events/new") return newEventPage(env, user);
+  if (route === "/admin/locations") return locationsPage(env, user);
+  if (route === "/admin/locations/new") return newLocationPage(env, user);
+  const placeId = route.match(/^\/admin\/locations\/([0-9]{1,9})$/)?.[1];
+  if (placeId) {
+    const place = await locationById(env, +placeId);
+    return place ? locationPage(env, user, place, { saved: url.searchParams.has("saved") }) : message(env, "לא נמצא", "המקום לא נמצא.", 404, user);
+  }
   const report = await reportPage(env, route, url.searchParams);
   if (report) return page(env, report.title, report.content, { user, route });
   const download = await reportCsv(env, route, url.searchParams);

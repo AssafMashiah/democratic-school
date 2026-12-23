@@ -5,7 +5,8 @@ import { json, text } from "./http.mjs";
 const noticeVersion = "event-registration-v1";
 export const maxGuests = 10;
 
-const columns = `id, path, title, event_date, event_time, location, details, published, registration_open, capacity,
+// All columns, so that the site also reads events before the newest migration has run.
+const columns = `events.*,
   (SELECT COALESCE(SUM(guests), 0) FROM event_registrations WHERE event_id = events.id) AS registered`;
 
 // "2026-12-27" stays a date. With a time it becomes an ISO timestamp with Israel's offset on that day.
