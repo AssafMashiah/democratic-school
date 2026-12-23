@@ -167,5 +167,5 @@ for (const path of [...pages,'/thanks','/missing']) {
   for (const link of inner) assert.ok(footer.includes('href="'+link+'"'), path+' '+link);
   assert.equal(footer.includes('aria-current="page"'), inner.includes(path), path);
 }
-for (const path of [...pages.filter(path => !path.startsWith('/events/')),'/llms.txt'])
+for (const path of [...pages,'/llms.txt'])
   assert.doesNotMatch(await (await live(path)).text(), /ליב[הת]/, path);
