@@ -21,7 +21,7 @@
     "AUTH_PROJECT_ID": "democratic_school",
     // Google Analytics measurement ID (G-…). Empty: no Google code on the site.
     // Production only, so dev visits are not counted.
-    "GOOGLE_TAG_ID": ""
+    "GOOGLE_TAG_ID": "G-EGS5B7BB8N"
   },
   "d1_databases": [{
     "binding": "DB",

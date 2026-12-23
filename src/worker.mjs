@@ -5,7 +5,7 @@ import { handleAdmin, isAdminRoute } from "./admin.mjs";
 import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
 import { templateCard } from "./template-card.mjs";
-import assets from "./assets.mjs";
+import assets, { versions } from "./assets.mjs";
 
 const dataset = "9ad3862c-8391-4b2f-84a4-2d4c68625f4b";
 const noticeVersion = "community-contact-v1";
@@ -38,20 +38,8 @@ const types = {
   "/vendor/gsap-3.15.1.min.js": "text/javascript",
 };
 
-const imageTypes = {
-  "/presentation.webp": "image/webp",
-  "/sapling.webp": "image/webp",
-  "/families.webp": "image/webp",
-  "/lab.webp": "image/webp",
-  "/mentor.webp": "image/webp",
-  "/neighbors.webp": "image/webp",
-  "/meadow.webp": "image/webp",
-  "/school-garden.webp": "image/webp",
-  "/school-round-table.webp": "image/webp",
-  "/school-logo.webp": "image/webp",
-  "/learning-icons.webp": "image/webp",
-  "/og-school.jpg": "image/jpeg",
-};
+// Images moved from the Worker to static/images/. Shared links and older pages still ask for these addresses.
+const movedImages = /^\/(?:presentation|sapling|families|lab|mentor|neighbors|meadow|school-garden|school-round-table|learning-icons|og-school)\.(?:webp|jpg)$/;
 
 function identity(value) {
   return text(value).toLowerCase().replace(/[\p{P}\p{M}\s]/gu, "");
@@ -100,9 +88,10 @@ async function cityStreets(request, url, env, context) {
   }
 }
 
+const siteOrigins = env => [env.SITE_ORIGIN, env.PUBLIC_SITE_ORIGIN, ...(env.ALTERNATE_SITE_ORIGINS || "").split(",")].filter(Boolean);
+
 function acceptsSubmissions(origin, env) {
-  return (origin === env.SITE_ORIGIN || origin === env.PUBLIC_SITE_ORIGIN ||
-    (env.ALTERNATE_SITE_ORIGINS || "").split(",").includes(origin)) &&
+  return siteOrigins(env).includes(origin) &&
     env.ACCEPT_SUBMISSIONS === "true" && env.DATA_CONTROLLER && env.DB && env.PUBLIC_RATE &&
     /^[^\s<>"'@]+@[^\s<>"'@]+\.[^\s<>"'@]+$/u.test(env.SCHOOL_CONTACT || "");
 }
@@ -187,6 +176,10 @@ export default {
   async fetch(request, env, context) {
     const url = new URL(request.url);
     const route = url.pathname;
+    // Forms work only on https, so an address typed without it must not stay on http.
+    if (url.protocol === "http:" && siteOrigins(env).includes("https://" + url.host)) {
+      return respond(null, "text/plain", 301, { location: "https://" + url.host + route + url.search });
+    }
     if (isAdminRoute(route)) return handleAdmin(request, url, env);
     if (["/api/interest", "/api/parents", "/api/event-registration"].includes(route)) return submit(request, url, env);
     if (route === "/api/streets" && request.method === "GET") return cityStreets(request, url, env, context);
@@ -203,9 +196,10 @@ export default {
       }
       return respond(body, route.endsWith(".css") ? "text/css" : "text/javascript");
     }
-    if (Object.hasOwn(imageTypes, route) || (route.startsWith("/deck/") && route.endsWith(".webp") && Object.hasOwn(assets, route))) {
+    if (movedImages.test(route)) return respond(null, "text/plain", 301, { location: "/images" + route, "cache-control": "public, max-age=86400" });
+    if (route.startsWith("/deck/") && route.endsWith(".webp") && Object.hasOwn(assets, route)) {
       const picture = request.method === "HEAD" ? null : Uint8Array.from(atob(assets[route]), char => char.charCodeAt(0));
-      return new Response(picture, { headers: { ...securityHeaders, "content-type": imageTypes[route] || "image/webp", "cache-control": "public, max-age=86400" } });
+      return new Response(picture, { headers: { ...securityHeaders, "content-type": "image/webp", "cache-control": "public, max-age=86400" } });
     }
     const configuredOrigin = env.PUBLIC_SITE_ORIGIN || env.SITE_ORIGIN;
     const origin = configuredOrigin || url.origin;
@@ -214,17 +208,22 @@ export default {
     const headers = live ? {} : { "x-robots-tag": "noindex, nofollow" };
     const controller = accepting ? escapeHtml(env.DATA_CONTROLLER) : "";
     const listed = ["/", "/calendar", "/sitemap.xml"].includes(route) ? await loadEvents(env) : undefined;
+    if (route.length > 1 && route.endsWith("/") && !route.startsWith("//")) {
+      const page = route.slice(0, -1);
+      if (types[page] === "text/html") return respond(null, "text/plain", 301, { ...headers, location: page + url.search });
+    }
+    const notFound = () => respond(request.method === "HEAD" ? null : assets["/not-found"], "text/html", 404, headers);
     let page = route;
     let event;
     if (route.startsWith("/events/")) {
       event = await findEvent(env, route);
-      if (!event) return respond("לא נמצא", "text/plain", 404, headers);
+      if (!event) return notFound();
       if (event.url !== route) return respond(null, "text/plain", 302, { ...headers, location: event.url });
       if (!Object.hasOwn(types, route)) page = "/event-template";
     }
     const isPage = page === "/event-template" || types[route] === "text/html";
     const replacements = {
-      ...(isPage ? renderCommunity(escapeHtml, { ...community, events: event ? [event] : listed ?? community.events }, Date.now(), event) : {}),
+      ...(isPage ? renderCommunity(escapeHtml, { ...community, events: event ? [event] : listed ?? community.events }, Date.now(), event, origin) : {}),
       ...(event ? { REGISTRATION: registrationForm(event, accepting, controller, accepting ? escapeHtml(env.SCHOOL_CONTACT) : "") } : {}),
       COMMITTEES: route === "/parents" ? committees.map(([id, name, description]) =>
         '<label><input type="checkbox" name="committee" value="' + escapeHtml(id) +
@@ -239,6 +238,7 @@ export default {
         "אסף משיח",
         '<a class="collector-link" href="https://wa.me/972549319574" aria-label="אסף משיח בוואטסאפ">אסף משיח</a>',
       ),
+      CONTACT_HIDDEN: accepting ? "" : "hidden",
       CONTACT: accepting ? escapeHtml(env.SCHOOL_CONTACT) : "",
     };
     if (route === "/robots.txt") {
@@ -250,12 +250,16 @@ export default {
         ["/slides", "/parents", "/calendar", "/faculty", ...listed.map(e => escapeHtml(e.url))].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
       return respond(request.method === "HEAD" ? null : sitemap, "application/xml", 200);
     }
-    if (!event && !Object.hasOwn(types, route)) return respond("לא נמצא", "text/plain", 404, headers);
+    if (!event && !Object.hasOwn(types, route)) return notFound();
     const source = assets[page].replace(/\{\{([A-Z_]+)\}\}/gu, (marker, name) => replacements[name] ?? marker);
-    const tag = googleTag(route, env);
+    const tag = googleTag(route, env, versions["/google-tag.js"]);
     if (tag) Object.assign(headers, tag.headers);
-    if (route === "/school-style-v15.css" || route === "/interest-form-v4.js" || route === "/thanks-v2.js" || route === "/learning-motion.js" || route === "/pedagogy.js" || route === "/form-growth.js") headers["cache-control"] = "public, max-age=300";
-    if (route === "/vendor/gsap-3.15.1.min.js") headers["cache-control"] = "public, max-age=31536000, immutable";
+    if (versions[route]) {
+      headers["cache-control"] = url.searchParams.get("v") === versions[route] ? "public, max-age=31536000, immutable" : "public, max-age=300";
+    } else if (isPage && !["/interest", "/thanks"].includes(route)) {
+      // Pages without a visitor's own details may come back instantly with the Back button.
+      headers["cache-control"] = "no-cache";
+    }
     return respond(request.method === "HEAD" ? null : tag ? source.replace("</head>", tag.script + "\n</head>") : source, isPage ? "text/html" : types[route], 200, headers);
   },
 };

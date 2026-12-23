@@ -81,7 +81,7 @@ console.log("Security checks passed");
   };
   for (const path of ["/", "/pedagogy", "/slides", "/faculty", "/calendar", "/thanks"]) {
     const { html, policy } = await load(path, tagged);
-    assert.match(html, /google-tag\.js" data-id="G-TEST123"/, path);
+    assert.match(html, /google-tag\.js\?v=\w+" data-id="G-TEST123"/, path);
     assert.doesNotMatch(html, /<form/, `${path} has a form, so it must not load the Google tag`);
     assert.match(policy, /googletagmanager/);
     assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/);

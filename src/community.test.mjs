@@ -83,7 +83,7 @@ assert.equal(db.prepare("SELECT help FROM parent_group WHERE parent='Volunteer'"
   'ועדת מערכות ותהליכים ארגוניים\nועדת הוראה והערכה בעידן ה-AI\nTest');
 volunteer.append('committee','invalid');
 assert.equal((await sendVolunteer()).status,400);
-for (const path of ['/slides','/deck/','/deck/p01.webp','/deck/p10.webp','/presentation.webp','/sapling.webp']) {
+for (const path of ['/slides','/deck/','/deck/p01.webp','/deck/p10.webp']) {
   const response = await worker.fetch(new Request(origin+path),env);
   assert.equal(response.status,200,path);
   if (path==='/deck/') {
@@ -117,3 +117,44 @@ for (const iso of ['2026-12-27T18:30:00Z','2026-12-27T21:59:59Z']) {
 }
 assert.equal(during('2026-12-27T22:00:00Z').EVENT_NOTE, 'המפגש עבר.');
 assert.doesNotMatch(during('2026-12-27T22:00:00Z').EVENTS, /Timed/);
+
+// Every page has a title and a description for search and sharing, and every image it names is in static/.
+const pages = ['/','/pedagogy','/interest','/parents','/faculty','/calendar','/slides','/events/2026-12-27'];
+const live = path => worker.fetch(new Request(origin+path),env);
+for (const path of pages) {
+  const page = await (await live(path)).text();
+  for (const tag of ['name="description"','property="og:title"','property="og:description"','property="og:url"','property="og:image"'])
+    assert.equal(page.split('<meta '+tag+' content="').length, 2, path+' '+tag);
+  assert.doesNotMatch(page, /content=""/, path);
+  assert.match(page, /<a class="skip" href="#main">[^]*id="main"/, path);
+  const files = [...page.matchAll(/\/images\/[\w-]+\.(?:webp|jpg)/g)].map(match=>match[0]);
+  assert.ok(files.length > 0, path);
+  for (const file of files) assert.ok(readFileSync('static'+file).length > 0, path+' '+file);
+}
+assert.match(await (await live('/')).text(), /srcset="\/images\/meadow-480\.webp 480w, .*meadow\.webp 1254w"/);
+
+// The event data for search engines cannot close its script tag early.
+const risky = renderCommunity(x=>x, { events:[], materials:[] }, Date.parse('2026-12-01'),
+  { title:'</script><b>', start:'2026-12-27T19:45:00+02:00', location:'School, Street 1', note:'', url:'/events/9' }, origin).EVENT_DATA;
+assert.equal(risky.split('</script>').length, 2);
+assert.equal(JSON.parse(risky.slice(risky.indexOf('{'), -'</script>'.length)).name, '</script><b>');
+
+// Scripts and styles named with their current version are kept for a year. Others are checked again soon.
+const style = (await (await live('/')).text()).match(/\/school-style-v15\.css\?v=\w+/)[0];
+assert.match((await live(style)).headers.get('cache-control'), /immutable/);
+assert.doesNotMatch((await live('/school-style-v15.css?v=old')).headers.get('cache-control'), /immutable/);
+assert.equal((await live('/interest')).headers.get('cache-control'), 'no-store');
+assert.equal((await live('/')).headers.get('cache-control'), 'no-cache');
+
+// Old and mistyped addresses lead somewhere useful.
+const goesTo = async (address, status, location) => {
+  const response = await worker.fetch(new Request(address), env);
+  assert.deepEqual([response.status, response.headers.get('location')], [status, location], address);
+};
+await goesTo('http://example.org/interest?a=1', 301, 'https://example.org/interest?a=1');
+await goesTo(origin+'/calendar/', 301, '/calendar');
+await goesTo(origin+'/meadow.webp', 301, '/images/meadow.webp');
+await goesTo(origin+'//example.com/', 404, null);
+const missing = await live('/missing');
+assert.equal(missing.status, 404);
+assert.match(await missing.text(), /<title>העמוד לא נמצא/);
