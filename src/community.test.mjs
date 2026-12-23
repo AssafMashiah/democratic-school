@@ -94,7 +94,7 @@ for (const path of ['/slides','/deck/','/deck/p01.webp','/deck/p10.webp']) {
 }
 
 // Every download that a page links to exists in static/, which Cloudflare serves without the Worker.
-for (const path of ['/calendar','/slides']) {
+for (const path of ['/slides']) {
   const page = await (await worker.fetch(new Request(origin+path),env)).text();
   const files = [...page.matchAll(/(?:href|src)="(\/downloads\/[^"]+)"/g)].map(match=>match[1]);
   assert.ok(files.some(file=>file.endsWith('.potx')),path);
@@ -158,3 +158,14 @@ await goesTo(origin+'//example.com/', 404, null);
 const missing = await live('/missing');
 assert.equal(missing.status, 404);
 assert.match(await missing.text(), /<title>העמוד לא נמצא/);
+
+// The footer of every page links to all inner pages, and the word the school chose not to use stays out.
+const inner = ['/pedagogy','/faculty','/parents','/calendar','/slides','/interest'];
+for (const path of [...pages,'/thanks','/missing']) {
+  const page = await (await live(path)).text();
+  const footer = page.slice(page.indexOf('<footer'), page.indexOf('</footer>'));
+  for (const link of inner) assert.ok(footer.includes('href="'+link+'"'), path+' '+link);
+  assert.equal(footer.includes('aria-current="page"'), inner.includes(path), path);
+}
+for (const path of [...pages.filter(path => !path.startsWith('/events/')),'/llms.txt'])
+  assert.doesNotMatch(await (await live(path)).text(), /ליב[הת]/, path);

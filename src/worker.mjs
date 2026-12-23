@@ -228,7 +228,7 @@ export default {
       COMMITTEES: route === "/parents" ? committees.map(([id, name, description]) =>
         '<label><input type="checkbox" name="committee" value="' + escapeHtml(id) +
         '"><span><strong>' + escapeHtml(name) + '</strong>' + escapeHtml(description) + '</span></label>').join("") : "",
-      TEMPLATE: templateCard(route === "/slides" ? "h2" : "h3"),
+      TEMPLATE: templateCard("h2"),
       ORIGIN: escapeHtml(origin),
       ROBOTS: live ? "index, follow" : "noindex, nofollow",
       PREVIEW_HIDDEN: accepting ? "hidden" : "",
