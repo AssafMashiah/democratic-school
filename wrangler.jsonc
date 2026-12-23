@@ -18,7 +18,10 @@
     "ALTERNATE_SITE_ORIGINS": "https://school.buildingis.art,https://www.hertzel.co.il",
     // Sign-in for /admin. The ids of the admins are in the ADMIN_USERS secret.
     "AUTH_URL": "https://auth.buildingis.art",
-    "AUTH_PROJECT_ID": "democratic_school"
+    "AUTH_PROJECT_ID": "democratic_school",
+    // Google Analytics measurement ID (G-…). Empty: no Google code on the site.
+    // Production only, so dev visits are not counted.
+    "GOOGLE_TAG_ID": "G-EGS5B7BB8N"
   },
   "d1_databases": [{
     "binding": "DB",
