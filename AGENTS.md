@@ -10,6 +10,8 @@ The site collects **real family data** (parent names, national IDs, addresses, p
 - `public/` holds pages, CSS and client JS. `node src/build.mjs` bundles them into `src/assets.mjs`, which is generated and git-ignored. It adds `?v=<hash>` to the scripts and styles that pages link to, and browsers keep those for a year.
 - `static/` holds images, icons and downloads. Cloudflare serves them without the Worker. Browsers keep `static/images/` for a year, so **a changed image needs a new file name**. For an `<img>` with a `sizes` attribute the build adds the smaller copies it finds (`lab-480.webp` next to `lab.webp`). `static/school-logo.webp` stays at that address because the sign-in emails use it.
 - Every public page needs a title, a description and the `og:` tags. `src/community.test.mjs` checks this.
+- `public/header.html` and `public/footer.html` replace `<!--navigation-->` and `<!--footer-->` in every page. A new public page needs a link in both.
+- The owner does not want the word "ליבה" in the content. Write "מקצועות היסוד" instead.
 - D1 database bound as `DB`. The schema lives in `migrations/` (numbered SQL files).
 - Rate limiting is bound as `PUBLIC_RATE`.
 - Node 24 in CI (Node ≥ 22.13 locally, for `node:sqlite`). The only dependency is `wrangler`, a dev dependency pinned in `package-lock.json`.
