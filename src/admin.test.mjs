@@ -27,6 +27,12 @@ const env = {
   AUTH_URL: auth, AUTH_PROJECT_ID: "school", ADMIN_USERS: "admin-1, admin-2",
   DB: { prepare: statement, batch: statements => statements.map(s => s.run()) },
 };
+const files = new Map();
+env.IMAGES = {
+  put: async (key, bytes) => { files.set(key, Buffer.from(bytes)); },
+  get: async key => files.has(key) ? { body: files.get(key), size: files.get(key).length } : null,
+  delete: async keys => { for (const key of keys) files.delete(key); },
+};
 const count = table => db.prepare(`SELECT count(*) n FROM ${table}`).get().n;
 
 let outage = false;
@@ -224,6 +230,7 @@ for (const bad of ["<svg xmlns='http://www.w3.org/2000/svg'/>", Buffer.alloc(0),
   assert.equal((await upload("logo", bad)).status, 400);
 }
 assert.equal(count("event_images"), 0);
+assert.equal(files.size, 0);
 const share = html => html.match(/og:image" content="https:\/\/example\.org([^"]*)"/)[1];
 assert.equal((await upload("logo", png)).status, 200);
 const logoOnly = await sharePage();
@@ -245,10 +252,14 @@ assert.equal((await get(share(pictured).replace(/-[0-9a-f]{16}/, "-0000000000000
 assert.equal((await get("/event-images/x", {})).status, 404);
 assert.equal((await upload("background", png)).status, 200);
 assert.equal(count("event_images"), 2, "a new image replaces the old one");
+assert.equal(files.size, 2, "and its file is removed");
+assert.equal((await upload("background", png)).status, 200);
+assert.equal(files.size, 2, "the same image again keeps its file");
 assert.equal((await get(share(pictured), {})).status, 404);
 assert.equal((await post("/admin/events/2/images/background/delete", {})).status, 400);
 assert.equal((await post("/admin/events/2/images/background/delete", { confirm: "yes" })).status, 303);
 assert.match(share(await sharePage()), /2-logo-/);
+assert.equal(files.size, 1);
 assert.equal((await upload("logo", png, signedIn("good"), 1)).status, 200);
 assert.match(share(await (await get("/events/2026-12-27", {})).text()), /1-logo-/, "the fixed page follows its event too");
 
@@ -259,6 +270,7 @@ assert.equal((await register({})).status, 409);
 assert.equal((await post("/admin/events/2/delete", { confirm: "yes" })).status, 303);
 assert.equal(count("events"), 1);
 assert.equal(db.prepare("SELECT group_concat(event_id) ids FROM event_images").get().ids, "1", "images go with their event");
+assert.deepEqual([...files.keys()].map(key => key.slice(0, 14)), ["events/1-logo-"]);
 const log = db.prepare("SELECT DISTINCT action, admin_id FROM admin_audit ORDER BY action").all();
 assert.deepEqual(log.map(row => row.action), ["event.background.delete", "event.background.update", "event.create", "event.delete", "event.logo.update", "event.update", "location.create", "location.delete", "location.update", "registration.delete", "registrations.export"]);
 assert.ok(log.every(row => row.admin_id === "admin-1"));

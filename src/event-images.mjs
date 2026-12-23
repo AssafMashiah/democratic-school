@@ -5,8 +5,11 @@ export const imageKinds = { background: "תמונת רקע", logo: "לוגו" };
 export const maxImageBytes = 600_000; // WhatsApp shows no preview for larger images.
 const extensions = { "image/jpeg": "jpg", "image/png": "png" };
 
+// The files are in the R2 bucket bound as IMAGES, and the table says which file belongs to which event.
 // The hash is of the content, so browsers may keep an address forever, and a draft's image cannot be guessed.
-const imageUrl = image => `/event-images/${image.event_id}-${image.kind}-${image.hash}.${extensions[image.type]}`;
+const fileName = image => `${image.event_id}-${image.kind}-${image.hash}.${extensions[image.type]}`;
+const imageUrl = image => "/event-images/" + fileName(image);
+const objectKey = name => "events/" + name;
 
 // Adds event.background and event.logo. Pages keep working without images while the table does not exist yet.
 export async function withImages(env, event) {
@@ -38,31 +41,42 @@ export function readImage(bytes) {
   return null;
 }
 
+// Stores the file and returns the statement that points the event to it. The caller removes the earlier file afterwards.
 export async function saveImage(env, eventId, kind, bytes, { type, width, height }) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   const hash = Array.from(digest.slice(0, 8), byte => byte.toString(16).padStart(2, "0")).join("");
-  let binary = "";
-  for (let at = 0; at < bytes.length; at += 8192) binary += String.fromCharCode(...bytes.subarray(at, at + 8192));
-  return env.DB.prepare(`INSERT INTO event_images (event_id, kind, type, width, height, hash, data) VALUES (?, ?, ?, ?, ?, ?, ?)
+  await env.IMAGES.put(objectKey(fileName({ event_id: eventId, kind, hash, type })), bytes, { httpMetadata: { contentType: type } });
+  return env.DB.prepare(`INSERT INTO event_images (event_id, kind, type, width, height, hash) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT (event_id, kind) DO UPDATE SET type = excluded.type, width = excluded.width, height = excluded.height,
-      hash = excluded.hash, data = excluded.data, updated_at = CURRENT_TIMESTAMP`)
-    .bind(eventId, kind, type, width, height, hash, btoa(binary));
+      hash = excluded.hash, updated_at = CURRENT_TIMESTAMP`).bind(eventId, kind, type, width, height, hash);
 }
 
-// Answers an image address, or null when there is no such image.
+// Removes the files of an event that it no longer uses. `before` is the event as it was. A failure leaves an
+// unused file behind and changes nothing on the site.
+export async function removeUnusedImages(env, before) {
+  const after = await withImages(env, { id: before.id });
+  const unused = Object.keys(imageKinds).filter(kind => before[kind] && before[kind].url !== after[kind]?.url)
+    .map(kind => objectKey(fileName(before[kind])));
+  if (unused.length) await env.IMAGES?.delete(unused).catch(() => console.error("An unused event image was not removed"));
+}
+
+// Answers an image address, or null when there is no such image. Browsers keep it for a year. Cloudflare's cache
+// keeps it for a day, so an image removed in the admin is gone from there too by the next day.
 export async function serveImage(request, url, env, context) {
-  const [, id, kind, hash, extension] = url.pathname.match(/^\/event-images\/([0-9]{1,9})-(background|logo)-([0-9a-f]{16})\.(jpg|png)$/) || [];
-  if (!id || !env.DB) return null;
+  const [, name, extension] = url.pathname.match(/^\/event-images\/([0-9]{1,9}-(?:background|logo)-[0-9a-f]{16}\.(jpg|png))$/) || [];
+  if (!name || !env.IMAGES) return null;
   const cache = globalThis.caches?.default;
   const key = url.origin + url.pathname;
   let response = await cache?.match(key);
   if (!response) {
-    const image = await env.DB.prepare("SELECT type, data FROM event_images WHERE event_id = ? AND kind = ? AND hash = ?").bind(+id, kind, hash).first();
-    if (!image || extensions[image.type] !== extension) return null;
-    const binary = atob(image.data);
-    const bytes = new Uint8Array(binary.length);
-    for (let at = 0; at < binary.length; at++) bytes[at] = binary.charCodeAt(at);
-    response = new Response(bytes, { headers: { ...securityHeaders, "content-type": image.type, "cache-control": "public, max-age=31536000, immutable" } });
+    const object = await env.IMAGES.get(objectKey(name));
+    if (!object) return null;
+    response = new Response(object.body, { headers: {
+      ...securityHeaders,
+      "content-type": Object.keys(extensions).find(type => extensions[type] === extension),
+      "content-length": String(object.size),
+      "cache-control": "public, max-age=31536000, s-maxage=86400, immutable",
+    } });
     if (cache) context.waitUntil(cache.put(key, response.clone()).catch(() => {}));
   }
   return request.method === "HEAD" ? new Response(null, response) : response;

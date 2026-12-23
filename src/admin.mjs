@@ -2,7 +2,7 @@
 // anyone and carry no roles, so only the account ids in the ADMIN_USERS secret get in.
 import { isOver, mapUrl } from "./community.mjs";
 import { allEvents, eventById } from "./events.mjs";
-import { imageKinds, maxImageBytes, readImage, saveImage, withImages } from "./event-images.mjs";
+import { imageKinds, maxImageBytes, readImage, removeUnusedImages, saveImage, withImages } from "./event-images.mjs";
 import { templateCard } from "./template-card.mjs";
 import { badge, card, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
 import { allLocations, locationById, readGoogle, readLocation } from "./locations.mjs";
@@ -333,12 +333,14 @@ const eventFields = ["title", "event_date", "event_time", "location", "google_ad
 
 // The browser sends the image itself, already small, and gets a short answer.
 async function uploadImage(request, env, user, id, kind) {
-  const event = await eventById(env, +id);
+  const event = await withImages(env, await eventById(env, +id));
   if (!event) return json({ message: "המפגש לא נמצא." }, 404);
+  if (!env.IMAGES) return json({ message: "שמירת תמונות אינה מוגדרת בסביבה הזו." }, 503);
   const bytes = await readBytes(request, maxImageBytes);
   const image = bytes && readImage(bytes);
   if (!image) return json({ message: "התמונה לא נשמרה. אפשר לשמור תמונת JPG או PNG עד 600KB." }, 400);
   await env.DB.batch([await saveImage(env, event.id, kind, bytes, image), audit(env, user, `event.${kind}.update`, event.id)]);
+  await removeUnusedImages(env, event);
   return json({ message: "" });
 }
 
@@ -378,6 +380,7 @@ async function change(request, env, user, route) {
   }
 
   if (data.get("confirm") !== "yes") return message(env, "הפעולה לא בוצעה", "יש לסמן את תיבת האישור לפני מחיקה.", 400, user);
+  const pictured = await withImages(env, event);
   if (rest === "/delete") {
     const [deleted] = await env.DB.batch([
       env.DB.prepare("DELETE FROM events WHERE id = ? AND NOT EXISTS (SELECT 1 FROM event_registrations WHERE event_id = events.id)").bind(event.id),
@@ -385,6 +388,7 @@ async function change(request, env, user, route) {
       audit(env, user, "event.delete", event.id),
     ]);
     if (!deleted.meta.changes) return message(env, "המפגש לא נמחק", "יש למפגש הרשמות. אפשר להסיר אותו מהאתר במקום למחוק.", 409, user);
+    await removeUnusedImages(env, pictured);
     return redirect("/admin");
   }
   const kind = rest.match(/^\/images\/(background|logo)\/delete$/)?.[1];
@@ -393,6 +397,7 @@ async function change(request, env, user, route) {
       env.DB.prepare("DELETE FROM event_images WHERE event_id = ? AND kind = ?").bind(event.id, kind),
       audit(env, user, `event.${kind}.delete`, event.id),
     ]);
+    await removeUnusedImages(env, pictured);
     return redirect(`/admin/events/${event.id}?saved=1`);
   }
   const registration = rest.match(/^\/registrations\/([0-9]{1,9})\/delete$/)?.[1];
