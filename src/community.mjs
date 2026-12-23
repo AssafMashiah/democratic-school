@@ -67,7 +67,7 @@ export function renderCommunity(escape, data = community, now = Date.now(), curr
     EVENT_LOCATION: current ? escape(current.location) : "",
     EVENT_NOTE: current && !isOver(current, now) ? escape(current.note || "") : "המפגש עבר.",
     EVENT_MAP: current ? escape(mapUrl(current)) : "",
-    NEXT: events.length ? 'המפגש הבא · ' + escape(events[0].title) + '<br>' + when(events[0]) : "לוח מפגשים ומסמכי תכנון ←",
+    NEXT: events.length ? 'המפגש הבא · ' + escape(events[0].title) + '<br>' + when(events[0]) : "ללוח המפגשים ←",
     EVENTS: events.map(e => '<article>' + when(e) + '<h3>' + escape(e.title) + '</h3>' + escape(e.location) +
       (e.note ? '<p>' + escape(e.note.split("\n")[0]) + '</p>' : '') +
       (e.url ? '<a class="button" href="' + escape(e.url) + '">' + (e.registration_open ? "לפרטים ולהרשמה ←" : "לפרטי המפגש ולניווט ←") + '</a>' : '') + '</article>').join("") ||
