@@ -19,12 +19,12 @@ a { color: inherit; }
 .skip { position: absolute; z-index: 11; inset-inline-start: 1rem; top: .5rem; padding: .4rem .8rem; background: var(--white); transform: translateY(-200%); }
 .skip:focus { transform: none; }
 .site-header { border-bottom: 1px solid var(--line); }
-.top, .footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .7rem 1.25rem; padding-block: 1.05rem; }
+.top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .7rem 1.25rem; padding-block: 1.05rem; }
 .brand { display: inline-flex; align-items: center; gap: .65rem; color: var(--green); font-size: 1.12rem; font-weight: 800; line-height: 1.25; text-decoration: none; }
 .brand img { flex: none; object-fit: contain; }
 .brand small { display: block; margin-top: .22rem; font-size: .83rem; font-weight: 500; }
 .top nav { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.2rem; }
-.footer a { color: inherit; text-underline-offset: .25em; }
+.footer a { color:inherit }
 .hero-band { background: var(--cream); }
 .hero { display: grid; grid-template-columns: 1.13fr 1fr; align-items: center; gap: clamp(2.3rem, 8vw, 7rem); padding-block: clamp(3.2rem, 7vw, 6.25rem); }
 h1, h2, h3, p { margin-top: 0; }
@@ -94,7 +94,6 @@ details p { margin: .4rem 0; overflow-wrap: anywhere; }
 #form-result { margin: .75rem 0 0; font-weight: 700; }
 #form-result:empty { display: none; }
 .preview { padding: .65rem .8rem; border-radius: .35rem; background: var(--cream); font-size: .9rem; }
-.footer { font-size: .84rem; font-weight: 400; color: #627064; }
 .footer-credit { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem .8rem; }
 @media (max-width: 800px) {
   .shell { width: calc(100% - 2.5rem); }
@@ -125,8 +124,6 @@ details p { margin: .4rem 0; overflow-wrap: anywhere; }
   .form-card { padding: .95rem; }
   .fields { grid-template-columns: minmax(0, 1fr); }
   .fields input, .fields select { min-height: 48px; scroll-margin-block: 1rem; }
-  .footer { justify-content: center; gap: .35rem 1.1rem; text-align: center; }
-  .footer > span { flex-basis: 100%; }
 }
 @media (max-width: 460px) {
   .topics { grid-template-columns: 1fr; }
@@ -251,7 +248,15 @@ body .site-header { position:sticky; top:0; z-index:10; background:#fffbf3; bord
 .join a { display:inline-block; padding:.65rem 1rem; border-radius:1.5rem; background:var(--green); color:white; text-decoration:none; font-weight:bold }
 .secondary a,a.secondary { display:inline-flex; align-items:center; justify-content:center; min-height:46px; padding:.7rem 1.25rem; border:1px solid var(--green); border-radius:99px; color:var(--green); font-weight:bold; text-decoration:none }
 .secondary a:hover,a.secondary:hover { background:#e5efdf }
-.footer { margin-top:2rem; border-top:1px solid #ded5be; padding-block:2rem }
+.footer { margin-top:2rem; padding-block:2.2rem 1.6rem; background:var(--green); color:#fffbf3 }
+.footer a { text-underline-offset:.25em }
+.footer :is(.brand,.brand small) { color:inherit }
+.footer-main,.footer-end { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.8rem 2rem }
+.footer nav { display:flex; flex-wrap:wrap; gap:.2rem 1.6rem }
+.footer nav a { display:flex; align-items:center; min-height:44px; font-weight:700; text-decoration:none }
+.footer nav a:is(:hover,[aria-current]) { text-decoration:underline; text-decoration-color:#edb33b; text-decoration-thickness:2px }
+.footer :focus-visible { outline-color:#edb33b }
+.footer-end { margin-top:1.4rem; padding-top:1.2rem; border-top:1px solid #ffffff38; font-size:.84rem; color:#dfe9d6 }
 @media(prefers-reduced-motion:no-preference){
  .explore img { transition:transform .45s ease }
  .explore a:hover img { transform:scale(1.045) }
@@ -430,6 +435,8 @@ dd { margin:0 }
 
 .slide-page { max-width:1020px; padding-block:2rem }
 .slide-page h1 { font-size:clamp(1.75rem,4vw,3rem); margin:1.25rem 0; color:var(--green) }
+.slide-page h2 { font-size:clamp(1.35rem,3vw,1.75rem); margin:0 0 .8rem }
+.slide-page .materials { margin-top:2.5rem }
 .slide-page iframe { display:block; width:100%; aspect-ratio:16/9; border:0; border-radius:1rem; background:#0a1326 }
 .controls { display:flex; align-items:center; justify-content:center; gap:1rem; flex-wrap:wrap; margin-block:1rem }
 .controls button { min-height:44px; background:var(--green); color:white; border:0; border-radius:2rem; padding:.5rem 1rem; font:inherit; cursor:pointer }
