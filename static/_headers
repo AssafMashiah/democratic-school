@@ -9,6 +9,18 @@
   Content-Type: application/vnd.openxmlformats-officedocument.presentationml.template
   Content-Disposition: attachment
 
+# A changed image needs a new file name: browsers keep these for a year.
+/images/*
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Cache-Control: public, max-age=31536000, immutable
+
+/school-logo.webp
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  Cache-Control: public, max-age=86400
+
 /favicon.ico
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
