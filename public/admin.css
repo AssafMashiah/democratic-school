@@ -283,11 +283,15 @@ summary { color: var(--muted); font-size: 13px; cursor: pointer; }
 .key-form .field { flex: 1 1 14rem; }
 .key-form .notice { flex-basis: 100%; }
 
-/* A link and a QR code for a form. The code stays black on white in the dark theme too, so that phones read it. */
+/* A link and a QR code for a form or an event. The code stays black on white in the dark theme too, so that phones read it. */
 .link-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: .75rem; }
 .link-form small { grid-column: 1 / -1; }
 .link-result { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: center; gap: 1.25rem; }
 .link-result img { display: block; width: 220px; height: auto; border: 1px solid var(--border); border-radius: 12px; }
+.event-link img { display: block; width: 100%; max-width: 220px; height: auto; margin-inline: auto; border: 1px solid var(--border); border-radius: 12px; }
+.event-link .copy { flex-direction: column; align-items: stretch; }
+.event-link .copy > span { justify-content: center; }
+.event-link .notice { margin-bottom: .75rem; }
 .notice.warn { background: var(--warn-soft); color: var(--warn); }
 @media (max-width: 767px) {
   .link-form, .link-result { grid-template-columns: minmax(0, 1fr); }

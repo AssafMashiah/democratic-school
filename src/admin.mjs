@@ -7,7 +7,7 @@ import { imageKinds, maxImageBytes, readImage, removeUnusedImages, saveImage, wi
 import { templateCard } from "./template-card.mjs";
 import { badge, card, copyButton, copyText, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
 import { allLocations, locationById, readLocation, saveLocation } from "./locations.mjs";
-import { linkImage, linksPage, linksPath } from "./links.mjs";
+import { eventLink, linkImage, linksPage, linksPath } from "./links.mjs";
 import { guides, keySettings } from "./mcp-apps.mjs";
 import { answerConnection, connectPath, connections, createKey, disconnect, readConnection } from "./mcp-auth.mjs";
 import { allow, escapeHtml, json, readBytes, readForm, respond, text } from "./http.mjs";
@@ -254,7 +254,7 @@ async function changeLocation(env, user, data, id, rest) {
   return redirect(`/admin/locations/${await saveLocation(env, user, values, place?.id)}?saved=1`);
 }
 
-async function eventPage(env, user, event, { error, values, saved } = {}) {
+async function eventPage(env, user, url, event, { error, values, saved } = {}) {
   const [rows, locations, pictured] = await Promise.all([registrationsOf(env, event.id), allLocations(env), withImages(env, event)]);
   const list = rows.length ? `<table><thead><tr><th>שם</th><th>טלפון</th><th>דוא״ל</th><th>משתתפים</th><th>הערה</th><th>נשלח</th><th>מחיקה</th></tr></thead><tbody>${
     rows.map(row => `<tr><td>${escapeHtml(row.parent)}</td><td class="nowrap"><bdi dir="ltr">${escapeHtml(row.phone || "")}</bdi></td>
@@ -263,12 +263,12 @@ async function eventPage(env, user, event, { error, values, saved } = {}) {
   }</tbody></table>` : emptyState("parents", "עדיין אין הרשמות", event.registration_open ? "" : "ההרשמה למפגש הזה סגורה.");
   return page(env, event.title, `${pageHeader(escapeHtml(event.title), {
     badges: publishedBadge(event) + openBadge(event), description: when(event) + " · " + escapeHtml(event.location),
-    actions: (isOver(event) ? "" : `<a class="btn" href="${linksPath}?form=event-${event.id}">${icon("links")}קישור ו־QR</a>`) +
-      (event.published ? `<a class="btn" href="${escapeHtml(event.url)}">${icon("site")}לעמוד באתר</a>` : ""),
+    actions: event.published ? `<a class="btn" href="${escapeHtml(event.url)}">${icon("site")}לעמוד באתר</a>` : "",
   })}
 ${saved ? '<p class="notice" role="status">השינויים נשמרו.</p>' : ""}
 <div class="split">${eventForm(values || event, "/admin/events/" + event.id, locations, error)}
 <div class="stack">${card("הרשמה", `<dl class="facts"><div><dt>הרשמות</dt><dd>${rows.length}</dd></div><div><dt>משתתפים</dt><dd>${seats(event)}</dd></div></dl>`)}
+${eventLink(env, url, event)}
 ${imageForms(pictured)}
 ${card("ניווט", `<p>${mapLink(event, "בדיקה ב־Google Maps")}</p>`, { hint: "לשם מוביל כפתור הניווט באתר." })}
 ${event.path ? card("עמוד קבוע", '<p class="muted">לעמוד של המפגש הזה יש כותרת וטקסט פתיחה קבועים. כל השאר מתעדכן מכאן, גם הכותרת והתיאור בחיפוש ובשיתוף.</p>') : ""}
@@ -382,7 +382,7 @@ async function change(request, env, user, route) {
 
   if (!rest) {
     const { values, error } = readEvent(data);
-    if (error) return eventPage(env, user, event, { error, values });
+    if (error) return eventPage(env, user, new URL(request.url), event, { error, values });
     return redirect(`/admin/events/${await saveEvent(env, user, values, event.id)}?saved=1`);
   }
 
@@ -431,9 +431,9 @@ async function view(env, user, url) {
   }
   if (route === linksPath) {
     const links = await linksPage(env, url);
-    return links ? page(env, links.title, links.content, { user, route, status: links.status }) : message(env, "לא נמצא", "הטופס לא נמצא.", 404, user);
+    return links ? page(env, links.title, links.content, { user, route, status: links.status }) : message(env, "לא נמצא", "הטופס או המפגש לא נמצאו.", 404, user);
   }
-  if (route === linksPath + "/qr.png") return await linkImage(env, url) || message(env, "לא נמצא", "הטופס לא נמצא.", 404, user);
+  if (route === linksPath + "/qr.png") return await linkImage(env, url) || message(env, "לא נמצא", "הטופס או המפגש לא נמצאו.", 404, user);
   const report = await reportPage(env, route, url.searchParams);
   if (report) return page(env, report.title, report.content, { user, route });
   const download = await reportCsv(env, route, url.searchParams);
@@ -444,7 +444,7 @@ async function view(env, user, url) {
   const [, id, list] = route.match(/^\/admin\/events\/([0-9]{1,9})(\/registrations\.csv)?$/) || [];
   const event = id && await eventById(env, +id);
   if (!event) return message(env, "לא נמצא", "העמוד לא נמצא.", 404, user);
-  if (!list) return eventPage(env, user, event, { saved: url.searchParams.has("saved") });
+  if (!list) return eventPage(env, user, url, event, { saved: url.searchParams.has("saved") });
   await audit(env, user, "registrations.export", event.id).run();
   return registrationsCsv(env, event);
 }
