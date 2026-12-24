@@ -187,11 +187,60 @@ assert.deepEqual(log.map(row => [row.action, row.target_id]), [["mcp.event.creat
 assert.ok(log.every(row => row.admin_id === "admin-1"));
 assert.equal((await send("/mcp", { ...ping, headers: { ...ping.headers, Authorization: "Bearer " + access_token }, body: " ".repeat(513 * 1024) })).status, 413);
 
+// The other apps register first. An app is only what its addresses say, and an unknown one is refused.
+const register = redirect_uris => send("/oauth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ client_name: "Trust me", redirect_uris }) });
+const google = "https://oauth-redirect.googleusercontent.com/r/";
+for (const [id, address, extra] of [
+  ["chatgpt", "https://chatgpt.com/connector/oauth/abc_1"], ["gemini", google + "user_bound_custom-mcp-1", google + "another-service"],
+  ["grok", "https://grok.com/connectors-oauth-exchange-code/"], ["mistral", "https://callback.mistral.ai/v1/oauth"],
+  ["perplexity", "https://www.perplexity.ai/rest/connections/oauth_callback"], ["cursor", "https://www.cursor.com/agents/mcp/oauth/callback", "cursor://anysphere.cursor-mcp/oauth/callback"],
+  ["vscode", "https://vscode.dev/redirect"], ["computer", "http://localhost:7777/oauth/callback"], ["computer", "http://127.0.0.1:5000/callback"],
+]) {
+  const answer = await register([address, extra].filter(Boolean));
+  assert.equal(answer.status, 201, address);
+  const app = await answer.json();
+  assert.equal(app.client_id, id);
+  assert.notEqual(app.client_name, "Trust me");
+  assert.deepEqual(app.redirect_uris, [address], "only known addresses are accepted");
+  const connected = { client_id: id, redirect_uri: address };
+  const got = await (await trade(await approve(connected), connected)).json();
+  assert.equal((await open(got.access_token)).status, 200, id);
+  const next = await (await renew(got.refresh_token, { client_id: id })).json();
+  assert.equal(next.refresh_token === got.refresh_token, id === "gemini", "only Gemini keeps its refresh token");
+  assert.equal((await open(got.access_token)).status, 401);
+  assert.equal((await open(next.access_token)).status, 200);
+}
+for (const bad of [["https://evil.example/callback"], ["https://chatgpt.com.evil.example/connector/oauth/a"], [google + "another-service"], ["https://claude.ai@evil.example/api/mcp/auth_callback"],
+  ["http://localhost.evil.example/callback"], ["http://localhost:80@evil.example/callback"], ["javascript:alert(1)"], [], [1], "x"]) assert.equal((await register(bad)).status, 400, String(bad));
+assert.equal((await send("/oauth/register", { method: "POST", body: "{" })).status, 400);
+assert.equal((await send("/oauth/register")).status, 405);
+assert.equal((await connectPage({ ...ask, client_id: "gemini" })).status, 400, "an app cannot use the address of another");
+assert.equal((await connectPage({ ...ask, client_id: "https://chatgpt.com/oauth/client.json", redirect_uri: "https://chatgpt.com/connector_platform_oauth_redirect" })).status, 200);
+
+// A personal key: shown once, stored as a hash, for the same tools, and it stops with its admin or its row.
+assert.equal((await post("/admin/connections", { name: "MiniMax" }, {})).status, 401);
+assert.equal((await post("/admin/connections", { name: "MiniMax" }, cookie("stranger"))).status, 403);
+assert.equal((await post("/admin/connections", { name: "MiniMax" }, { ...cookie("good"), Origin: "https://evil.example" })).status, 403);
+assert.equal((await post("/admin/connections", { name: " " })).status, 400);
+const keyPage = await (await post("/admin/connections", { name: "MiniMax <b>" })).text();
+const key = keyPage.match(/value="(school_[\w-]{43})"/)[1];
+assert.doesNotMatch(keyPage, /MiniMax <b>/);
+assert.equal((await open(key)).status, 200);
+assert.equal((await open(key, { ...env, ADMIN_USERS: "" })).status, 401);
+assert.equal((await renew(key, { client_id: "key:MiniMax <b>" })).status, 400);
+assert.ok(!JSON.stringify(db.prepare("SELECT * FROM mcp_connections").all()).includes(key.slice(7)));
+assert.ok(!(await (await send("/admin/connections", { headers: cookie("good") })).text()).includes(key));
+db.exec("UPDATE mcp_connections SET access_expires = 1, refresh_expires = 1 WHERE client_id LIKE 'key:%'");
+assert.equal((await open(key)).status, 401, "a key ends after a year");
+assert.equal(db.prepare("SELECT count(*) n FROM admin_audit WHERE action = 'mcp.key'").get().n, 1);
+
 // The admin sees the connections and can end one.
 const list = await (await send("/admin/connections", { headers: cookie("good") })).text();
 assert.equal(list.match(/class="account-id mono"><bdi dir="ltr">([^<]*)</)[1], origin + "/mcp");
 assert.match(list, /Claude Code/);
-const last = db.prepare("SELECT max(id) id FROM mcp_connections").get().id;
+for (const app of ["ChatGPT", "Gemini", "MiniMax", "Grok", "Mistral", "Perplexity"]) assert.match(list, new RegExp(`<summary><strong>${app}<`));
+assert.doesNotMatch(list, / style=|undefined/);
+const last = db.prepare("SELECT id FROM mcp_connections WHERE access_hash = ?").get(createHash("sha256").update(access_token).digest("base64url")).id;
 assert.equal((await post(`/admin/connections/${last}/delete`, {})).status, 400);
 assert.equal((await post(`/admin/connections/${last}/delete`, { confirm: "yes" })).status, 303);
 assert.equal((await open(access_token)).status, 401);

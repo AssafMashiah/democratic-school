@@ -1,4 +1,4 @@
-// The MCP server: Claude manages events and saved places for an admin. Changes go through the checks of the admin form
+// The MCP server: Claude and other AI apps manage events and saved places for an admin. Changes go through the checks of the admin form
 // and into admin_audit with "mcp." in front. There is no tool for registrations, forms, images or deleting, on purpose.
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
@@ -86,6 +86,7 @@ function buildServer(env, user) {
     { capabilities: { tools: { listChanged: false } }, instructions });
   const tool = (name, title, description, input, annotations, run) => server.registerTool(name, {
     title, description, inputSchema: z.strictObject(input), annotations: { openWorldHint: false, ...annotations },
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["events"] }] }, // ChatGPT reads this
   }, async values => {
     try {
       return await run(values);
@@ -136,9 +137,9 @@ function buildServer(env, user) {
 }
 
 export async function handleMcp(request, url, env) {
-  // Claude calls from its own servers or from a terminal. A page of another site has no reason to call this.
+  // Apps call from their own servers or from a computer. A page of another site has no reason to call this.
   const from = request.headers.get("Origin");
-  if (from && ![url.origin, "https://claude.ai"].includes(from)) return json({ error: "This origin may not call the MCP server" }, 403);
+  if (/^https?:/.test(from ?? "") && ![url.origin, "https://claude.ai", "https://chatgpt.com"].includes(from)) return json({ error: "This origin may not call the MCP server" }, 403);
   let user;
   try {
     user = await connectedAdmin(request, env);

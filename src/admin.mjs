@@ -7,7 +7,8 @@ import { imageKinds, maxImageBytes, readImage, removeUnusedImages, saveImage, wi
 import { templateCard } from "./template-card.mjs";
 import { badge, card, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
 import { allLocations, locationById, readLocation, saveLocation } from "./locations.mjs";
-import { answerConnection, clientName, connectPath, connections, disconnect, readConnection } from "./mcp-auth.mjs";
+import { guides, keySettings } from "./mcp-apps.mjs";
+import { answerConnection, connectPath, connections, createKey, disconnect, readConnection } from "./mcp-auth.mjs";
 import { allow, escapeHtml, json, readBytes, readForm, respond, text } from "./http.mjs";
 import { csv, reportCsv, reportLinks, reportPage, submitted } from "./reports.mjs";
 
@@ -59,7 +60,7 @@ async function currentUser(request, env) {
   return { user, cookies: user ? signedIn(tokens) : signedOut() };
 }
 
-const sections = [["/admin", "מפגשים", "events"], ["/admin/locations", "מקומות", "locations"], ...reportLinks, ["/admin/connections", "Claude", "connections"]];
+const sections = [["/admin", "מפגשים", "events"], ["/admin/locations", "מקומות", "locations"], ...reportLinks, ["/admin/connections", "אפליקציות AI", "connections"]];
 
 const frame = (user, route, content) => `<div class="app"><aside class="side">
 <a class="brand" href="/admin"><img src="/school-logo.webp" width="32" height="32" alt=""><span>ניהול האתר</span></a>
@@ -295,9 +296,9 @@ async function uploadImage(request, env, user, id, kind) {
 
 // An app asks to connect. Only an approved admin gets here, and nothing happens before the button.
 function connectPage(env, user, asked) {
-  if (!asked) return message(env, "אי אפשר לחבר", "הבקשה אינה מאפליקציה מוכרת של Claude, או שחסרים בה פרטים. אפשר להתחיל שוב מתוך Claude.", 400, user);
+  if (!asked) return message(env, "אי אפשר לחבר", "הבקשה אינה מאפליקציה מוכרת, או שחסרים בה פרטים. אפשר להתחיל שוב מתוך האפליקציה, או להשתמש במפתח אישי מעמוד ״אפליקציות AI״.", 400, user);
   const { client, fields, redirect } = asked;
-  return page(env, "חיבור ל־Claude", pageHeader("לחבר את " + client.name + " לאתר?", { description: "האפליקציה תפעל בשם החשבון " + `<bdi>${escapeHtml(user.email)}</bdi>.` }) +
+  return page(env, "חיבור אפליקציה", pageHeader(client.name + ": לחבר לאתר?", { description: "האפליקציה תפעל בשם החשבון " + `<bdi>${escapeHtml(user.email)}</bdi>.` }) +
     card("מה יתאפשר", `<ul><li>לראות מפגשים ומקומות שמורים, כולל טיוטות</li><li>ליצור ולעדכן מפגשים, שאלות ותשובות ומקומות</li>
 <li>לפרסם מפגש ולפתוח הרשמה, כשמבקשים זאת</li></ul><p>אין גישה להרשמות, לטפסים ולפרטי משפחות, ואי אפשר למחוק. כל שינוי נרשם.</p>
 <p>אחרי האישור חוזרים אל <bdi class="mono" dir="ltr">${escapeHtml(redirect.host)}</bdi>. יש לאשר רק אם התחלת את החיבור בעצמך.</p>
@@ -308,15 +309,29 @@ function connectPage(env, user, asked) {
 
 const moment = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" });
 
-async function connectionsPage(env, user, origin) {
+const ways = { "sign-in": badge("ok", "כניסה ואישור"), key: badge("", "מפתח אישי"), away: badge("", "רק בארצות הברית"), none: badge("", "לא נתמך") };
+const guide = ({ name, way, link, note, steps, code }) => `<details class="app-guide"><summary><strong>${name}</strong>${ways[way]}</summary>
+${note ? `<p>${note}</p>` : ""}${steps ? `<ol>${steps.map(step => `<li>${step}</li>`).join("")}</ol>` : ""}
+${code ? `<p class="account-id mono"><bdi dir="ltr">${escapeHtml(code)}</bdi></p>` : ""}
+${link ? `<a class="btn small" href="${escapeHtml(link)}" target="_blank" rel="noopener">פתיחת ${name}</a>` : ""}</details>`;
+
+async function connectionsPage(env, user, origin, { created, error } = {}) {
+  const address = origin + "/mcp";
   const rows = await connections(env);
-  const list = rows.length ? `<table><thead><tr><th>אפליקציה</th><th>חשבון</th><th>פעילות אחרונה</th><th>ניתוק</th></tr></thead><tbody>${rows.map(row =>
-    `<tr><td>${clientName(row.client_id)}</td><td><bdi>${escapeHtml(row.admin_email)}</bdi></td><td class="nowrap">${moment.format(row.refreshed_at * 1000)}</td>
+  const list = rows.length ? `<table><thead><tr><th>אפליקציה</th><th>חשבון</th><th>פעילות</th><th>ניתוק</th></tr></thead><tbody>${rows.map(row =>
+    `<tr><td>${escapeHtml(row.name)}${row.key ? '<div class="place">מפתח אישי</div>' : ""}</td><td><bdi>${escapeHtml(row.admin_email)}</bdi></td>
+<td class="nowrap">${row.key ? "בתוקף עד " + day.format(row.refresh_expires * 1000) : moment.format(row.refreshed_at * 1000)}</td>
 <td>${confirmForm(`/admin/connections/${row.id}/delete`, "לנתק", "ניתוק", " ghost")}</td></tr>`).join("")}</tbody></table>`
     : emptyState("connections", "אין חיבורים", "חיבור חדש יופיע כאן אחרי האישור.");
-  return page(env, "חיבור ל־Claude", `${pageHeader("חיבור ל־Claude", { description: "כך Claude יכול ליצור ולעדכן מפגשים ומקומות. אין לו גישה להרשמות ולטפסים." })}
-${card("חיבור חדש", `<p>ב־Claude: הגדרות, Connectors, הוספת connector מותאם, והכתובת הזו:</p><p class="account-id mono"><bdi dir="ltr">${escapeHtml(origin)}/mcp</bdi></p>`)}
-${card("חיבורים פעילים", list, { flush: true })}`, { user, route: "/admin/connections" });
+  const shown = created ? card(`המפתח של ${escapeHtml(created.name)}`, `<p>המפתח מוצג רק עכשיו. מי שמחזיק בו יכול ליצור ולעדכן מפגשים בשמך, ולכן אין לשלוח אותו לאיש.</p>
+<div class="fields"><label class="field wide">מפתח<input class="mono" dir="ltr" readonly value="${created.key}"></label>
+<label class="field wide">הגדרות JSON, למשל ל־MiniMax<textarea class="mono" dir="ltr" rows="12" readonly>${escapeHtml(keySettings(address, created.key))}</textarea></label></div>`) : "";
+  return page(env, "אפליקציות AI", `${pageHeader("אפליקציות AI", { description: "אפליקציות שיכולות ליצור ולעדכן מפגשים ומקומות בשמך. אין להן גישה להרשמות ולטפסים." })}
+${shown}${card("חיבור חדש", `<p>הכתובת לכל האפליקציות:</p><p class="account-id mono"><bdi dir="ltr">${escapeHtml(address)}</bdi></p>${guides(address).map(guide).join("")}`)}
+${card("מפתח אישי", `<form method="post" action="/admin/connections">${error ? '<p class="notice error" role="alert">יש למלא שם עד 60 תווים.</p>' : ""}
+<label class="field">לאיזו אפליקציה?<input name="name" maxlength="60" required placeholder="MiniMax"></label>
+<div class="form-end"><button class="btn primary" type="submit">יצירת מפתח</button></div></form>`, { hint: "לאפליקציה שאין בה כניסה מהדפדפן. המפתח תקף לשנה." })}
+${card("חיבורים פעילים", list, { flush: true })}`, { user, route: "/admin/connections", status: error ? 400 : 200 });
 }
 
 async function change(request, env, user, route) {
@@ -336,6 +351,10 @@ async function change(request, env, user, route) {
     const origin = new URL(request.url).origin;
     const asked = readConnection(data, origin);
     return asked ? redirect(await answerConnection(env, user, asked, origin, data.get("answer") === "yes")) : connectPage(env, user, null);
+  }
+  if (route === "/admin/connections") {
+    const created = await createKey(env, user, data);
+    return connectionsPage(env, user, new URL(request.url).origin, created ? { created } : { error: true });
   }
   const connection = route.match(/^\/admin\/connections\/([0-9]{1,9})\/delete$/)?.[1];
   if (connection) {
