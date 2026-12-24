@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import worker from "./worker.mjs";
+import { community, renderCommunity } from "./community.mjs";
+import { escapeHtml } from "./http.mjs";
 import { israelStart } from "./events.mjs";
 import { isMapUrl } from "./locations.mjs";
 import { timeline } from "./reports.mjs";
@@ -324,7 +326,8 @@ assert.equal(weeks.points.at(-1).n, 1);
 // Before the migration has run, the site shows the built-in list.
 const old = { ...env, DB: { prepare: () => { throw new Error("no such table: events"); } } };
 assert.equal((await get("/events/2026-12-27", {}, old)).status, 200);
-assert.match(await (await get("/calendar", {}, old)).text(), /\/events\/2026-12-27/);
+assert.equal((await get("/calendar", {}, old)).status, 200);
+assert.match(renderCommunity(escapeHtml, community, Date.parse("2026-12-01")).EVENTS, /\/events\/2026-12-27/); // The list drops an event once its day is over.
 // Between the release and its migration, events come from the database and only the images are missing.
 const between = { ...env, DB: { ...env.DB, prepare: sql => {
   if (sql.includes("event_images")) throw new Error("no such table: event_images");

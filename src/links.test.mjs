@@ -1,4 +1,4 @@
-// Links and QR codes for the forms. Run after `node src/build.mjs`.
+// Links and QR codes for the forms and the events. Run after `node src/build.mjs`.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -11,7 +11,8 @@ const db = new DatabaseSync(":memory:");
 for (const file of readdirSync("migrations").sort()) db.exec(readFileSync("migrations/" + file, "utf8"));
 db.exec(`INSERT INTO events (title, event_date, event_time, location, published, registration_open) VALUES ('Open "<b>', '2099-01-12', '18:00', 'Here', 1, 1);
   INSERT INTO events (title, event_date, location, published) VALUES ('Draft', '2099-01-13', 'Here', 0);
-  INSERT INTO events (title, event_date, location, published) VALUES ('Past', '2020-01-13', 'Here', 1);`);
+  INSERT INTO events (title, event_date, location, published) VALUES ('Past', '2020-01-13', 'Here', 1);
+  UPDATE events SET event_date = '2099-01-11' WHERE id = 1;`); // The first event keeps its fixed address, and these checks outlive its real date.
 const statement = sql => ({ bind: (...args) => ({
   run: () => ({ meta: { changes: db.prepare(sql).run(...args).changes } }),
   all: () => ({ results: db.prepare(sql).all(...args) }),
@@ -42,11 +43,22 @@ assert.match(await page("?form=event-1&label=" + label), new RegExp(`/events/202
 assert.match(await page("?form=event-2&label=Flyer"), /\/events\/2\?utm_source=flyer"/);
 assert.match(await page("?form=event-3"), /טיוטה/);
 assert.doesNotMatch(await page("?form=event-2"), /notice warn/);
+assert.doesNotMatch(await page("?form=event-1"), /notice warn/, "an event without registration has its link too");
 assert.equal((await visit("/admin/links?form=other", { headers: admin })).status, 404);
 const refused = await visit("/admin/links?label=" + encodeURIComponent('"><script>'), { headers: admin });
 assert.equal(refused.status, 400);
 assert.doesNotMatch(await refused.text(), /"><script>/);
-assert.match(await (await visit("/admin/events/2", { headers: admin })).text(), /href="\/admin\/links\?form=event-2"/);
+
+// An event's own admin page shows its code, with registration open or closed. A past event has none.
+const eventPage = async id => (await visit("/admin/events/" + id, { headers: admin })).text();
+for (const [id, path] of [[1, "/events/2026-12-27"], [2, "/events/2"], [3, "/events/3"]]) {
+  const html = await eventPage(id);
+  assert.ok(html.includes(`data-copy="${origin}${path}?utm_source=qr"`), path);
+  assert.ok(html.includes(`src="/admin/links/qr.png?form=event-${id}&amp;label=qr"`), path);
+  assert.ok(html.includes(`href="/admin/links?form=event-${id}"`), path);
+}
+assert.match(await eventPage(3), /טיוטה\. הקישור/);
+assert.doesNotMatch(await eventPage(4), /qr\.png/);
 const image = await visit(`/admin/links/qr.png?form=interest&label=${label}`, { headers: admin });
 assert.equal(image.headers.get("content-type"), "image/png");
 assert.match(image.headers.get("content-disposition"), /qr-interest-meeting-2026-12-27\.png/);
