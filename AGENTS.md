@@ -24,6 +24,8 @@ npm test               # build + community, security, admin, MCP and link tests 
 npm run preview        # http://127.0.0.1:8788 (never stores submissions)
 ```
 
+Cloudflare installs production with npm 10. After a change to the packages, run `npx npm@10.9.9 install --package-lock-only` so that the lock file fits npm 10 as well as 11.
+
 Run `npm test` before every commit. CI runs the same checks plus `npm audit` and a wrangler dry run for both environments.
 
 ## Environments and automatic deployment
