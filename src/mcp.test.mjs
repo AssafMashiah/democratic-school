@@ -189,7 +189,7 @@ assert.equal((await send("/mcp", { ...ping, headers: { ...ping.headers, Authoriz
 
 // The admin sees the connections and can end one.
 const list = await (await send("/admin/connections", { headers: cookie("good") })).text();
-assert.match(list, /https:\/\/example\.org\/mcp/);
+assert.equal(list.match(/class="account-id mono"><bdi dir="ltr">([^<]*)</)[1], origin + "/mcp");
 assert.match(list, /Claude Code/);
 const last = db.prepare("SELECT max(id) id FROM mcp_connections").get().id;
 assert.equal((await post(`/admin/connections/${last}/delete`, {})).status, 400);
