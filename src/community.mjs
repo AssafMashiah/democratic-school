@@ -1,4 +1,5 @@
 import { logoTag, shareTags } from "./event-images.mjs";
+import { richText, withLinks, withoutLinks } from "./rich-text.mjs";
 
 // Use ISO timestamps including Israel's UTC offset. Only publish public information.
 export const community = {
@@ -54,13 +55,21 @@ function eventData(event, origin) {
 
 // The text under the title in search results and shared links: when, where, and as much of the details as fits.
 function summary(event, when) {
-  const full = [when + ", " + event.location, event.note?.trim().replace(/\s*\n\s*/gu, " · ")].filter(Boolean).join(". ").replace(/\s+/gu, " ");
+  const full = [when + ", " + event.location, withoutLinks(event.note || "").trim().replace(/\s*\n\s*/gu, " · ")].filter(Boolean).join(". ").replace(/\s+/gu, " ");
   return full.length <= 200 ? full : full.slice(0, 199).replace(/\s+\S*$/u, "") + "…";
 }
 
 const questionList = (event, escape) => event.questions?.length ? '<section class="answers event-questions"><h2>שאלות ותשובות</h2>' +
   event.questions.map(({ question, answer }) =>
-    '<details><summary>' + escape(question) + '</summary><p class="details">' + escape(answer) + '</p></details>').join("") + '</section>' : "";
+    '<details><summary>' + escape(question) + '</summary><div class="event-text">' + richText(answer, escape) + '</div></details>').join("") + '</section>' : "";
+
+// The first part of an address is the name of the place.
+function place(event, escape) {
+  const [name, ...rest] = event.location.split(",");
+  return '<strong>' + withLinks(name, escape) + '</strong>' + (rest.length ? '<span>' + withLinks(rest.join(",").trim(), escape) + '</span>' : "");
+}
+
+const details = html => html && '<section class="event-card event-details"><h2>פרטי המפגש</h2><div class="event-text">' + html + '</div></section>';
 
 export function renderCommunity(escape, data = community, now = Date.now(), current = undefined, origin = "") {
   const timeZone = "Asia/Jerusalem";
@@ -74,6 +83,7 @@ export function renderCommunity(escape, data = community, now = Date.now(), curr
   const plainWhen = e => (dateOnly(e) ? day : date).format(new Date(e.start));
   const when = e => '<time datetime="' + escape(e.start) + '">' + plainWhen(e) + '</time>';
   const shortDay = new Intl.DateTimeFormat("he-IL", { timeZone, dateStyle: "short" });
+  const part = (e, options) => new Intl.DateTimeFormat("he-IL", { timeZone, ...options }).format(new Date(e.start));
   const invite = data.whatsapp;
   const request = "https://wa.me/972549319574?text=" + encodeURIComponent("שלום אסף, אשמח לקבל קישור לקבוצת העדכונים של החטיבה");
   return {
@@ -86,16 +96,19 @@ export function renderCommunity(escape, data = community, now = Date.now(), curr
     EVENT_SHARE_TITLE: current ? escape(current.title + " | " + shortDay.format(new Date(current.start))) : "",
     EVENT_SUMMARY: current ? escape(summary(current, plainWhen(current))) : "",
     EVENT_SHARE: current ? shareTags(current, origin) : "",
-    EVENT_TOP: current?.background ? "event-top" : "duo",
+    EVENT_TOP: current?.background ? "event-hero event-top" : "event-hero",
     EVENT_LOGO: current ? logoTag(current) : "",
     EVENT_QUESTIONS: current ? questionList(current, escape) : "",
     EVENT_DATA: current ? eventData(current, origin) : "",
-    EVENT_LOCATION: current ? escape(current.location) : "",
-    EVENT_NOTE: current && !isOver(current, now) ? escape(current.note || "") : "המפגש עבר.",
+    EVENT_LEAF: current ? '<span class="leaf" aria-hidden="true"><span>' + part(current, { month: "long" }) + '</span><span>' + part(current, { day: "numeric" }).replace(/\D/gu, "") + '</span></span>' : "",
+    EVENT_WHEN: current ? '<time datetime="' + escape(current.start) + '"><strong>' + part(current, { weekday: "long", day: "numeric", month: "long" }) + '</strong><span>' +
+      (dateOnly(current) ? part(current, { year: "numeric" }) : "בשעה " + part(current, { timeStyle: "short" })) + '</span></time>' : "",
+    EVENT_LOCATION: current ? place(current, escape) : "",
+    EVENT_NOTE: details(current && !isOver(current, now) ? richText(current.note || "", escape) : "<p>המפגש עבר.</p>"),
     EVENT_MAP: current ? escape(mapUrl(current)) : "",
     NEXT: events.length ? 'המפגש הבא · ' + escape(events[0].title) + '<br>' + when(events[0]) : "ללוח המפגשים ←",
     EVENTS: events.map(e => '<article>' + when(e) + '<h3>' + escape(e.title) + '</h3>' + escape(e.location) +
-      (e.note ? '<p>' + escape(e.note.split("\n")[0]) + '</p>' : '') +
+      (e.note ? '<p>' + withLinks(e.note.split("\n")[0], escape) + '</p>' : '') +
       (e.url ? '<a class="button" href="' + escape(e.url) + '">' + (e.registration_open ? "לפרטים ולהרשמה ←" : "לפרטי המפגש ולניווט ←") + '</a>' : '') + '</article>').join("") ||
       "<p>עדיין לא נקבע מועד למפגש הבא. נעדכן כאן ובקבוצת הוואטסאפ.</p>",
     MATERIALS: data.materials.map(m => '<article><h3><a href="' + escape(m.url) + '">' + escape(m.title) + '</a></h3>' + escape(m.detail) + '</article>').join("")

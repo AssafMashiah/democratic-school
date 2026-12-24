@@ -235,10 +235,11 @@ export default {
       if (event.url !== route) return respond(null, "text/plain", 302, { ...headers, location: event.url });
       if (!Object.hasOwn(types, route)) page = "/event-template";
     }
+    const registration = event ? registrationForm(event, accepting, controller, accepting ? escapeHtml(env.SCHOOL_CONTACT) : "") : "";
     const isPage = page === "/event-template" || types[route] === "text/html";
     const replacements = {
       ...(isPage ? renderCommunity(escapeHtml, { ...community, events: event ? [event] : listed ?? community.events }, Date.now(), event, origin) : {}),
-      ...(event ? { REGISTRATION: registrationForm(event, accepting, controller, accepting ? escapeHtml(env.SCHOOL_CONTACT) : "") } : {}),
+      ...(event ? { REGISTRATION: registration, EVENT_JOIN: registration.includes('id="event-form"') ? '<a class="button" href="#event-form">להרשמה למפגש ↓</a>' : "" } : {}),
       COMMITTEES: route === "/parents" ? committees.map(([id, name, description]) =>
         '<label><input type="checkbox" name="committee" value="' + escapeHtml(id) +
         '"><span><strong>' + escapeHtml(name) + '</strong>' + escapeHtml(description) + '</span></label>').join("") : "",

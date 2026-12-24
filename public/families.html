@@ -20,30 +20,26 @@
 <script type="module" src="/analytics.js"></script>
 </head><body>
 <!--navigation-->
-<main class="shell invitation" id="main">
-  <a href="/calendar">→ לכל המפגשים</a>
+<main class="shell invitation event-page" id="main">
+  <a class="back" href="/calendar">→ לכל המפגשים</a>
   <section class="{{EVENT_TOP}}">
     <div>
       {{EVENT_LOGO}}
       <p class="eyebrow">מפגש חשיפה למשפחות בהרצליה</p>
       <h1>בואו להכיר את<br><span>החטיבה הדמוקרטית</span></h1>
       <p class="lead">איך יכול להיראות יום בחטיבה שבה תלמידות ותלמידים בוחרים חלק ממה שילמדו? בואו לשמוע על היוזמה לכיתות ז׳–ט׳ ולספר מה חשוב למשפחה שלכם.</p>
-      <div class="actions"><a class="button" href="/interest">להבעת עניין בחטיבה ←</a><span class="secondary">{{WHATSAPP}}</span></div>
+      <div class="actions">{{EVENT_JOIN}}<a class="button" href="/interest">להבעת עניין בחטיבה ←</a><span class="secondary">{{WHATSAPP}}</span></div>
     </div>
     <img class="scene" fetchpriority="high" src="/images/families.webp" width="1200" height="800" sizes="(min-width: 1144px) 540px, (min-width: 741px) 48vw, 94vw" alt="איור של משפחות במפגש בחצר בית הספר">
   </section>
-  <div class="event-info">
-    <div><strong>מתי נפגשים?</strong>{{EVENT_DATE}}<p class="details">{{EVENT_NOTE}}</p></div>
-    <div><strong>איפה נפגשים?</strong>{{EVENT_LOCATION}}</div>
-    <a class="secondary" href="{{EVENT_MAP}}">ניווט במפות Google ↗</a>
+  <div class="event-facts">
+    <section class="event-card"><h2>מתי</h2><div class="fact">{{EVENT_LEAF}}{{EVENT_WHEN}}</div></section>
+    <section class="event-card"><h2>איפה</h2><div class="fact"><p>{{EVENT_LOCATION}}</p></div><a class="secondary" href="{{EVENT_MAP}}">ניווט במפות Google ↗</a></section>
   </div>
-  {{EVENT_QUESTIONS}}
-  {{REGISTRATION}}
-  <section class="duo questions">
-    <div><h2>שאלות שכדאי להביא למפגש</h2>
-      <p>פתיחת החטיבה כפופה לאישור משרד החינוך.</p>
-      <p><a href="/slides">לצפייה במצגת החטיבה ←</a></p>
-    </div>
+  <div class="event-columns">
+  {{EVENT_NOTE}}
+  <section class="event-card questions">
+    <h2>שאלות שכדאי להביא למפגש</h2>
     <ul>
       <li>איך משלבים בין מקצועות היסוד לבחירה אישית?</li>
       <li>איך חונכת או חונך עוזרים לתלמידים להציב מטרות?</li>
@@ -51,7 +47,12 @@
       <li>אילו החלטות יוכלו התלמידים לקבל יחד?</li>
       <li>מה עוד דרוש לפתיחת החטיבה ואיך משפחות יכולות לעזור?</li>
     </ul>
+    <p><a href="/slides">לצפייה במצגת החטיבה ←</a></p>
+    <p>פתיחת החטיבה כפופה לאישור משרד החינוך.</p>
   </section>
+  </div>
+  {{EVENT_QUESTIONS}}
+  {{REGISTRATION}}
 </main>
 <!--footer-->
 </body>
