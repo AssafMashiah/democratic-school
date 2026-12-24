@@ -176,3 +176,21 @@ for (const input of document.querySelectorAll("[data-upload]")) {
     }
   });
 }
+
+// A click copies the text of a box. When the browser does not allow it, the text is selected instead.
+for (const box of document.querySelectorAll("[data-copy]")) {
+  const label = box.querySelector("[role=status] > span");
+  const before = label.textContent;
+  let timer;
+  box.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(box.dataset.copy);
+      label.textContent = "הועתק";
+    } catch {
+      getSelection().selectAllChildren(box.querySelector("bdi"));
+      label.textContent = "סומן, אפשר להעתיק";
+    }
+    clearTimeout(timer);
+    timer = setTimeout(() => { label.textContent = before; }, 2500);
+  });
+}
