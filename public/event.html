@@ -20,25 +20,24 @@
 <script type="module" src="/analytics.js"></script>
 </head><body>
 <!--navigation-->
-<main class="shell invitation" id="main">
-  <a href="/calendar">→ לכל המפגשים</a>
+<main class="shell invitation event-page" id="main">
+  <a class="back" href="/calendar">→ לכל המפגשים</a>
   <section class="{{EVENT_TOP}}">
     <div>
       {{EVENT_LOGO}}
       <h1>{{EVENT_TITLE}}</h1>
       <p class="lead">{{EVENT_DATE}}</p>
+      <div class="actions">{{EVENT_JOIN}}<span class="secondary">{{WHATSAPP}}</span></div>
     </div>
     <img class="scene" fetchpriority="high" src="/images/families.webp" width="1200" height="800" sizes="(min-width: 1144px) 540px, (min-width: 741px) 48vw, 94vw" alt="">
   </section>
-  <div class="event-info">
-    <div><strong>מתי נפגשים?</strong>{{EVENT_DATE}}</div>
-    <div><strong>איפה נפגשים?</strong>{{EVENT_LOCATION}}</div>
-    <a class="button" href="{{EVENT_MAP}}">ניווט במפות Google ↗</a>
+  <div class="event-facts">
+    <section class="event-card"><h2>מתי</h2><div class="fact">{{EVENT_LEAF}}{{EVENT_WHEN}}</div></section>
+    <section class="event-card"><h2>איפה</h2><div class="fact"><p>{{EVENT_LOCATION}}</p></div><a class="secondary" href="{{EVENT_MAP}}">ניווט במפות Google ↗</a></section>
   </div>
-  <p class="lead details event-note">{{EVENT_NOTE}}</p>
+  {{EVENT_NOTE}}
   {{EVENT_QUESTIONS}}
   {{REGISTRATION}}
-  <p class="join">{{WHATSAPP}}</p>
 </main>
 <!--footer-->
 </body>

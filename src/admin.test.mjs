@@ -205,7 +205,7 @@ for (const wrong of [[["Q", ""]], [["", "A"]], [["Q".repeat(201), "A"]], Array(2
 assert.match(await (await withQuestions([["Kept?", ""]])).text(), /value="Kept\?"/, "a refused form keeps what was typed");
 assert.equal((await withQuestions([["Where <i>?", "One\r\nTwo </script>"], ["", ""]])).status, 303);
 const answered = await sharePage();
-assert.match(answered, /<summary>Where &lt;i&gt;\?<\/summary><p class="details">One\nTwo &lt;\/script&gt;<\/p>/);
+assert.match(answered, /<summary>Where &lt;i&gt;\?<\/summary><div class="event-text"><p>One<br>Two &lt;\/script&gt;<\/p><\/div>/);
 assert.equal(JSON.parse(answered.match(/ld\+json">([^<]*FAQPage[^<]*)</)[1]).mainEntity.length, 1);
 assert.equal((await withQuestions(Array(20).fill(["ש".repeat(200), "ת".repeat(2000)]))).status, 303, "the longest form fits");
 assert.equal((await withQuestions([])).status, 303);
@@ -243,7 +243,7 @@ assert.equal((await upload("background", jpeg)).status, 200);
 const pictured = await sharePage();
 assert.match(share(pictured), /^\/event-images\/2-background-[0-9a-f]{16}\.jpg$/);
 assert.match(pictured, /og:image:width" content="1200">\n<meta property="og:image:height" content="630"/);
-assert.match(pictured, /class="event-top"/);
+assert.match(pictured, /class="event-hero event-top"/);
 assert.match(pictured, /class="event-logo" src="\/event-images\/2-logo-/);
 assert.doesNotMatch(pictured, /class="scene"|{{[A-Z_]+}}/);
 const served = await get(share(pictured), {});
