@@ -1,4 +1,5 @@
 // Saved places for the event form, managed at /admin/locations.
+import { audit } from "./admins.mjs";
 import { text } from "./http.mjs";
 
 export async function allLocations(env) {
@@ -36,4 +37,17 @@ export function readLocation(data) {
   const google = readGoogle(data);
   const values = { name: text(data.get("name")), ...google.values };
   return { values, error: !values.name || values.name.length > 200 ? "יש למלא שם עד 200 תווים." : google.error };
+}
+
+// Creates a place, or updates the one with this id. Returns its id.
+export async function saveLocation(env, user, values, id, source = "") {
+  const fields = [values.name, values.google_address, values.map_url];
+  const [saved] = await env.DB.batch(id ? [
+    env.DB.prepare("UPDATE locations SET name = ?, google_address = ?, map_url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(...fields, id),
+    audit(env, user, source + "location.update", id),
+  ] : [
+    env.DB.prepare("INSERT INTO locations (name, google_address, map_url) VALUES (?, ?, ?)").bind(...fields),
+    audit(env, user, source + "location.create"),
+  ]);
+  return id ?? saved.meta.last_row_id;
 }

@@ -1,12 +1,15 @@
 // The admin pages. People sign in with the auth service (AUTH_URL, AUTH_PROJECT_ID). Its accounts are open to
 // anyone and carry no roles, so only the account ids in the ADMIN_USERS secret get in.
+import { audit, isAdmin } from "./admins.mjs";
 import { isOver, mapUrl } from "./community.mjs";
-import { allEvents, eventById } from "./events.mjs";
+import { allEvents, eventById, maxQuestions, readEvent, saveEvent } from "./events.mjs";
 import { imageKinds, maxImageBytes, readImage, removeUnusedImages, saveImage, withImages } from "./event-images.mjs";
 import { templateCard } from "./template-card.mjs";
-import { badge, card, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
-import { allLocations, locationById, readGoogle, readLocation } from "./locations.mjs";
+import { badge, card, copyButton, copyText, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
+import { allLocations, locationById, readLocation, saveLocation } from "./locations.mjs";
 import { eventLink, linkImage, linksPage, linksPath } from "./links.mjs";
+import { guides, keySettings } from "./mcp-apps.mjs";
+import { answerConnection, connectPath, connections, createKey, disconnect, readConnection } from "./mcp-auth.mjs";
 import { allow, escapeHtml, json, readBytes, readForm, respond, text } from "./http.mjs";
 import { csv, reportCsv, reportLinks, reportPage, submitted } from "./reports.mjs";
 
@@ -58,9 +61,7 @@ async function currentUser(request, env) {
   return { user, cookies: user ? signedIn(tokens) : signedOut() };
 }
 
-const isAdmin = (user, env) => (env.ADMIN_USERS || "").split(",").map(id => id.trim()).filter(Boolean).includes(user.id);
-
-const sections = [["/admin", "מפגשים", "events"], ["/admin/locations", "מקומות", "locations"], ...reportLinks, [linksPath, "קישורים ו־QR", "links"]];
+const sections = [["/admin", "מפגשים", "events"], ["/admin/locations", "מקומות", "locations"], ...reportLinks, [linksPath, "קישורים ו־QR", "links"], ["/admin/connections", "אפליקציות AI", "connections"]];
 
 const frame = (user, route, content) => `<div class="app"><aside class="side">
 <a class="brand" href="/admin"><img src="/school-logo.webp" width="32" height="32" alt=""><span>ניהול האתר</span></a>
@@ -73,7 +74,7 @@ const frame = (user, route, content) => `<div class="app"><aside class="side">
 </aside><main class="page" id="main">${content}</main></div>`;
 
 // An approved admin gets the menu around the page. Everybody else gets the narrow page from before sign-in.
-function page(env, title, content, { status = 200, user, route } = {}) {
+function page(env, title, content, { status = 200, user, route, returnsTo = "" } = {}) {
   const connect = env.AUTH_URL ? "'self' " + env.AUTH_URL : "'self'";
   return respond(`<!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -82,7 +83,7 @@ function page(env, title, content, { status = 200, user, route } = {}) {
 <script type="module" src="/admin.js"></script></head><body>${user && isAdmin(user, env) ? frame(user, route, content)
     : `<main class="signed-out" id="main"><div><img class="logo" src="/school-logo.webp" width="56" height="56" alt="">${content}</div></main>`}</body></html>`, "text/html", status, {
     "x-robots-tag": "noindex, nofollow",
-    "content-security-policy": `default-src 'self'; connect-src ${connect}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
+    "content-security-policy": `default-src 'self'; connect-src ${connect}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'${returnsTo && " " + returnsTo}`,
   });
 }
 
@@ -151,7 +152,6 @@ const savedPlaces = locations => locations.length ? `<label class="field wide" i
 <option value="">מקום אחר</option>${locations.map(place => `<option value="${place.id}" data-location="${escapeHtml(place.name)}" data-google_address="${
     escapeHtml(place.google_address)}" data-map_url="${escapeHtml(place.map_url)}">${escapeHtml(place.name)}</option>`).join("")}</select></label>` : "";
 
-const maxQuestions = 20;
 const questionPair = ({ question = "", answer = "" } = {}) => `<div class="pair">
 <label class="field">שאלה<input name="question" maxlength="200" value="${escapeHtml(question)}"></label>
 <label class="field">תשובה<textarea name="answer" maxlength="2000">${escapeHtml(answer)}</textarea></label>
@@ -251,15 +251,7 @@ async function changeLocation(env, user, data, id, rest) {
   if (rest || (id && !place)) return message(env, "לא נמצא", "המקום לא נמצא.", 404, user);
   const { values, error } = readLocation(data);
   if (error) return place ? locationPage(env, user, place, { error, values }) : newLocationPage(env, user, values, error);
-  const fields = [values.name, values.google_address, values.map_url];
-  const [saved] = await env.DB.batch(place ? [
-    env.DB.prepare("UPDATE locations SET name = ?, google_address = ?, map_url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(...fields, place.id),
-    audit(env, user, "location.update", place.id),
-  ] : [
-    env.DB.prepare("INSERT INTO locations (name, google_address, map_url) VALUES (?, ?, ?)").bind(...fields),
-    audit(env, user, "location.create"),
-  ]);
-  return redirect(`/admin/locations/${place?.id ?? saved.meta.last_row_id}?saved=1`);
+  return redirect(`/admin/locations/${await saveLocation(env, user, values, place?.id)}?saved=1`);
 }
 
 async function eventPage(env, user, url, event, { error, values, saved } = {}) {
@@ -291,48 +283,6 @@ async function registrationsCsv(env, event) {
   return csv(`event-${event.id}-registrations`, [["שם", "טלפון", "דוא״ל", "משתתפים", "הערה", "נשלח"], ...rows]);
 }
 
-const lines = value => String(value ?? "").replace(/\r\n?/g, "\n").trim();
-
-function readEvent(data) {
-  const answers = data.getAll("answer");
-  const questions = data.getAll("question").map((question, index) => ({ question: text(question), answer: lines(answers[index]) }))
-    .filter(({ question, answer }) => question || answer);
-  const google = readGoogle(data);
-  const values = {
-    title: text(data.get("title")),
-    event_date: text(data.get("event_date")),
-    event_time: text(data.get("event_time")) || null,
-    location: text(data.get("location")),
-    ...google.values,
-    details: lines(data.get("details")),
-    questions,
-    faq: JSON.stringify(questions),
-    published: data.get("published") ? 1 : 0,
-    registration_open: data.get("registration_open") ? 1 : 0,
-    capacity: text(data.get("capacity")) || null,
-  };
-  const date = /^20\d\d-\d\d-\d\d$/.test(values.event_date) ? new Date(values.event_date + "T00:00:00Z") : null;
-  let error;
-  if (!values.title || values.title.length > 120 || !values.location || values.location.length > 200) error = "יש למלא שם ומקום.";
-  else if (google.error) error = google.error;
-  else if (!date || Number.isNaN(+date) || date.toISOString().slice(0, 10) !== values.event_date) error = "התאריך אינו תקין.";
-  else if (values.event_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.event_time)) error = "השעה אינה תקינה.";
-  else if (values.details.length > 2000) error = "הפרטים ארוכים מ־2,000 תווים.";
-  else if (questions.length > maxQuestions) error = `אפשר להוסיף עד ${maxQuestions} שאלות.`;
-  else if (questions.some(({ question, answer }) => !question || !answer)) error = "לכל שאלה צריך למלא גם תשובה, ולכל תשובה גם שאלה.";
-  else if (questions.some(({ question, answer }) => question.length > 200 || answer.length > 2000)) error = "שאלה יכולה לכלול עד 200 תווים, ותשובה עד 2,000.";
-  else if (values.capacity && (!/^[1-9]\d{0,3}$/.test(values.capacity) || +values.capacity > 5000)) error = "מספר המקומות צריך להיות בין 1 ל־5,000.";
-  else if (values.capacity) values.capacity = +values.capacity;
-  return { values, error };
-}
-
-// Every change is saved together with a row that says who made it.
-const audit = (env, user, action, target) => target === undefined
-  ? env.DB.prepare("INSERT INTO admin_audit (admin_id, admin_email, action, target_id) VALUES (?, ?, ?, last_insert_rowid())").bind(user.id, user.email, action)
-  : env.DB.prepare("INSERT INTO admin_audit (admin_id, admin_email, action, target_id) VALUES (?, ?, ?, ?)").bind(user.id, user.email, action, target);
-
-const eventFields = ["title", "event_date", "event_time", "location", "google_address", "map_url", "details", "published", "registration_open", "capacity", "faq"];
-
 // The browser sends the image itself, already small, and gets a short answer.
 async function uploadImage(request, env, user, id, kind) {
   const event = await withImages(env, await eventById(env, +id));
@@ -346,6 +296,54 @@ async function uploadImage(request, env, user, id, kind) {
   return json({ message: "" });
 }
 
+// An app asks to connect. Only an approved admin gets here, and nothing happens before the button.
+function connectPage(env, user, asked) {
+  if (!asked) return message(env, "אי אפשר לחבר", "הבקשה אינה מאפליקציה מוכרת, או שחסרים בה פרטים. אפשר להתחיל שוב מתוך האפליקציה, או להשתמש במפתח אישי מעמוד ״אפליקציות AI״.", 400, user);
+  const { client, fields, redirect } = asked;
+  return page(env, "חיבור אפליקציה", pageHeader(client.name + ": לחבר לאתר?", { description: "האפליקציה תפעל בשם החשבון " + `<bdi>${escapeHtml(user.email)}</bdi>.` }) +
+    card("מה יתאפשר", `<ul><li>לראות מפגשים ומקומות שמורים, כולל טיוטות</li><li>ליצור ולעדכן מפגשים, שאלות ותשובות ומקומות</li>
+<li>לפרסם מפגש ולפתוח הרשמה, כשמבקשים זאת</li></ul><p>אין גישה להרשמות, לטפסים ולפרטי משפחות, ואי אפשר למחוק. כל שינוי נרשם.</p>
+<p>אחרי האישור חוזרים אל <bdi class="mono" dir="ltr">${escapeHtml(redirect.host)}</bdi>. יש לאשר רק אם התחלת את החיבור בעצמך.</p>
+<form method="post" action="${connectPath}">${Object.entries(fields).map(([name, value]) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`).join("")}
+<div class="form-end"><button class="btn" name="answer" value="no">ביטול</button><button class="btn primary" name="answer" value="yes">חיבור</button></div></form>`),
+  { user, route: "/admin/connections", returnsTo: redirect.origin });
+}
+
+const moment = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" });
+
+const ways = { "sign-in": "כניסה ואישור", key: "עם מפתח אישי", away: "רק בארצות הברית", none: "לא נתמך" };
+const letter = name => `<span class="app-letter" aria-hidden="true">${escapeHtml(name[0].toUpperCase())}</span>`;
+
+// One app is a tile. Opening it takes the whole row and closes the one that was open.
+const appTile = address => ({ name, way, link, note, steps, code }) => `<details class="app-tile" name="app"><summary>${letter(name)}
+<span class="app-name"><strong>${name}</strong><span>${ways[way]}</span></span>${icon("open")}</summary><div class="app-steps">
+${note ? `<p class="app-note">${note}</p>` : ""}${steps ? `<ol>${steps.map(step => `<li><span>${step}</span></li>`).join("")}</ol>` : ""}${code ? copyText(escapeHtml(code)) : ""}
+${way === "none" ? "" : `<div class="actions">${link ? `<a class="btn primary" href="${escapeHtml(link)}" target="_blank" rel="noopener">פתיחת ${name}${icon("site")}</a>` : ""}
+${way === "key" ? '<a class="btn" href="#key">יצירת מפתח</a>' : copyButton(escapeHtml(address), "העתקת הכתובת")}</div>`}</div></details>`;
+
+const connectionRow = row => `<li>${letter(row.name)}<div class="app-name"><strong>${escapeHtml(row.name)}</strong>
+<span><bdi>${escapeHtml(row.admin_email)}</bdi> · ${row.key ? "מפתח עד " + day.format(row.refresh_expires * 1000) : "פעילות אחרונה " + moment.format(row.refreshed_at * 1000)}</span></div>
+${confirmForm(`/admin/connections/${row.id}/delete`, "לנתק", "ניתוק", " ghost")}</li>`;
+
+async function connectionsPage(env, user, origin, { created, error } = {}) {
+  const address = origin + "/mcp";
+  const rows = await connections(env);
+  const tiles = (title, hint, chosen) => `<section class="app-group"><div class="app-group-head"><h2>${title}</h2><p>${hint}</p></div>
+<div class="app-grid">${guides(address).filter(app => chosen.includes(app.way)).map(appTile(address)).join("")}</div></section>`;
+  const shown = created ? card(`המפתח של ${escapeHtml(created.name)} מוכן`, `<p>המפתח מוצג רק עכשיו. מי שמחזיק בו יכול ליצור ולעדכן מפגשים בשמך, ולכן אין לשלוח אותו לאיש.</p>
+<p class="field">מפתח</p>${copyText(created.key)}
+<p class="field">הגדרות JSON, למשל ל־MiniMax</p>${copyText(escapeHtml(keySettings(address, created.key)))}`) : "";
+  return page(env, "אפליקציות AI", `${pageHeader("אפליקציות AI", { description: "אפליקציות שיכולות ליצור ולעדכן מפגשים ומקומות בשמך. אין להן גישה להרשמות ולטפסים." })}
+${shown}<section class="app-address"><h2>הכתובת לחיבור</h2><p>מעתיקים, מדביקים באפליקציה ומאשרים.</p>${copyText(escapeHtml(address))}</section>
+${rows.length ? card("מחובר עכשיו", `<ul class="app-list">${rows.map(connectionRow).join("")}</ul>`, { action: badge("ok", String(rows.length)), flush: true }) : ""}
+${tiles("חיבור בכניסה", "נכנסים לניהול ומאשרים, בלי מפתח.", ["sign-in"])}
+${tiles("חיבור במפתח אישי", "לאפליקציה שאין בה כניסה מהדפדפן.", ["key"])}
+<div id="key">${card("מפתח חדש", `<form class="key-form" method="post" action="/admin/connections">${error ? '<p class="notice error" role="alert">יש למלא שם עד 60 תווים.</p>' : ""}
+<label class="field">לאיזו אפליקציה?<input name="name" maxlength="60" required placeholder="MiniMax"></label>
+<button class="btn primary" type="submit">יצירת מפתח</button></form>`, { hint: "המפתח תקף לשנה, ואפשר לנתק אותו בכל רגע." })}</div>
+${tiles("לא זמין כרגע", "המגבלה היא של האפליקציה עצמה.", ["away", "none"])}`, { user, route: "/admin/connections", status: error ? 400 : 200 });
+}
+
 async function change(request, env, user, route) {
   const upload = route.match(/^\/admin\/events\/([0-9]{1,9})\/images\/(background|logo)$/);
   if (upload) return uploadImage(request, env, user, upload[1], upload[2]);
@@ -356,12 +354,23 @@ async function change(request, env, user, route) {
   if (route === "/admin/events") {
     const { values, error } = readEvent(data);
     if (error) return newEventPage(env, user, values, error);
-    const [created] = await env.DB.batch([
-      env.DB.prepare(`INSERT INTO events (${eventFields.join(", ")})
-        VALUES (${eventFields.map(() => "?").join(", ")})`).bind(...eventFields.map(name => values[name])),
-      audit(env, user, "event.create"),
-    ]);
-    return redirect(`/admin/events/${created.meta.last_row_id}?saved=1`);
+    return redirect(`/admin/events/${await saveEvent(env, user, values)}?saved=1`);
+  }
+
+  if (route === connectPath) {
+    const origin = new URL(request.url).origin;
+    const asked = readConnection(data, origin);
+    return asked ? redirect(await answerConnection(env, user, asked, origin, data.get("answer") === "yes")) : connectPage(env, user, null);
+  }
+  if (route === "/admin/connections") {
+    const created = await createKey(env, user, data);
+    return connectionsPage(env, user, new URL(request.url).origin, created ? { created } : { error: true });
+  }
+  const connection = route.match(/^\/admin\/connections\/([0-9]{1,9})\/delete$/)?.[1];
+  if (connection) {
+    if (data.get("confirm") !== "yes") return message(env, "הפעולה לא בוצעה", "יש לסמן את תיבת האישור לפני הניתוק.", 400, user);
+    await disconnect(env, user, +connection);
+    return redirect("/admin/connections");
   }
 
   const place = route.match(/^\/admin\/locations(?:\/([0-9]{1,9})(\/delete)?)?$/);
@@ -374,11 +383,7 @@ async function change(request, env, user, route) {
   if (!rest) {
     const { values, error } = readEvent(data);
     if (error) return eventPage(env, user, new URL(request.url), event, { error, values });
-    await env.DB.batch([
-      env.DB.prepare(`UPDATE events SET ${eventFields.map(name => name + " = ?").join(", ")}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`).bind(...eventFields.map(name => values[name]), event.id),
-      audit(env, user, "event.update", event.id),
-    ]);
-    return redirect(`/admin/events/${event.id}?saved=1`);
+    return redirect(`/admin/events/${await saveEvent(env, user, values, event.id)}?saved=1`);
   }
 
   if (data.get("confirm") !== "yes") return message(env, "הפעולה לא בוצעה", "יש לסמן את תיבת האישור לפני מחיקה.", 400, user);
@@ -415,6 +420,8 @@ async function view(env, user, url) {
   const route = url.pathname;
   if (route === "/admin") return dashboard(env, user);
   if (route === "/admin/events/new") return newEventPage(env, user);
+  if (route === connectPath) return connectPage(env, user, readConnection(url.searchParams, url.origin));
+  if (route === "/admin/connections") return connectionsPage(env, user, url.origin);
   if (route === "/admin/locations") return locationsPage(env, user);
   if (route === "/admin/locations/new") return newLocationPage(env, user);
   const placeId = route.match(/^\/admin\/locations\/([0-9]{1,9})$/)?.[1];
@@ -453,6 +460,13 @@ async function startSession(request, env) {
 }
 
 export async function handleAdmin(request, url, env) {
+  const response = await answerAdmin(request, url, env);
+  // Claude opens the approval in a small window and must be able to close it.
+  if (url.pathname === connectPath) response.headers.set("cross-origin-opener-policy", "unsafe-none");
+  return response;
+}
+
+async function answerAdmin(request, url, env) {
   const route = url.pathname;
   if (!env.AUTH_URL || !env.AUTH_PROJECT_ID || !env.DB) return message(env, "הניהול אינו זמין", "הניהול אינו מוגדר בסביבה הזו.", 503);
   const read = request.method === "GET";

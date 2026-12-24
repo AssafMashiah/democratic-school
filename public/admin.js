@@ -187,7 +187,7 @@ for (const box of document.querySelectorAll("[data-copy]")) {
       await navigator.clipboard.writeText(box.dataset.copy);
       label.textContent = "הועתק";
     } catch {
-      getSelection().selectAllChildren(box.querySelector("bdi"));
+      getSelection().selectAllChildren(box.querySelector("bdi") ?? document.querySelector(".app-address bdi"));
       label.textContent = "סומן, אפשר להעתיק";
     }
     clearTimeout(timer);
