@@ -223,7 +223,7 @@ assert.equal((await post("/admin/connections", { name: "MiniMax" }, cookie("stra
 assert.equal((await post("/admin/connections", { name: "MiniMax" }, { ...cookie("good"), Origin: "https://evil.example" })).status, 403);
 assert.equal((await post("/admin/connections", { name: " " })).status, 400);
 const keyPage = await (await post("/admin/connections", { name: "MiniMax <b>" })).text();
-const key = keyPage.match(/value="(school_[\w-]{43})"/)[1];
+const key = keyPage.match(/data-copy="(school_[\w-]{43})"/)[1];
 assert.doesNotMatch(keyPage, /MiniMax <b>/);
 assert.equal((await open(key)).status, 200);
 assert.equal((await open(key, { ...env, ADMIN_USERS: "" })).status, 401);
@@ -236,7 +236,7 @@ assert.equal(db.prepare("SELECT count(*) n FROM admin_audit WHERE action = 'mcp.
 
 // The admin sees the connections and can end one.
 const list = await (await send("/admin/connections", { headers: cookie("good") })).text();
-assert.equal(list.match(/class="account-id mono"><bdi dir="ltr">([^<]*)</)[1], origin + "/mcp");
+assert.equal(list.match(/data-copy="([^"]*)"/)[1], origin + "/mcp");
 assert.match(list, /Claude Code/);
 for (const app of ["ChatGPT", "Gemini", "MiniMax", "Grok", "Mistral", "Perplexity"]) assert.match(list, new RegExp(`<summary><strong>${app}<`));
 assert.doesNotMatch(list, / style=|undefined/);
