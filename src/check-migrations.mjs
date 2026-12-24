@@ -53,8 +53,12 @@ const db = new DatabaseSync(":memory:");
 const tables = () => db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map(r => r.name);
 const snapshot = () => Object.fromEntries(tables().map(t => [t, JSON.stringify(db.prepare(`SELECT * FROM "${t}" ORDER BY rowid`).all())]));
 const canary = table => {
-  const cols = db.prepare(`PRAGMA table_info("${table}")`).all().filter(c => !c.pk || c.type !== "INTEGER");
-  const values = cols.map((c, i) => (c.name === "phone" ? "0500000000" : `canary-${table}-${i}-${Math.random()}`));
+  const all = db.prepare(`PRAGMA table_info("${table}")`).all();
+  // SQLite fills in a primary key only when it is one INTEGER column.
+  const automatic = all.filter(c => c.pk).length === 1;
+  const cols = all.filter(c => !(automatic && c.pk && c.type === "INTEGER"));
+  const allowed = { phone: "0500000000", kind: "background" }; // columns with a CHECK
+  const values = cols.map((c, i) => (allowed[c.name] ?? `canary-${table}-${i}-${Math.random()}`));
   db.prepare(`INSERT INTO "${table}" (${cols.map(c => `"${c.name}"`).join(",")}) VALUES (${cols.map(() => "?").join(",")})`).run(...values);
 };
 for (const file of files) {
