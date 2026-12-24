@@ -120,12 +120,13 @@ npx wrangler secret put ADMIN_USERS --env=""    # production
 
 ## MCP server for events
 
-`/mcp` lets Claude list, create and update events and saved places for an admin (`src/mcp.mjs`). `src/mcp-auth.mjs` holds its sign-in, and `/admin/connections` lists the connections and ends them.
+`/mcp` lets Claude and other AI apps list, create and update events and saved places for an admin (`src/mcp.mjs`). `src/mcp-auth.mjs` holds its sign-in, and `/admin/connections` lists the connections and ends them.
 
 - **No family data.** The tools never return registrations, forms or seat counts, and there is no tool for images or for deleting. Name every returned field; never spread a database row. Do not add such a tool without the owner's explicit approval.
 - A new event is a draft with registration closed. Publishing is a separate call.
 - Changes go through `readEvent`/`saveEvent` and `readLocation`/`saveLocation`, the same as the admin form, and are logged in `admin_audit` with `mcp.` in front.
-- **Sign-in** is OAuth 2.1 with PKCE. An admin approves on `/admin/connect`, behind the admin sign-in. Only the two client ids of Claude in `mcp-auth.mjs` may connect, with their own redirect addresses. The Worker must not fetch a client id that a visitor sends, and there is no client registration.
-- Tokens are kept only as SHA-256 hashes in `mcp_connections`. An access token lasts an hour, and a refresh token 30 days and one use. They open `/mcp` only.
+- **Sign-in** is OAuth 2.1 with PKCE. An admin approves on `/admin/connect`, behind the admin sign-in. Only the apps in `src/mcp-apps.mjs` may connect, and only to their own redirect addresses. An app is named by its address, never by the name it sends. `/oauth/register` stores nothing: it answers with the id of the known app or refuses. The Worker must not fetch a client id that a visitor sends. Before adding an app, check its documentation for the exact redirect address, and never accept an address on a host that strangers can use.
+- **Personal keys** are for apps without a sign-in, such as MiniMax. An admin creates one on `/admin/connections`. It is shown once, stored as a hash in `mcp_connections` (`client_id` is `key:` and its name), and lasts a year.
+- Tokens are kept only as SHA-256 hashes in `mcp_connections`. An access token lasts an hour, and a refresh token 30 days and one use (Google asks that Gemini keeps the same one). They open `/mcp` only.
 - `ADMIN_USERS` is checked on every call, so removing an id there ends the access at once. An account that is only suspended at the auth service keeps its connection: also remove the id, or disconnect it in the admin.
 - The server speaks the current MCP protocol and the one before it. `src/mcp.test.mjs` runs both with the real client.

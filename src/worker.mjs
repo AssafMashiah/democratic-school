@@ -4,7 +4,7 @@ import { findEvent, loadEvents, register, registrationForm } from "./events.mjs"
 import { serveImage, withBackground } from "./event-images.mjs";
 import { handleAdmin, isAdminRoute } from "./admin.mjs";
 import { handleMcp } from "./mcp.mjs";
-import { discovery, token } from "./mcp-auth.mjs";
+import { discovery, registerApp, token } from "./mcp-auth.mjs";
 import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
 import { templateCard } from "./template-card.mjs";
@@ -185,6 +185,7 @@ export default {
     }
     if (route === "/mcp") return handleMcp(request, url, env);
     if (route === "/oauth/token") return token(request, env);
+    if (route === "/oauth/register") return registerApp(request, env);
     if (isAdminRoute(route)) return handleAdmin(request, url, env);
     if (["/api/interest", "/api/parents", "/api/event-registration"].includes(route)) return submit(request, url, env);
     if (route === "/api/streets" && request.method === "GET") return cityStreets(request, url, env, context);
