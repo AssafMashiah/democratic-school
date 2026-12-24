@@ -3,6 +3,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import worker from './worker.mjs';
 import { renderCommunity } from './community.mjs';
+import { richText, withLinks, withoutLinks } from "./rich-text.mjs";
+import { escapeHtml } from "./http.mjs";
 
 const db = new DatabaseSync(':memory:');
 for (const file of readdirSync('migrations').sort()) db.exec(readFileSync('migrations/'+file,'utf8'));
@@ -112,11 +114,29 @@ for (const path of ['/','/pedagogy','/interest','/thanks','/parents','/faculty',
 const timed = { title:'Timed', start:'2026-12-27T19:45:00+02:00', location:'', note:'Schedule' };
 const during = iso => renderCommunity(x=>x, { events:[timed], materials:[] }, Date.parse(iso), timed);
 for (const iso of ['2026-12-27T18:30:00Z','2026-12-27T21:59:59Z']) {
-  assert.equal(during(iso).EVENT_NOTE, 'Schedule');
+  assert.match(during(iso).EVENT_NOTE, /<p>Schedule<\/p>/);
   assert.match(during(iso).NEXT, /Timed/);
 }
-assert.equal(during('2026-12-27T22:00:00Z').EVENT_NOTE, 'המפגש עבר.');
+assert.match(during('2026-12-27T22:00:00Z').EVENT_NOTE, /<p>המפגש עבר\.<\/p>/);
+assert.doesNotMatch(during('2026-12-27T22:00:00Z').EVENT_NOTE, /Schedule/);
 assert.doesNotMatch(during('2026-12-27T22:00:00Z').EVENTS, /Timed/);
+
+// Addresses in the text of an event become links. The text around them stays, and nothing in it becomes markup.
+const link = (href, shown) => `<a href="${href}"><bdi dir="ltr">${shown}</bdi></a>`;
+for (const [value, html] of [
+  ['ראו https://a.example/b?c=1&d=2.', 'ראו ' + link('https://a.example/b?c=1&amp;d=2', 'a.example/b?c=1&amp;d=2') + '.'],
+  ['(http://a.example/x)', '(' + link('https://a.example/x', 'a.example/x') + ')'],
+  ['ב־www.a.example, או hertzel.co.il!', 'ב־' + link('https://www.a.example/', 'www.a.example') + ', או ' + link('https://hertzel.co.il/', 'hertzel.co.il') + '!'],
+  ['https://a.example/wiki/A_(b)', link('https://a.example/wiki/A_(b)', 'a.example/wiki/A_(b)')],
+  ['info@a.example.org', link('mailto:info@a.example.org', 'info@a.example.org')],
+  ['https://a.example/"><script>x</script>', link('https://a.example/', 'a.example') + '&quot;&gt;&lt;script&gt;x&lt;/script&gt;'],
+  ['javascript:alert(1) 20.12.2026 3.5 וכו.', 'javascript:alert(1) 20.12.2026 3.5 וכו.'],
+  ['https://user:pass@a.example https://', 'https://user:pass@a.example https://'],
+]) assert.equal(withLinks(value, escapeHtml), html, value);
+const planned = richText('Come\nearly\n\n20:00 · A <b>\n20:30 - hertzel.co.il\n\nhttps://calendar.app.google/x', escapeHtml);
+assert.equal(planned, '<p>Come<br>early</p><ol class="schedule"><li><time>20:00</time><span>A &lt;b&gt;</span></li><li><time>20:30</time><span>' +
+  link('https://hertzel.co.il/', 'hertzel.co.il') + '</span></li></ol><p><a class="secondary" href="https://calendar.app.google/x">פתיחה ביומן Google ↗</a></p>');
+assert.equal(withoutLinks('Join: https://a.example/b.'), 'Join: .');
 
 // Every page has a title and a description for search and sharing, and every image it names is in static/.
 const pages = ['/','/pedagogy','/interest','/parents','/faculty','/calendar','/slides','/events/2026-12-27'];
