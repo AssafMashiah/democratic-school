@@ -7,6 +7,7 @@ import { imageKinds, maxImageBytes, readImage, removeUnusedImages, saveImage, wi
 import { templateCard } from "./template-card.mjs";
 import { badge, card, copyButton, copyText, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
 import { allLocations, locationById, readLocation, saveLocation } from "./locations.mjs";
+import { linkImage, linksPage, linksPath } from "./links.mjs";
 import { guides, keySettings } from "./mcp-apps.mjs";
 import { answerConnection, connectPath, connections, createKey, disconnect, readConnection } from "./mcp-auth.mjs";
 import { allow, escapeHtml, json, readBytes, readForm, respond, text } from "./http.mjs";
@@ -60,7 +61,7 @@ async function currentUser(request, env) {
   return { user, cookies: user ? signedIn(tokens) : signedOut() };
 }
 
-const sections = [["/admin", "מפגשים", "events"], ["/admin/locations", "מקומות", "locations"], ...reportLinks, ["/admin/connections", "אפליקציות AI", "connections"]];
+const sections = [["/admin", "מפגשים", "events"], ["/admin/locations", "מקומות", "locations"], ...reportLinks, [linksPath, "קישורים ו־QR", "links"], ["/admin/connections", "אפליקציות AI", "connections"]];
 
 const frame = (user, route, content) => `<div class="app"><aside class="side">
 <a class="brand" href="/admin"><img src="/school-logo.webp" width="32" height="32" alt=""><span>ניהול האתר</span></a>
@@ -262,7 +263,8 @@ async function eventPage(env, user, event, { error, values, saved } = {}) {
   }</tbody></table>` : emptyState("parents", "עדיין אין הרשמות", event.registration_open ? "" : "ההרשמה למפגש הזה סגורה.");
   return page(env, event.title, `${pageHeader(escapeHtml(event.title), {
     badges: publishedBadge(event) + openBadge(event), description: when(event) + " · " + escapeHtml(event.location),
-    actions: event.published ? `<a class="btn" href="${escapeHtml(event.url)}">${icon("site")}לעמוד באתר</a>` : "",
+    actions: (isOver(event) ? "" : `<a class="btn" href="${linksPath}?form=event-${event.id}">${icon("links")}קישור ו־QR</a>`) +
+      (event.published ? `<a class="btn" href="${escapeHtml(event.url)}">${icon("site")}לעמוד באתר</a>` : ""),
   })}
 ${saved ? '<p class="notice" role="status">השינויים נשמרו.</p>' : ""}
 <div class="split">${eventForm(values || event, "/admin/events/" + event.id, locations, error)}
@@ -427,6 +429,11 @@ async function view(env, user, url) {
     const place = await locationById(env, +placeId);
     return place ? locationPage(env, user, place, { saved: url.searchParams.has("saved") }) : message(env, "לא נמצא", "המקום לא נמצא.", 404, user);
   }
+  if (route === linksPath) {
+    const links = await linksPage(env, url);
+    return links ? page(env, links.title, links.content, { user, route, status: links.status }) : message(env, "לא נמצא", "הטופס לא נמצא.", 404, user);
+  }
+  if (route === linksPath + "/qr.png") return await linkImage(env, url) || message(env, "לא נמצא", "הטופס לא נמצא.", 404, user);
   const report = await reportPage(env, route, url.searchParams);
   if (report) return page(env, report.title, report.content, { user, route });
   const download = await reportCsv(env, route, url.searchParams);

@@ -20,7 +20,7 @@ The site collects **real family data** (parent names, national IDs, addresses, p
 
 ```sh
 npm ci                 # install the pinned wrangler
-npm test               # build + community, security, admin and MCP tests + migration safety check
+npm test               # build + community, security, admin, MCP and link tests + migration safety check
 npm run preview        # http://127.0.0.1:8788 (never stores submissions)
 ```
 
@@ -87,7 +87,8 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 - HTML-escape every dynamic value (`escapeHtml`). Community links must be `https://` or site-relative.
 - Keep the CSP strict: no `unsafe-inline` or `unsafe-eval`, no new third-party origins without the owner's approval. Scripts are self-hosted (`public/vendor/`).
 - There is no public read or export endpoint, and there must not be one. Any admin or reporting feature must sit behind the admin sign-in (see below).
-- PostHog: only `public/analytics.js`, which sends anonymous events to the PostHog project of buildingis.art, marked `site: democratic-school`: page views, clicks towards the interest form, and arrival at `/thanks` after a saved form. A random visit id lives in the browser tab only. Never load it on the interest form or the admin, never send form data or any query parameter except the `utm_source` label of a shared link (letters, digits, `-` and `_` only), and do not add the PostHog library, whose autocapture and session recording could read the forms. It sends from the production hostnames only.
+- PostHog in the browser: only `public/analytics.js`, which sends anonymous events to the PostHog project of buildingis.art, marked `site: democratic-school`: page views, clicks towards the interest form, and arrival at `/thanks` after a saved form. A random visit id lives in the browser tab only. Never load it on the interest form or the admin, never send form data or any query parameter except the `utm_source` label of a shared link (letters, digits, `-` and `_` only), and do not add the PostHog library, whose autocapture and session recording could read the forms. It sends from the production hostnames only.
+- Form counts (`src/measure.mjs`): the Worker itself sends `form_opened` and `form_completed` to the same PostHog project for `/interest`, `/parents` and `/events/*`, so no script is needed beside a form. Only the page's path, the site's name and the `utm_source` label go out, with a new random id each time. Never add form data, the visitor's address or browser, or an id that links counts. Production hostnames only, and not for visitors who send Do Not Track or Global Privacy Control.
 - Google Analytics (`src/google-tag.mjs`, `public/google-tag.js`) runs only when `GOOGLE_TAG_ID` is set, and only on the listed pages, which have no form. Never add it to `/interest`, `/parents`, `/events/*` or `/admin`: Google's script can read form fields. Those pages must keep a CSP without Google hosts. Advertising features stay off, and only `utm_*` parameters are sent.
 - GitHub Actions are pinned to commit SHAs, use `permissions: contents: read` by default and `persist-credentials: false`. Never interpolate untrusted input (PR titles, branch names) into `run:` scripts.
 - Dependabot (`.github/dependabot.yml`) opens weekly PRs for npm and Actions against `main`. They go through CI and the owner's review like any other change.
@@ -106,6 +107,7 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 - **Event images** (`src/event-images.mjs`): each event can have a background and a logo, stored in the private R2 bucket bound as `IMAGES`, with a row in D1 (`event_images`). The Worker serves them from `/event-images/` at an address with a hash of the content, through Cloudflare's cache (on the custom domains only: `workers.dev` has no cache). The admin page shrinks a photo in the browser, which also removes its location data. The server accepts only JPEG and PNG, by their bytes, up to 600 KB. Never accept SVG: it can carry scripts.
 - **Event questions** (`events.faq`) are an optional JSON list of `question` and `answer`. The section shows only when it has entries.
 - The title, description and `og:` tags of every event page come from the event, including the fixed page `public/families.html`. Do not write event facts into the templates.
+- **Links and QR codes** (`/admin/links`, `src/links.mjs`): a link with a label and its QR code for every form, new events included. A link is only the page's address with `?utm_source=<label>`, and nothing is stored. Codes are printed and shown on slides, so never change these addresses or the rule for labels. A new form needs a line in `forms()` in `src/links.mjs`, and its path in `formPage` in `src/measure.mjs` and in the `countOpened` call in `src/worker.mjs`. `src/qr.mjs` draws the codes without a package.
 - `event_registrations` holds personal data. Treat it like `interest`: no public read, no copies in issues, logs or fixtures.
 - `src/reports.mjs` shows `interest`, `interest_updates` and `parent_group` with CSV downloads. Keep these reports read-only and national IDs masked, in the downloads too.
 

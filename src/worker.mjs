@@ -5,6 +5,7 @@ import { serveImage, withBackground } from "./event-images.mjs";
 import { handleAdmin, isAdminRoute } from "./admin.mjs";
 import { handleMcp } from "./mcp.mjs";
 import { discovery, registerApp, token } from "./mcp-auth.mjs";
+import { countCompleted, countOpened } from "./measure.mjs";
 import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
 import { templateCard } from "./template-card.mjs";
@@ -187,7 +188,11 @@ export default {
     if (route === "/oauth/token") return token(request, env);
     if (route === "/oauth/register") return registerApp(request, env);
     if (isAdminRoute(route)) return handleAdmin(request, url, env);
-    if (["/api/interest", "/api/parents", "/api/event-registration"].includes(route)) return submit(request, url, env);
+    if (["/api/interest", "/api/parents", "/api/event-registration"].includes(route)) {
+      const answer = await submit(request, url, env);
+      if (answer.status === 200 || answer.status === 303) countCompleted(request, url, context);
+      return answer;
+    }
     if (route === "/api/streets" && request.method === "GET") return cityStreets(request, url, env, context);
 
     if (!["GET", "HEAD"].includes(request.method)) return respond("Method not allowed", "text/plain", 405, { allow: "GET, HEAD" });
@@ -260,6 +265,7 @@ export default {
       return respond(request.method === "HEAD" ? null : sitemap, "application/xml", 200);
     }
     if (!event && !Object.hasOwn(types, route)) return notFound();
+    if (event || ["/interest", "/parents"].includes(route)) countOpened(request, url, context);
     const source = withBackground(assets[page], event).replace(/\{\{([A-Z_]+)\}\}/gu, (marker, name) => replacements[name] ?? marker);
     const tag = googleTag(route, env, versions["/google-tag.js"]);
     if (tag) Object.assign(headers, tag.headers);
