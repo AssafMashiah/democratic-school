@@ -238,7 +238,7 @@ assert.equal(db.prepare("SELECT count(*) n FROM admin_audit WHERE action = 'mcp.
 const list = await (await send("/admin/connections", { headers: cookie("good") })).text();
 assert.equal(list.match(/data-copy="([^"]*)"/)[1], origin + "/mcp");
 assert.match(list, /Claude Code/);
-for (const app of ["ChatGPT", "Gemini", "MiniMax", "Grok", "Mistral", "Perplexity"]) assert.match(list, new RegExp(`<summary><strong>${app}<`));
+for (const app of ["ChatGPT", "Gemini", "MiniMax", "Grok", "Mistral", "Perplexity"]) assert.match(list, new RegExp(`<strong>${app}<`));
 assert.doesNotMatch(list, / style=|undefined/);
 const last = db.prepare("SELECT id FROM mcp_connections WHERE access_hash = ?").get(createHash("sha256").update(access_token).digest("base64url")).id;
 assert.equal((await post(`/admin/connections/${last}/delete`, {})).status, 400);

@@ -249,14 +249,48 @@ summary { color: var(--muted); font-size: 13px; cursor: pointer; }
 .image [role=status] { margin-top: .5rem; color: var(--danger); font-size: 13px; }
 .image [role=status]:empty { display: none; }
 
-/* The AI apps: one closed line for each, with its steps inside. */
-.app-guide { margin-top: 0; border-top: 1px solid var(--border); padding-block: .75rem; }
-.copy + .app-guide { margin-top: 1.25rem; }
-.app-guide summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; color: var(--fg); font-size: 14px; }
-.app-guide :is(p, ol) { margin-block: .75rem; }
+/* The AI apps page: the address, what is connected, and a tile for each app that opens over the whole row. */
+.app-address { padding: 1.5rem; border: 1px solid color-mix(in oklch, var(--accent) 25%, var(--border)); border-radius: 16px; background: radial-gradient(circle at 0 0, var(--accent-soft), transparent 70%), var(--surface); }
+.app-address h2 { font: 500 20px/1.3 var(--display); }
+.app-address p, .app-group-head p { color: var(--muted); }
+.app-address .copy { margin-bottom: 0; }
+.page > .app-group { margin-top: 2rem; }
+.app-group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; margin-bottom: .75rem; }
+.app-group-head h2 { font-size: 16px; }
+.app-group-head p { font-size: 13px; }
+.app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); grid-auto-flow: dense; gap: .75rem; }
+.app-tile { min-width: 0; margin: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); transition: border-color .15s, box-shadow .15s; }
+.app-tile:hover { border-color: var(--accent); box-shadow: 0 4px 16px var(--fg-soft); }
+.app-tile[open] { grid-column: 1 / -1; border-color: var(--accent); }
+.app-tile summary { display: flex; align-items: center; gap: .75rem; padding: .875rem 1rem; border-radius: 12px; color: var(--fg); font-size: 14px; list-style: none; }
+.app-tile summary::-webkit-details-marker { display: none; }
+.app-tile summary > .icon { color: var(--muted); transition: transform .15s; }
+.app-tile[open] summary > .icon { transform: rotate(180deg); }
+.app-letter { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font: 500 18px/1 var(--display); }
+.app-name { flex: 1; min-width: 0; }
+.app-name strong { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.app-name > span { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.app-steps { display: grid; gap: 1rem; padding: .25rem 1rem 1.25rem; }
+.app-note { max-width: 42rem; padding: .625rem .875rem; border-radius: 8px; background: var(--fg-soft); font-size: 13px; }
+.app-steps ol { display: grid; gap: .625rem; margin: 0; padding: 0; counter-reset: step; list-style: none; }
+.app-steps li { display: flex; gap: .75rem; counter-increment: step; }
+.app-steps li::before { content: counter(step); display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 500; }
+.app-steps .copy { margin: 0; }
+.app-list { margin: 0; padding: 0; list-style: none; }
+.app-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .875rem 1.25rem; border-top: 1px solid var(--border); }
+.app-list .app-name { flex-basis: 12rem; }
+.key-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
+.key-form .field { flex: 1 1 14rem; }
+.key-form .notice { flex-basis: 100%; }
 
-/* A whole box that copies its text. */
-.copy { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; margin-block: .75rem; padding: .75rem 1rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--fg); font: inherit; text-align: start; cursor: pointer; }
+/* A whole box that copies its text, and a button that copies without showing it. */
+.copy { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; margin-block: .75rem; padding: .625rem 1rem; padding-inline-end: .625rem; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--fg); font: inherit; text-align: start; cursor: pointer; transition: border-color .15s; }
 .copy:hover { border-color: var(--accent); }
 .copy bdi { flex: 1; min-width: 0; text-align: left; white-space: pre-wrap; }
-.copy > span { display: flex; flex: none; align-items: center; gap: .375rem; color: var(--accent); font-size: 12px; }
+[data-copy] > span { display: flex; flex: none; align-items: center; gap: .5rem; }
+.copy > span { padding: .5rem .75rem; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 500; }
+.copy .icon { width: 16px; height: 16px; }
+@media (max-width: 767px) {
+  .copy { flex-direction: column; align-items: stretch; padding: .75rem; }
+  .copy > span { justify-content: center; min-height: 40px; }
+}

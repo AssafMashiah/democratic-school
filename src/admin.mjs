@@ -5,7 +5,7 @@ import { isOver, mapUrl } from "./community.mjs";
 import { allEvents, eventById, maxQuestions, readEvent, saveEvent } from "./events.mjs";
 import { imageKinds, maxImageBytes, readImage, removeUnusedImages, saveImage, withImages } from "./event-images.mjs";
 import { templateCard } from "./template-card.mjs";
-import { badge, card, copyText, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
+import { badge, card, copyButton, copyText, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
 import { allLocations, locationById, readLocation, saveLocation } from "./locations.mjs";
 import { guides, keySettings } from "./mcp-apps.mjs";
 import { answerConnection, connectPath, connections, createKey, disconnect, readConnection } from "./mcp-auth.mjs";
@@ -309,29 +309,37 @@ function connectPage(env, user, asked) {
 
 const moment = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" });
 
-const ways = { "sign-in": badge("ok", "כניסה ואישור"), key: badge("", "מפתח אישי"), away: badge("", "רק בארצות הברית"), none: badge("", "לא נתמך") };
-const guide = ({ name, way, link, note, steps, code }) => `<details class="app-guide"><summary><strong>${name}</strong>${ways[way]}</summary>
-${note ? `<p>${note}</p>` : ""}${steps ? `<ol>${steps.map(step => `<li>${step}</li>`).join("")}</ol>` : ""}
-${code ? copyText(escapeHtml(code)) : ""}
-${link ? `<a class="btn small" href="${escapeHtml(link)}" target="_blank" rel="noopener">פתיחת ${name}</a>` : ""}</details>`;
+const ways = { "sign-in": "כניסה ואישור", key: "עם מפתח אישי", away: "רק בארצות הברית", none: "לא נתמך" };
+const letter = name => `<span class="app-letter" aria-hidden="true">${escapeHtml(name[0].toUpperCase())}</span>`;
+
+// One app is a tile. Opening it takes the whole row and closes the one that was open.
+const appTile = address => ({ name, way, link, note, steps, code }) => `<details class="app-tile" name="app"><summary>${letter(name)}
+<span class="app-name"><strong>${name}</strong><span>${ways[way]}</span></span>${icon("open")}</summary><div class="app-steps">
+${note ? `<p class="app-note">${note}</p>` : ""}${steps ? `<ol>${steps.map(step => `<li><span>${step}</span></li>`).join("")}</ol>` : ""}${code ? copyText(escapeHtml(code)) : ""}
+${way === "none" ? "" : `<div class="actions">${link ? `<a class="btn primary" href="${escapeHtml(link)}" target="_blank" rel="noopener">פתיחת ${name}${icon("site")}</a>` : ""}
+${way === "key" ? '<a class="btn" href="#key">יצירת מפתח</a>' : copyButton(escapeHtml(address), "העתקת הכתובת")}</div>`}</div></details>`;
+
+const connectionRow = row => `<li>${letter(row.name)}<div class="app-name"><strong>${escapeHtml(row.name)}</strong>
+<span><bdi>${escapeHtml(row.admin_email)}</bdi> · ${row.key ? "מפתח עד " + day.format(row.refresh_expires * 1000) : "פעילות אחרונה " + moment.format(row.refreshed_at * 1000)}</span></div>
+${confirmForm(`/admin/connections/${row.id}/delete`, "לנתק", "ניתוק", " ghost")}</li>`;
 
 async function connectionsPage(env, user, origin, { created, error } = {}) {
   const address = origin + "/mcp";
   const rows = await connections(env);
-  const list = rows.length ? `<table><thead><tr><th>אפליקציה</th><th>חשבון</th><th>פעילות</th><th>ניתוק</th></tr></thead><tbody>${rows.map(row =>
-    `<tr><td>${escapeHtml(row.name)}${row.key ? '<div class="place">מפתח אישי</div>' : ""}</td><td><bdi>${escapeHtml(row.admin_email)}</bdi></td>
-<td class="nowrap">${row.key ? "בתוקף עד " + day.format(row.refresh_expires * 1000) : moment.format(row.refreshed_at * 1000)}</td>
-<td>${confirmForm(`/admin/connections/${row.id}/delete`, "לנתק", "ניתוק", " ghost")}</td></tr>`).join("")}</tbody></table>`
-    : emptyState("connections", "אין חיבורים", "חיבור חדש יופיע כאן אחרי האישור.");
-  const shown = created ? card(`המפתח של ${escapeHtml(created.name)}`, `<p>המפתח מוצג רק עכשיו. מי שמחזיק בו יכול ליצור ולעדכן מפגשים בשמך, ולכן אין לשלוח אותו לאיש.</p>
+  const tiles = (title, hint, chosen) => `<section class="app-group"><div class="app-group-head"><h2>${title}</h2><p>${hint}</p></div>
+<div class="app-grid">${guides(address).filter(app => chosen.includes(app.way)).map(appTile(address)).join("")}</div></section>`;
+  const shown = created ? card(`המפתח של ${escapeHtml(created.name)} מוכן`, `<p>המפתח מוצג רק עכשיו. מי שמחזיק בו יכול ליצור ולעדכן מפגשים בשמך, ולכן אין לשלוח אותו לאיש.</p>
 <p class="field">מפתח</p>${copyText(created.key)}
 <p class="field">הגדרות JSON, למשל ל־MiniMax</p>${copyText(escapeHtml(keySettings(address, created.key)))}`) : "";
   return page(env, "אפליקציות AI", `${pageHeader("אפליקציות AI", { description: "אפליקציות שיכולות ליצור ולעדכן מפגשים ומקומות בשמך. אין להן גישה להרשמות ולטפסים." })}
-${shown}${card("חיבור חדש", `<p>הכתובת לכל האפליקציות:</p>${copyText(escapeHtml(address))}${guides(address).map(guide).join("")}`)}
-${card("מפתח אישי", `<form method="post" action="/admin/connections">${error ? '<p class="notice error" role="alert">יש למלא שם עד 60 תווים.</p>' : ""}
+${shown}<section class="app-address"><h2>הכתובת לחיבור</h2><p>מעתיקים, מדביקים באפליקציה ומאשרים.</p>${copyText(escapeHtml(address))}</section>
+${rows.length ? card("מחובר עכשיו", `<ul class="app-list">${rows.map(connectionRow).join("")}</ul>`, { action: badge("ok", String(rows.length)), flush: true }) : ""}
+${tiles("חיבור בכניסה", "נכנסים לניהול ומאשרים, בלי מפתח.", ["sign-in"])}
+${tiles("חיבור במפתח אישי", "לאפליקציה שאין בה כניסה מהדפדפן.", ["key"])}
+<div id="key">${card("מפתח חדש", `<form class="key-form" method="post" action="/admin/connections">${error ? '<p class="notice error" role="alert">יש למלא שם עד 60 תווים.</p>' : ""}
 <label class="field">לאיזו אפליקציה?<input name="name" maxlength="60" required placeholder="MiniMax"></label>
-<div class="form-end"><button class="btn primary" type="submit">יצירת מפתח</button></div></form>`, { hint: "לאפליקציה שאין בה כניסה מהדפדפן. המפתח תקף לשנה." })}
-${card("חיבורים פעילים", list, { flush: true })}`, { user, route: "/admin/connections", status: error ? 400 : 200 });
+<button class="btn primary" type="submit">יצירת מפתח</button></form>`, { hint: "המפתח תקף לשנה, ואפשר לנתק אותו בכל רגע." })}</div>
+${tiles("לא זמין כרגע", "המגבלה היא של האפליקציה עצמה.", ["away", "none"])}`, { user, route: "/admin/connections", status: error ? 400 : 200 });
 }
 
 async function change(request, env, user, route) {
