@@ -8,7 +8,9 @@ const icons = {
   interest: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
   updates: '<path d="M12.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v9.5"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M13.378 15.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
   parents: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  links: '<rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3M21 21v.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1"/>',
   out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/>',
   plus: '<path d="M5 12h14M12 5v14"/>',
   site: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
@@ -27,5 +29,9 @@ export const card = (title, content, { hint = "", action = "", flush = false } =
   title ? `<div class="card-head"><div><h2>${title}</h2>${hint ? `<p>${hint}</p>` : ""}</div>${action}</div>` : ""}<div class="card-body">${content}</div></section>`;
 
 export const emptyState = (name, title, body = "") => `<div class="empty"><span>${icon(name)}</span><p><strong>${title}</strong></p>${body ? `<p>${body}</p>` : ""}</div>`;
+
+// Text that a click copies (admin.js). The same line says that it was copied.
+export const copyText = value => `<button class="copy" type="button" data-copy="${value}"><bdi class="mono" dir="ltr">${value}</bdi>
+<span role="status">${icon("copy")}<span>העתקה</span></span></button>`;
 
 export const downloadLink = href => `<a class="btn" href="${href}">${icon("download")}הורדה (CSV)</a>`;
