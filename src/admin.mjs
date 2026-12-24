@@ -5,7 +5,7 @@ import { isOver, mapUrl } from "./community.mjs";
 import { allEvents, eventById, maxQuestions, readEvent, saveEvent } from "./events.mjs";
 import { imageKinds, maxImageBytes, readImage, removeUnusedImages, saveImage, withImages } from "./event-images.mjs";
 import { templateCard } from "./template-card.mjs";
-import { badge, card, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
+import { badge, card, copyText, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
 import { allLocations, locationById, readLocation, saveLocation } from "./locations.mjs";
 import { guides, keySettings } from "./mcp-apps.mjs";
 import { answerConnection, connectPath, connections, createKey, disconnect, readConnection } from "./mcp-auth.mjs";
@@ -312,7 +312,7 @@ const moment = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", da
 const ways = { "sign-in": badge("ok", "כניסה ואישור"), key: badge("", "מפתח אישי"), away: badge("", "רק בארצות הברית"), none: badge("", "לא נתמך") };
 const guide = ({ name, way, link, note, steps, code }) => `<details class="app-guide"><summary><strong>${name}</strong>${ways[way]}</summary>
 ${note ? `<p>${note}</p>` : ""}${steps ? `<ol>${steps.map(step => `<li>${step}</li>`).join("")}</ol>` : ""}
-${code ? `<p class="account-id mono"><bdi dir="ltr">${escapeHtml(code)}</bdi></p>` : ""}
+${code ? copyText(escapeHtml(code)) : ""}
 ${link ? `<a class="btn small" href="${escapeHtml(link)}" target="_blank" rel="noopener">פתיחת ${name}</a>` : ""}</details>`;
 
 async function connectionsPage(env, user, origin, { created, error } = {}) {
@@ -324,10 +324,10 @@ async function connectionsPage(env, user, origin, { created, error } = {}) {
 <td>${confirmForm(`/admin/connections/${row.id}/delete`, "לנתק", "ניתוק", " ghost")}</td></tr>`).join("")}</tbody></table>`
     : emptyState("connections", "אין חיבורים", "חיבור חדש יופיע כאן אחרי האישור.");
   const shown = created ? card(`המפתח של ${escapeHtml(created.name)}`, `<p>המפתח מוצג רק עכשיו. מי שמחזיק בו יכול ליצור ולעדכן מפגשים בשמך, ולכן אין לשלוח אותו לאיש.</p>
-<div class="fields"><label class="field wide">מפתח<input class="mono" dir="ltr" readonly value="${created.key}"></label>
-<label class="field wide">הגדרות JSON, למשל ל־MiniMax<textarea class="mono" dir="ltr" rows="12" readonly>${escapeHtml(keySettings(address, created.key))}</textarea></label></div>`) : "";
+<p class="field">מפתח</p>${copyText(created.key)}
+<p class="field">הגדרות JSON, למשל ל־MiniMax</p>${copyText(escapeHtml(keySettings(address, created.key)))}`) : "";
   return page(env, "אפליקציות AI", `${pageHeader("אפליקציות AI", { description: "אפליקציות שיכולות ליצור ולעדכן מפגשים ומקומות בשמך. אין להן גישה להרשמות ולטפסים." })}
-${shown}${card("חיבור חדש", `<p>הכתובת לכל האפליקציות:</p><p class="account-id mono"><bdi dir="ltr">${escapeHtml(address)}</bdi></p>${guides(address).map(guide).join("")}`)}
+${shown}${card("חיבור חדש", `<p>הכתובת לכל האפליקציות:</p>${copyText(escapeHtml(address))}${guides(address).map(guide).join("")}`)}
 ${card("מפתח אישי", `<form method="post" action="/admin/connections">${error ? '<p class="notice error" role="alert">יש למלא שם עד 60 תווים.</p>' : ""}
 <label class="field">לאיזו אפליקציה?<input name="name" maxlength="60" required placeholder="MiniMax"></label>
 <div class="form-end"><button class="btn primary" type="submit">יצירת מפתח</button></div></form>`, { hint: "לאפליקציה שאין בה כניסה מהדפדפן. המפתח תקף לשנה." })}

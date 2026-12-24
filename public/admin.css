@@ -251,6 +251,12 @@ summary { color: var(--muted); font-size: 13px; cursor: pointer; }
 
 /* The AI apps: one closed line for each, with its steps inside. */
 .app-guide { margin-top: 0; border-top: 1px solid var(--border); padding-block: .75rem; }
-.account-id + .app-guide { margin-top: 1.25rem; }
+.copy + .app-guide { margin-top: 1.25rem; }
 .app-guide summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; color: var(--fg); font-size: 14px; }
 .app-guide :is(p, ol) { margin-block: .75rem; }
+
+/* A whole box that copies its text. */
+.copy { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; margin-block: .75rem; padding: .75rem 1rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--fg); font: inherit; text-align: start; cursor: pointer; }
+.copy:hover { border-color: var(--accent); }
+.copy bdi { flex: 1; min-width: 0; text-align: left; white-space: pre-wrap; }
+.copy > span { display: flex; flex: none; align-items: center; gap: .375rem; color: var(--accent); font-size: 12px; }
