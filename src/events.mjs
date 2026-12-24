@@ -1,10 +1,13 @@
 // Public events and registration. Events are rows in D1, managed from /admin (src/admin.mjs).
+import { audit } from "./admins.mjs";
 import { community } from "./community.mjs";
 import { withImages } from "./event-images.mjs";
 import { json, text } from "./http.mjs";
+import { readGoogle } from "./locations.mjs";
 
 const noticeVersion = "event-registration-v1";
 export const maxGuests = 10;
+export const maxQuestions = 20;
 
 // All columns, so that the site also reads events before the newest migration has run.
 const columns = `events.*,
@@ -121,4 +124,55 @@ export async function register(env, data, { phone, email }) {
     console.error("Event registration could not be saved");
     return json({ message: "ההרשמה לא נשמרה. אפשר לנסות שוב." }, 503);
   }
+}
+
+// The admin form and the MCP server (src/mcp.mjs) both go through readEvent and saveEvent.
+const lines = value => String(value ?? "").replace(/\r\n?/g, "\n").trim();
+
+export function readEvent(data) {
+  const answers = data.getAll("answer");
+  const questions = data.getAll("question").map((question, index) => ({ question: text(question), answer: lines(answers[index]) }))
+    .filter(({ question, answer }) => question || answer);
+  const google = readGoogle(data);
+  const values = {
+    title: text(data.get("title")),
+    event_date: text(data.get("event_date")),
+    event_time: text(data.get("event_time")) || null,
+    location: text(data.get("location")),
+    ...google.values,
+    details: lines(data.get("details")),
+    questions,
+    faq: JSON.stringify(questions),
+    published: data.get("published") ? 1 : 0,
+    registration_open: data.get("registration_open") ? 1 : 0,
+    capacity: text(data.get("capacity")) || null,
+  };
+  const date = /^20\d\d-\d\d-\d\d$/.test(values.event_date) ? new Date(values.event_date + "T00:00:00Z") : null;
+  let error;
+  if (!values.title || values.title.length > 120 || !values.location || values.location.length > 200) error = "יש למלא שם ומקום.";
+  else if (google.error) error = google.error;
+  else if (!date || Number.isNaN(+date) || date.toISOString().slice(0, 10) !== values.event_date) error = "התאריך אינו תקין.";
+  else if (values.event_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.event_time)) error = "השעה אינה תקינה.";
+  else if (values.details.length > 2000) error = "הפרטים ארוכים מ־2,000 תווים.";
+  else if (questions.length > maxQuestions) error = `אפשר להוסיף עד ${maxQuestions} שאלות.`;
+  else if (questions.some(({ question, answer }) => !question || !answer)) error = "לכל שאלה צריך למלא גם תשובה, ולכל תשובה גם שאלה.";
+  else if (questions.some(({ question, answer }) => question.length > 200 || answer.length > 2000)) error = "שאלה יכולה לכלול עד 200 תווים, ותשובה עד 2,000.";
+  else if (values.capacity && (!/^[1-9]\d{0,3}$/.test(values.capacity) || +values.capacity > 5000)) error = "מספר המקומות צריך להיות בין 1 ל־5,000.";
+  else if (values.capacity) values.capacity = +values.capacity;
+  return { values, error };
+}
+
+const savedFields = ["title", "event_date", "event_time", "location", "google_address", "map_url", "details", "published", "registration_open", "capacity", "faq"];
+
+// Creates an event, or updates the one with this id. Returns its id.
+export async function saveEvent(env, user, values, id, source = "") {
+  const fields = savedFields.map(name => values[name]);
+  const [saved] = await env.DB.batch(id ? [
+    env.DB.prepare(`UPDATE events SET ${savedFields.map(name => name + " = ?").join(", ")}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`).bind(...fields, id),
+    audit(env, user, source + "event.update", id),
+  ] : [
+    env.DB.prepare(`INSERT INTO events (${savedFields.join(", ")}) VALUES (${savedFields.map(() => "?").join(", ")})`).bind(...fields),
+    audit(env, user, source + "event.create"),
+  ]);
+  return id ?? saved.meta.last_row_id;
 }

@@ -3,12 +3,13 @@
   "private": true,
   "scripts": {
     "build": "node src/build.mjs",
-    "test": "node src/build.mjs && node src/community.test.mjs && node src/security.test.mjs && node src/admin.test.mjs && node src/check-migrations.mjs",
+    "test": "node src/build.mjs && node src/community.test.mjs && node src/security.test.mjs && node src/admin.test.mjs && node src/mcp.test.mjs && node src/check-migrations.mjs",
     "preview": "node src/build.mjs && node src/preview.mjs",
     "deploy": "wrangler deploy --config wrangler.jsonc --env=\"\"",
     "deploy:dev": "wrangler d1 migrations apply DB --env dev --remote && wrangler deploy --config wrangler.jsonc --env dev"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
     "@slidev/cli": "53.5.2",
     "@slidev/theme-default": "0.25.0",
     "wrangler": "4.176.1"
@@ -23,5 +24,9 @@
     "monaco-editor": {
       "dompurify": "3.5.2"
     }
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.7"
   }
 }

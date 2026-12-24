@@ -3,6 +3,8 @@ import { committees } from "./committees.mjs";
 import { findEvent, loadEvents, register, registrationForm } from "./events.mjs";
 import { serveImage, withBackground } from "./event-images.mjs";
 import { handleAdmin, isAdminRoute } from "./admin.mjs";
+import { handleMcp } from "./mcp.mjs";
+import { discovery, token } from "./mcp-auth.mjs";
 import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
 import { templateCard } from "./template-card.mjs";
@@ -181,11 +183,15 @@ export default {
     if (url.protocol === "http:" && siteOrigins(env).includes("https://" + url.host)) {
       return respond(null, "text/plain", 301, { location: "https://" + url.host + route + url.search });
     }
+    if (route === "/mcp") return handleMcp(request, url, env);
+    if (route === "/oauth/token") return token(request, env);
     if (isAdminRoute(route)) return handleAdmin(request, url, env);
     if (["/api/interest", "/api/parents", "/api/event-registration"].includes(route)) return submit(request, url, env);
     if (route === "/api/streets" && request.method === "GET") return cityStreets(request, url, env, context);
 
     if (!["GET", "HEAD"].includes(request.method)) return respond("Method not allowed", "text/plain", 405, { allow: "GET, HEAD" });
+    const connecting = discovery(route, url.origin);
+    if (connecting) return connecting;
     if (route.startsWith("/deck/") && Object.hasOwn(assets, route) && !route.endsWith(".webp")) {
       const body = request.method === "HEAD" ? null : assets[route];
       if (route === "/deck/") {

@@ -127,7 +127,7 @@ input[type=checkbox] { accent-color: var(--accent); }
 .toggle input:focus-visible { border-radius: 99px; }
 @media (forced-colors: active) { .toggle input { appearance: auto; } }
 .fields + .toggle { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
-.form-end { display: flex; justify-content: flex-end; margin-top: 1.25rem; }
+.form-end { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1.25rem; }
 .confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; }
 .confirm label { display: flex; align-items: center; gap: .5rem; font-size: 13px; }
 td .confirm { flex-wrap: nowrap; justify-content: flex-end; }
