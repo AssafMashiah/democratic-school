@@ -113,8 +113,7 @@ if (savedPlace) {
 }
 
 // Questions and answers in the event form.
-const questions = document.querySelector("#questions");
-if (questions) {
+for (const questions of document.querySelectorAll("fieldset.questions[data-max]")) {
   const add = questions.querySelector("[data-add]");
   const pairs = () => questions.querySelectorAll(".pair");
   const sync = () => { add.hidden = pairs().length >= Number(questions.dataset.max); };

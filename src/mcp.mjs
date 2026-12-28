@@ -63,14 +63,14 @@ function asForm(values) {
   return form;
 }
 
-async function storeEvent(env, user, current, { place_id, ...changes }) {
+async function storeEvent(env, user, current, { place_id, ...changes }, recap) {
   let chosen = {};
   if (place_id) {
     const saved = await locationById(env, place_id);
     if (!saved) return refuse("There is no saved place with this id");
     chosen = { location: saved.name, google_address: saved.google_address, map_url: saved.map_url };
   }
-  const { values, error } = readEvent(asForm({ ...current, ...chosen, ...changes }));
+  const { values, error } = readEvent(asForm({ ...current, ...chosen, ...changes }), recap);
   if (error) return refuse(error);
   return answer(fullEvent(await eventById(env, await saveEvent(env, user, values, current.id, source))));
 }
@@ -120,7 +120,7 @@ function buildServer(env, user) {
     const event = await eventById(env, id);
     if (!event) return refuse("There is no event with this id");
     const { id: _, page, ...current } = fullEvent(event);
-    return storeEvent(env, user, { ...current, id }, values);
+    return storeEvent(env, user, { ...current, id }, values, event.recap);
   });
 
   tool("list_places", "List saved places", "Places that events can use.", {}, reads, async () => answer(await allLocations(env)));

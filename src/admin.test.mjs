@@ -125,12 +125,12 @@ assert.match(calendar, /href="\/events\/2"/);
 const eventHtml = await (await get("/events/2", {})).text();
 assert.match(eventHtml, /id="event-form"/);
 assert.doesNotMatch(eventHtml, /{{[A-Z_]+}}|<b>/);
-assert.equal((await get("/events/1", {})).headers.get("location"), "/events/2026-12-27");
+assert.equal((await get("/events/1", {})).headers.get("location"), "/events/2026-12-27?view=summary");
 assert.equal((await get("/events/99", {})).status, 404);
 
 // Places: the navigation button uses the link, then the Google location, then the place itself.
 const mapOf = async route => (await (await get(route, {})).text()).match(/href="([^"]*)">ניווט/)[1];
-assert.equal(await mapOf("/events/2026-12-27"), "https://www.google.com/maps/search/?api=1&amp;query=Jabotinski%20St%2029%2C%20Herzliya%2C%204680001%2C%20Israel");
+assert.equal(await mapOf("/events/2026-12-27?view=summary"), "https://www.google.com/maps/search/?api=1&amp;query=Jabotinski%20St%2029%2C%20Herzliya%2C%204680001%2C%20Israel");
 assert.ok((await mapOf("/events/2")).endsWith("query=" + encodeURIComponent(meeting.location)));
 await post("/admin/events/2", { ...meeting, google_address: "Town Hall" });
 assert.match(await mapOf("/events/2"), /query=Town%20Hall$/);
@@ -263,7 +263,7 @@ assert.equal((await post("/admin/events/2/images/background/delete", { confirm: 
 assert.match(share(await sharePage()), /2-logo-/);
 assert.equal(files.size, 1);
 assert.equal((await upload("logo", png, signedIn("good"), 1)).status, 200);
-assert.match(share(await (await get("/events/2026-12-27", {})).text()), /1-logo-/, "the fixed page follows its event too");
+assert.match(share(await (await get("/events/2026-12-27?view=summary", {})).text()), /1-logo-/, "the fixed page follows its event too");
 
 // Unpublishing hides the event and closes its registration.
 assert.equal((await post("/admin/events/2", { ...meeting, published: "" })).status, 303);
@@ -325,7 +325,7 @@ assert.equal(weeks.points.at(-1).n, 1);
 
 // Before the migration has run, the site shows the built-in list.
 const old = { ...env, DB: { prepare: () => { throw new Error("no such table: events"); } } };
-assert.equal((await get("/events/2026-12-27", {}, old)).status, 200);
+assert.equal((await get("/events/2026-12-27?view=summary", {}, old)).status, 200);
 assert.equal((await get("/calendar", {}, old)).status, 200);
 assert.match(renderCommunity(escapeHtml, community, Date.parse("2026-12-01")).EVENTS, /\/events\/2026-12-27/); // The list drops an event once its day is over.
 // Between the release and its migration, events come from the database and only the images are missing.
@@ -333,6 +333,25 @@ const between = { ...env, DB: { ...env.DB, prepare: sql => {
   if (sql.includes("event_images")) throw new Error("no such table: event_images");
   return statement(sql);
 } } };
-const early = await (await get("/events/2026-12-27", {}, between)).text();
+const early = await (await get("/events/2026-12-27?view=summary", {}, between)).text();
 assert.match(early, /class="scene"/);
+// Separate editable recap and invitation, including the legacy meeting defaults.
+const editor = await (await get("/admin/events/1")).text();
+assert.match(editor, /name="recap_watch"[^>]+value="\/deck\/meeting\/"/);
+assert.equal(editor.match(/name="recap_question"/g).length, 12); // 11 plus the empty template
+const edited = { ...meeting, event_date: "2020-01-01", recap_title: "Recap <b>", recap_intro: "After <em>",
+  recap_question: "Recap question?", recap_answer: "Answer <script>", question: "Before?", answer: "Before",
+  recap_watch: "/deck/", recap_pdf: "/downloads/file.pdf" };
+for (const recap_pdf of ["javascript:alert(1)", "//example.org", "http://example.org", "/\\example.org"]) {
+  assert.equal((await post("/admin/events/1", { ...edited, recap_pdf })).status, 400);
+}
+assert.equal((await post("/admin/events/1", edited)).status, 303);
+const recapPage = await (await get("/events/2026-12-27?view=summary", {})).text();
+assert.match(recapPage, /Recap &lt;b&gt;/);
+assert.match(recapPage, /Answer &lt;script&gt;/);
+assert.match(recapPage, /href="\/downloads\/file.pdf"/);
+assert.doesNotMatch(recapPage, /Before\?/);
+const detailsPage = await (await get("/events/2026-12-27?view=event", {})).text();
+assert.match(detailsPage, /Before\?/);
+assert.doesNotMatch(detailsPage, /Recap question/);
 console.log("Admin checks passed");

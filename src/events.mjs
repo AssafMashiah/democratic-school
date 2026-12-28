@@ -1,5 +1,6 @@
 // Public events and registration. Events are rows in D1, managed from /admin (src/admin.mjs).
 import { audit } from "./admins.mjs";
+import { familiesRecap } from "./families-recap.mjs";
 import { community } from "./community.mjs";
 import { withImages } from "./event-images.mjs";
 import { json, text } from "./http.mjs";
@@ -28,16 +29,32 @@ export function isPast(event, now = Date.now()) {
   return event.start < new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jerusalem" }).format(now);
 }
 
-function questionsOf(row) {
+// Legacy rows contain a plain FAQ array. Keep event and recap content separate
+// in the existing JSON field so the same audited save covers both tabs.
+function contentOf(row) {
   try {
-    return JSON.parse(row.faq || "[]");
-  } catch {
-    return [];
-  }
+    const value = JSON.parse(row.faq || "[]");
+    if (Array.isArray(value)) return { questions: value };
+    if (value?.version === 1) return { questions: value.questions, recap: value.recap };
+  } catch {}
+  return { questions: [] };
+}
+
+export function recapOf(event) {
+  return event.recap ?? (event.url === "/events/2026-12-27" ? familiesRecap : {});
+}
+
+export function validMaterial(link) {
+  if (!link || link.length > 1000 || /[\\\s\x00-\x1f]/.test(link)) return false;
+  if (/^\/(?!\/)/.test(link)) return true;
+  try {
+    const url = new URL(link);
+    return url.protocol === "https:" && !url.username && !url.password;
+  } catch { return false; }
 }
 
 export function fromRow(row) {
-  return { ...row, questions: questionsOf(row), url: row.path || "/events/" + row.id, start: israelStart(row.event_date, row.event_time), note: row.details };
+  return { ...row, ...contentOf(row), url: row.path || "/events/" + row.id, start: israelStart(row.event_date, row.event_time), note: row.details };
 }
 
 export async function allEvents(env) {
@@ -83,7 +100,7 @@ ${accepting ? "" : "<p>תצוגה מקדימה בלבד. השליחה אינה �
 <label>משהו שחשוב שנדע? (רשות)<input name="note" maxlength="300"></label></div>
 <label class="consent"><input type="checkbox" name="consent" value="yes" required><span>אני מסכים/ה ש${controller || "מארגני המפגש"} ישמור את הפרטים שמילאתי ויפנה אליי בנוגע למפגש הזה.</span></label>
 ${contact ? `<p>לשינוי, לביטול או למחיקת הפרטים: <a href="mailto:${contact}">${contact}</a></p>` : ""}
-<button class="button" type="submit"${accepting ? "" : " disabled"}>הרשמה ←</button>
+<button class="button" type="submit"${accepting ? "" : " disabled"}>הרשמה</button>
 <p id="form-result" role="status" tabindex="-1"></p></form>
 <script type="module" src="/interest-form-v4.js?rev=events"></script>`;
 }
@@ -129,10 +146,20 @@ export async function register(env, data, { phone, email }) {
 // The admin form and the MCP server (src/mcp.mjs) both go through readEvent and saveEvent.
 const lines = value => String(value ?? "").replace(/\r\n?/g, "\n").trim();
 
-export function readEvent(data) {
-  const answers = data.getAll("answer");
-  const questions = data.getAll("question").map((question, index) => ({ question: text(question), answer: lines(answers[index]) }))
+function pairs(data, prefix = "") {
+  const answers = data.getAll(prefix + "answer");
+  return data.getAll(prefix + "question").map((question, index) => ({ question: text(question), answer: lines(answers[index]) }))
     .filter(({ question, answer }) => question || answer);
+}
+
+export function readEvent(data, previousRecap) {
+  const questions = pairs(data);
+  const recap = data.has("recap_title") ? {
+    title: text(data.get("recap_title")), intro: lines(data.get("recap_intro")),
+    watch: text(data.get("recap_watch")), pdf: text(data.get("recap_pdf")),
+    questions: pairs(data, "recap_"),
+  } : previousRecap;
+  const allPairs = [...questions, ...(recap?.questions || [])];
   const google = readGoogle(data);
   const values = {
     title: text(data.get("title")),
@@ -142,7 +169,8 @@ export function readEvent(data) {
     ...google.values,
     details: lines(data.get("details")),
     questions,
-    faq: JSON.stringify(questions),
+    recap,
+    faq: JSON.stringify(recap ? { version: 1, questions, recap } : questions),
     published: data.get("published") ? 1 : 0,
     registration_open: data.get("registration_open") ? 1 : 0,
     capacity: text(data.get("capacity")) || null,
@@ -154,9 +182,11 @@ export function readEvent(data) {
   else if (!date || Number.isNaN(+date) || date.toISOString().slice(0, 10) !== values.event_date) error = "התאריך אינו תקין.";
   else if (values.event_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.event_time)) error = "השעה אינה תקינה.";
   else if (values.details.length > 2000) error = "הפרטים ארוכים מ־2,000 תווים.";
-  else if (questions.length > maxQuestions) error = `אפשר להוסיף עד ${maxQuestions} שאלות.`;
-  else if (questions.some(({ question, answer }) => !question || !answer)) error = "לכל שאלה צריך למלא גם תשובה, ולכל תשובה גם שאלה.";
-  else if (questions.some(({ question, answer }) => question.length > 200 || answer.length > 2000)) error = "שאלה יכולה לכלול עד 200 תווים, ותשובה עד 2,000.";
+  else if (recap && (recap.title.length > 120 || recap.intro.length > 2000)) error = "כותרת הסיכום מוגבלת ל־120 תווים והסיכום ל־2,000.";
+  else if ([recap?.watch, recap?.pdf].some(link => link && !validMaterial(link))) error = "יש להזין קישור באתר או כתובת HTTPS תקינה.";
+  else if (questions.length > maxQuestions || recap?.questions.length > maxQuestions) error = `אפשר להוסיף עד ${maxQuestions} שאלות.`;
+  else if (allPairs.some(({ question, answer }) => !question || !answer)) error = "לכל שאלה צריך למלא גם תשובה, ולכל תשובה גם שאלה.";
+  else if (allPairs.some(({ question, answer }) => question.length > 200 || answer.length > 2000)) error = "שאלה יכולה לכלול עד 200 תווים, ותשובה עד 2,000.";
   else if (values.capacity && (!/^[1-9]\d{0,3}$/.test(values.capacity) || +values.capacity > 5000)) error = "מספר המקומות צריך להיות בין 1 ל־5,000.";
   else if (values.capacity) values.capacity = +values.capacity;
   return { values, error };

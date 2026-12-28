@@ -67,12 +67,35 @@ const reveal = renderCommunity(x=>x, undefined, Date.parse('2026-12-27T19:00:00Z
 assert.equal(reveal.NEXT_URL, '/events/2026-12-27');
 assert.ok(reveal.EVENTS.includes(reveal.NEXT_URL));
 assert.equal(renderCommunity(x=>x, undefined, Date.parse('2026-12-27T22:00:00Z')).NEXT_URL, '/calendar');
-const invitation = await worker.fetch(new Request(origin + reveal.NEXT_URL), env);
-assert.equal(invitation.status, 200);
-const html = await invitation.text();
+async function meetingAt(time, query = "") {
+  const clock = Date.now;
+  try {
+    Date.now = () => Date.parse(time);
+    const response = await worker.fetch(new Request(origin + reveal.NEXT_URL + query), env);
+    assert.equal(response.status, 200);
+    return await response.text();
+  } finally {
+    Date.now = clock;
+  }
+}
+const beforeMidnight = '2026-12-27T21:59:59Z';
+const midnight = '2026-12-27T22:00:00Z';
+for (const invitation of [await meetingAt(beforeMidnight), await meetingAt(beforeMidnight, '?view=summary'), await meetingAt(midnight, '?view=event')]) {
+  assert.ok(invitation.includes('href="?view=event" aria-current="page"'));
+  assert.match(invitation, /שאלות שכדאי להביא/);
+  assert.doesNotMatch(invitation, /families-2026-12-27.pdf/);
+}
+const html = await meetingAt(midnight, '?view=summary');
+const legacy = await worker.fetch(new Request(origin + reveal.NEXT_URL + '?utm_source=shared&email=omit'), env);
+assert.equal(legacy.status, 302);
+assert.equal(legacy.headers.get('location'), reveal.NEXT_URL + '?view=summary&utm_source=shared');
+assert.match(await meetingAt(midnight, '?view=event'), /לסיכום המפגש ולמצגת/);
+assert.ok(html.includes('href="?view=summary" aria-current="page"'));
 assert.doesNotMatch(html, /{{[A-Z_]+}}/);
-assert.equal(html.match(/<li>/g).length, 5);
+assert.equal(html.match(/<details>\s*<summary>[^<]+<\/summary>\s*<div class="event-text"><p>[^<]+<\/p>/g)?.length, 11);
 assert.match(html, /ז׳בוטינסקי 29/);
+assert.ok(html.includes('href="/deck/meeting/"'));
+assert.ok(html.includes('href="/downloads/families-2026-12-27.pdf"'));
 
 const volunteer = new URLSearchParams({parent:'Volunteer',email:'v@example.org',consent:'yes',help:'Test'});
 volunteer.append('committee','systems');
@@ -85,10 +108,10 @@ assert.equal(db.prepare("SELECT help FROM parent_group WHERE parent='Volunteer'"
   'ועדת מערכות ותהליכים ארגוניים\nועדת הוראה והערכה בעידן ה-AI\nTest');
 volunteer.append('committee','invalid');
 assert.equal((await sendVolunteer()).status,400);
-for (const path of ['/slides','/deck/','/deck/p01.webp','/deck/p10.webp']) {
+for (const path of ['/slides','/deck/','/deck/meeting/','/deck/p01.webp','/deck/p10.webp']) {
   const response = await worker.fetch(new Request(origin+path),env);
   assert.equal(response.status,200,path);
-  if (path==='/deck/') {
+  if (path.startsWith('/deck/') && path.endsWith('/')) {
     assert.equal(response.headers.get('x-frame-options'),'SAMEORIGIN');
     assert.doesNotMatch(response.headers.get('content-security-policy'),/unsafe-inline|unsafe-eval/);
     assert.match(await response.text(),/slidev:version/);
@@ -104,7 +127,7 @@ for (const path of ['/slides']) {
 }
 
 // Every page names the site icons, and the icon files exist in static/.
-for (const path of ['/','/pedagogy','/interest','/thanks','/parents','/faculty','/calendar','/slides','/events/2026-12-27','/deck/','/admin']) {
+for (const path of ['/','/pedagogy','/interest','/thanks','/parents','/faculty','/calendar','/slides','/events/2026-12-27?view=summary','/deck/','/admin']) {
   const page = await (await worker.fetch(new Request(origin+path),env)).text();
   const icons = [...page.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)].map(match=>match[1]);
   assert.ok(icons.includes('/favicon.ico'),path);
@@ -139,7 +162,7 @@ assert.equal(planned, '<p>Come<br>early</p><ol class="schedule"><li><time>20:00<
 assert.equal(withoutLinks('Join: https://a.example/b.'), 'Join: .');
 
 // Every page has a title and a description for search and sharing, and every image it names is in static/.
-const pages = ['/','/pedagogy','/interest','/parents','/faculty','/calendar','/slides','/events/2026-12-27'];
+const pages = ['/','/pedagogy','/interest','/parents','/faculty','/calendar','/slides','/events/2026-12-27?view=summary'];
 const live = path => worker.fetch(new Request(origin+path),env);
 for (const path of pages) {
   const page = await (await live(path)).text();
