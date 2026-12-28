@@ -39,7 +39,7 @@ const label = "meeting-2026-12-27";
 
 // Opening a form is counted once, with its label. This address is printed on slides, so it must keep working.
 for (const path of ["/interest", "/parents", "/events/2", "/events/2026-12-27"]) {
-  const response = await visit(`${path}?utm_source=${label}&email=a@example.org`, { headers: { ...person, "CF-Connecting-IP": "192.0.2.1", "User-Agent": "Phone" } });
+  const response = await visit(`${path}?${path === "/events/2026-12-27" ? "view=summary&" : ""}utm_source=${label}&email=a@example.org`, { headers: { ...person, "CF-Connecting-IP": "192.0.2.1", "User-Agent": "Phone" } });
   assert.equal(response.status, 200, path);
   assert.equal(sent.length, 1, path);
   assert.equal(sent[0].event, "form_opened");

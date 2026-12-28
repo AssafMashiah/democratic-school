@@ -28,6 +28,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # Cloudflare Workers Builds installs with npm 10, which refuses some lock files that npm 11 accepts.
+      - name: The lock file also installs with npm 10
+        run: npx --yes npm@10.9.9 ci --ignore-scripts --dry-run
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=high
       - name: Build, tests, security checks and migration safety

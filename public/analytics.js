@@ -1,6 +1,5 @@
 // Anonymous visit counts for the owner's PostHog project (the one buildingis.art uses).
-// Only page paths, the referring site's name, the utm_source label of a shared link and clicks
-// towards the interest form are sent. Never load this file on /interest or /admin, and never read
+// Count page views and predefined actions. Never send question text or link targets. Never load this file on /interest or /admin, and never read
 // form fields or any other query parameter here.
 const hosts = ["hertzel.co.il", "www.hertzel.co.il", "school.buildingis.art"];
 const idle = 30 * 60 * 1000;
@@ -84,10 +83,32 @@ if (hosts.includes(location.hostname) && !navigator.globalPrivacyControl && navi
     }
   } else {
     const internal = hosts.includes(from?.hostname);
-    capture("$pageview", internal ? {} : { $referring_domain: from?.hostname || "$direct" });
+    const tabs = document.querySelector(".event-tabs");
+    const view = tabs?.querySelector('[aria-current][href="?view=summary"]') ? "summary" : "event";
+    capture("$pageview", {
+      ...(internal ? {} : { $referring_domain: from?.hostname || "$direct" }),
+      ...(tabs ? { event_view: view } : {})
+    });
+    document.querySelectorAll(".event-questions details").forEach((item, index) => {
+      item.addEventListener("toggle", () => {
+        if (item.open) capture("event_question_opened", { event_view: view, question_number: index + 1 });
+      });
+    });
     document.addEventListener("click", event => {
-      const link = event.target.closest?.('a[href="/interest"]');
-      if (link) capture("interest_clicked", { placement: link.closest("header") ? "header" : "page" });
+      const action = event.target.closest?.("a");
+      if (!action) return;
+      const presentation = tabs && location.pathname !== "/events/2026-12-27" ? "event" : "families";
+      if (tabs?.contains(action)) capture("event_tab_clicked", {
+        tab: action.matches('[href="?view=summary"]') ? "summary" : "event"
+      });
+      if (action.matches('a[data-presentation="watch"], a[href="/deck/meeting/"], a[href="/deck/"]')) {
+        capture("presentation_clicked", { presentation: action.matches('[href="/deck/"]') ? "school" : presentation });
+      }
+      if (action.matches('a[data-presentation="pdf"], a[href="/downloads/families-2026-12-27.pdf"]')) {
+        capture("presentation_pdf_clicked", { presentation });
+      }
+      if (!tabs?.contains(action) && action.matches('a[href="/events/2026-12-27?view=summary"], a[href="?view=summary"]')) capture("event_summary_clicked");
+      if (action.matches('a[href="/interest"]')) capture("interest_clicked", { placement: action.closest("header") ? "header" : "page" });
     });
   }
 }

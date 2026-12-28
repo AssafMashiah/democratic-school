@@ -2,7 +2,7 @@
 // anyone and carry no roles, so only the account ids in the ADMIN_USERS secret get in.
 import { audit, isAdmin } from "./admins.mjs";
 import { isOver, mapUrl } from "./community.mjs";
-import { allEvents, eventById, maxQuestions, readEvent, saveEvent } from "./events.mjs";
+import { allEvents, eventById, maxQuestions, readEvent, recapOf, saveEvent } from "./events.mjs";
 import { imageKinds, maxImageBytes, readImage, removeUnusedImages, saveImage, withImages } from "./event-images.mjs";
 import { templateCard } from "./template-card.mjs";
 import { badge, card, copyButton, copyText, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
@@ -152,21 +152,23 @@ const savedPlaces = locations => locations.length ? `<label class="field wide" i
 <option value="">מקום אחר</option>${locations.map(place => `<option value="${place.id}" data-location="${escapeHtml(place.name)}" data-google_address="${
     escapeHtml(place.google_address)}" data-map_url="${escapeHtml(place.map_url)}">${escapeHtml(place.name)}</option>`).join("")}</select></label>` : "";
 
-const questionPair = ({ question = "", answer = "" } = {}) => `<div class="pair">
-<label class="field">שאלה<input name="question" maxlength="200" value="${escapeHtml(question)}"></label>
-<label class="field">תשובה<textarea name="answer" maxlength="2000">${escapeHtml(answer)}</textarea></label>
+const questionPair = ({ question = "", answer = "" } = {}, prefix = "") => `<div class="pair">
+<label class="field">שאלה<input name="${prefix}question" maxlength="200" value="${escapeHtml(question)}"></label>
+<label class="field">תשובה<textarea name="${prefix}answer" maxlength="2000">${escapeHtml(answer)}</textarea></label>
 <button class="btn small ghost danger" type="button" data-remove>הסרת השאלה</button></div>`;
 
 // admin.js adds and removes pairs. Nothing changes on the site until the form is saved.
-const questionFields = (questions = []) => `<fieldset class="questions" id="questions" data-max="${maxQuestions}">
-<legend>שאלות ותשובות (רשות)<small>יופיעו בעמוד המפגש. בלי שאלות, החלק הזה לא מוצג.</small></legend>
-${questions.map(questionPair).join("")}<button class="btn small" type="button" data-add>${icon("plus")}הוספת שאלה</button>
-<template>${questionPair()}</template></fieldset>`;
+const questionFields = (questions = [], prefix = "") => `<fieldset class="questions" id="${prefix}questions" data-max="${maxQuestions}">
+<legend>שאלות ותשובות (רשות)<small>${prefix ? "יופיעו בסיכום בלבד." : "יופיעו בפרטי המפגש."} בלי שאלות, החלק הזה לא מוצג.</small></legend>
+${questions.map(pair => questionPair(pair, prefix)).join("")}<button class="btn small" type="button" data-add>${icon("plus")}הוספת שאלה</button>
+<template>${questionPair({}, prefix)}</template></fieldset>`;
 
 function eventForm(event, action, locations, error) {
   const value = name => escapeHtml(String(event[name] ?? ""));
   const toggle = (name, label, hint) => `<label class="toggle"><span>${label}<small>${hint}</small></span>
 <input type="checkbox" role="switch" name="${name}" value="1"${event[name] ? " checked" : ""}></label>`;
+  const recap = recapOf(event);
+  const field = key => escapeHtml(recap[key] || "");
   return card("פרטי המפגש", `<form id="event" method="post" action="${action}">
 ${error ? `<p class="notice error" role="alert">${escapeHtml(error)}</p>` : ""}
 <div class="fields"><label class="field wide">שם המפגש<input name="title" maxlength="120" required value="${value("title")}"></label>
@@ -178,6 +180,14 @@ ${googleFields(value)}
 <label class="field wide">פרטים (רשות)<textarea name="details" maxlength="2000">${value("details")}</textarea></label>
 <label class="field">מספר מקומות<input type="number" name="capacity" min="1" max="5000" value="${value("capacity")}"><small>שדה ריק: ללא הגבלה</small></label></div>
 ${questionFields(event.questions)}
+<fieldset class="questions">
+<legend>סיכום המפגש<small>מהיום שלאחר המפגש הקישור המקורי יפתח את הסיכום. אפשר להכין אותו מראש.</small></legend>
+<label class="field">כותרת הסיכום<input name="recap_title" maxlength="120" value="${field("title")}"></label>
+<label class="field">סיכום<textarea name="recap_intro" maxlength="2000">${field("intro")}</textarea></label>
+<label class="field">קישור לצפייה במצגת<input dir="ltr" name="recap_watch" maxlength="1000" value="${field("watch")}"></label>
+<label class="field">קישור להורדת PDF<input dir="ltr" name="recap_pdf" maxlength="1000" value="${field("pdf")}"></label>
+</fieldset>
+${questionFields(recap.questions, "recap_")}
 ${toggle("published", "להציג באתר", "מפגש שאינו מוצג נשמר כטיוטה")}
 ${toggle("registration_open", "לפתוח הרשמה", "טופס ההרשמה יופיע בעמוד המפגש")}
 <div class="form-end"><button class="btn primary" type="submit">שמירה</button></div></form>`);
@@ -381,7 +391,7 @@ async function change(request, env, user, route) {
   if (!event) return message(env, "לא נמצא", "המפגש לא נמצא.", 404, user);
 
   if (!rest) {
-    const { values, error } = readEvent(data);
+    const { values, error } = readEvent(data, event.recap);
     if (error) return eventPage(env, user, new URL(request.url), event, { error, values });
     return redirect(`/admin/events/${await saveEvent(env, user, values, event.id)}?saved=1`);
   }
