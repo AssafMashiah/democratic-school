@@ -3,6 +3,7 @@
 import { escapeHtml, respond, text } from "./http.mjs";
 import { withLinks } from "./rich-text.mjs";
 import { audit } from "./admins.mjs";
+import { teacherForm } from "./teachers.mjs";
 import assets from "./assets.mjs";
 
 export const pagesOn = env => env.SCHOOL_PAGES === "on" && Boolean(env.DB);
@@ -119,7 +120,7 @@ export async function facultyTeam(env, pages) {
   } : { TEAM_LEAD: "הרכב הצוות עדיין לא נקבע. כאן נציג את נשות ואנשי הצוות ואת התפקידים שלהם בחטיבה.", TEAM: "" };
 }
 
-export function renderPage(page, pages, { origin, robots }) {
+export function renderPage(page, pages, { origin, robots, accepting = false }) {
   const route = pagePath(page.slug);
   const [image] = page.images;
   const name = page.slug ? page.title : page.menu;
@@ -131,11 +132,12 @@ export function renderPage(page, pages, { origin, robots }) {
     PAGE_MENU: pages.length > 1 ? `<nav class="page-menu" aria-label="עמודי בית הספר היסודי"><div class="shell">${pages.map(other => link(other, route)).join("")}</div></nav>` : "",
     PAGE_TOP: `<div class="shell page-top${image ? " beside" : ""}"><div><h1>${escapeHtml(page.title)}</h1>${page.intro ? `<p class="lead">${inline(page.intro)}</p>` : ""}</div>${image ? picture(image, true) : ""}</div>`,
     PAGE_SECTIONS: page.sections.map(section).join("\n"),
+    TEACHER_FORM: page.slug === "team" ? teacherForm(accepting, "elementary") : "",
   });
 }
 
 // Answers an address under /school and the .html addresses of the earlier site, or null for any other address.
-export async function servePage(request, env, route, { origin, live, headers }) {
+export async function servePage(request, env, route, { origin, live, headers, accepting }) {
   if (!pagesOn(env)) return null;
   const old = route.match(/^\/([a-z0-9-]+)\.html$/)?.[1];
   const [, , slug = "", slash] = route.match(/^\/school(\/([a-z0-9-]+))?(\/)?$/) || [];
@@ -150,7 +152,7 @@ export async function servePage(request, env, route, { origin, live, headers }) 
   if (slash) return respond(null, "text/plain", 301, { ...headers, location: pagePath(slug) });
   const page = await pageById(env, found.id);
   if (!page) return null;
-  return respond(request.method === "HEAD" ? null : renderPage(page, pages, { origin, robots: live ? "index, follow" : "noindex, nofollow" }),
+  return respond(request.method === "HEAD" ? null : renderPage(page, pages, { origin, robots: live ? "index, follow" : "noindex, nofollow", accepting }),
     "text/html", 200, { ...headers, "cache-control": "no-cache" });
 }
 

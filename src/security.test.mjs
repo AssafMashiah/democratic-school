@@ -90,14 +90,14 @@ console.log("Security checks passed");
     const response = await worker.fetch(new Request(origin + path), settings);
     return { html: await response.text(), policy: response.headers.get("content-security-policy") };
   };
-  for (const path of ["/", "/pedagogy", "/slides", "/faculty", "/calendar", "/thanks"]) {
+  for (const path of ["/", "/pedagogy", "/slides", "/calendar", "/thanks"]) {
     const { html, policy } = await load(path, tagged);
     assert.match(html, /google-tag\.js\?v=\w+" data-id="G-TEST123"/, path);
     assert.doesNotMatch(html, /<form/, `${path} has a form, so it must not load the Google tag`);
     assert.match(policy, /googletagmanager/);
     assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/);
   }
-  for (const path of ["/interest", "/parents", "/teachers", "/events/2026-12-27?view=summary", "/admin"]) {
+  for (const path of ["/interest", "/parents", "/teachers", "/faculty", "/events/2026-12-27?view=summary", "/admin"]) {
     const { html, policy } = await load(path, tagged);
     assert.doesNotMatch(html, /google-tag/, path);
     assert.doesNotMatch(policy, /google/, path);

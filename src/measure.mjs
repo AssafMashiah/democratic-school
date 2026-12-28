@@ -1,9 +1,10 @@
 // Counts how often each form is opened and completed, by the label of the link that led to it.
+// The two team pages have a form at their end, so only their completed forms count: opening them is not opening a form.
 // The Worker sends the counts itself, so no script runs beside a form. Only the page's path, the site's name and the
 // utm_source label are sent. Never pass anything from the form, the visitor's address or browser, or an id that links
 // one count to another.
 const hosts = ["hertzel.co.il", "www.hertzel.co.il", "school.buildingis.art"];
-const formPage = /^\/(?:interest|parents|teachers|events\/[0-9-]{1,20})$/;
+const formPage = /^\/(?:interest|parents|teachers|faculty|school\/team|events\/[0-9-]{1,20})$/;
 
 // The same rule as in public/analytics.js, so that a label works on every page. Emails, phones and free text do not fit.
 export const isLabel = value => /^[a-z][a-z0-9_-]{0,39}$/.test(value);

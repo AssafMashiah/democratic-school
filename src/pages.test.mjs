@@ -71,7 +71,15 @@ for (const [path, part] of [["/faculty", "middle"], ["/school/team", "elementary
   assert.match(team, /<h3>ארי נירון<\/h3>/);
   assert.ok(team.indexOf(">חטיבה</a>") < team.indexOf(">יסודי</a>"));
 }
-assert.doesNotMatch(await html("/school/day"), /team-switch|TEAM_SWITCH/);
+assert.doesNotMatch(await html("/school/day"), /team-switch|TEAM_SWITCH|teachers-form|TEACHER_FORM/);
+// Each side has the form for teachers, set to its own part of the school.
+for (const [path, part] of [["/faculty", "middle"], ["/school/team", "elementary"]]) {
+  const page = await html(path);
+  assert.equal(page.split('id="teachers-form"').length, 2, path);
+  assert.ok(page.includes(`<input type="hidden" name="school" value="${part}">`), path);
+  assert.doesNotMatch(page, /<select name="school"/, path);
+}
+assert.match(await html("/teachers"), /<select name="school" required>/);
 db.exec("UPDATE pages SET published = 0 WHERE slug = 'team'");
 assert.doesNotMatch(await html("/faculty"), /team-switch|TEAM|ארי נירון/);
 assert.match(await html("/faculty"), /הרכב הצוות עדיין לא נקבע/);

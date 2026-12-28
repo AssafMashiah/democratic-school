@@ -10,7 +10,7 @@ import { discovery, registerApp, token } from "./mcp-auth.mjs";
 import { countCompleted, countOpened, isLabel } from "./measure.mjs";
 import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
-import { applyTeacher, schoolOptions } from "./teachers.mjs";
+import { applyTeacher, teacherForm } from "./teachers.mjs";
 import { withLinks } from "./rich-text.mjs";
 import { facultyTeam, fill, menuPages, pageLinks, pagePath, servePage } from "./pages.mjs";
 import assets, { versions } from "./assets.mjs";
@@ -247,7 +247,7 @@ export default {
     }
     const notFound = async () => respond(request.method === "HEAD" ? null
       : fill(assets["/not-found"], pageLinks(await menuPages(env), route)), "text/html", 404, headers);
-    const schoolPage = await servePage(request, env, route, { origin, live, headers });
+    const schoolPage = await servePage(request, env, route, { origin, live, headers, accepting });
     if (schoolPage) return schoolPage;
     const brochurePage = route.match(brochureRoute)?.[1];
     if (brochurePage) {
@@ -314,7 +314,7 @@ export default {
       COMMITTEES: route === "/parents" ? committees.map(([id, name, description]) =>
         '<label><input type="checkbox" name="committee" value="' + escapeHtml(id) +
         '"><span><strong>' + escapeHtml(name) + '</strong>' + escapeHtml(description) + '</span></label>').join("") : "",
-      SCHOOL_OPTIONS: schoolOptions,
+      TEACHER_FORM: route === "/teachers" ? teacherForm(accepting) : route === "/faculty" ? teacherForm(accepting, "middle") : "",
       ORIGIN: escapeHtml(origin),
       ROBOTS: live ? "index, follow" : "noindex, nofollow",
       PREVIEW_HIDDEN: accepting ? "hidden" : "",

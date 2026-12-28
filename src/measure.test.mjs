@@ -60,7 +60,7 @@ assert.equal("utm_source" in sent[0].properties, false);
 // Not counted: robots and link previews, prefetching, people who ask not to be, other pages, and test sites.
 for (const [path, options] of [["/interest", {}], ["/interest", { method: "HEAD", headers: person }], ["/interest", { headers: { ...person, "Sec-Purpose": "prefetch" } }],
   ["/interest", { headers: { ...person, "Sec-GPC": "1" } }], ["/interest", { headers: { ...person, DNT: "1" } }],
-  ["/", { headers: person }], ["/events/2026-12-27?view=summary", { headers: person }], ["/events/99", { headers: person }], ["/interest", { headers: person, host: "https://school-landing-dev.example.workers.dev" }]]) {
+  ["/", { headers: person }], ["/faculty", { headers: person }], ["/events/2026-12-27?view=summary", { headers: person }], ["/events/99", { headers: person }], ["/interest", { headers: person, host: "https://school-landing-dev.example.workers.dev" }]]) {
   await visit(path, options);
   assert.equal(sent.length, 0, path + JSON.stringify(options));
 }
@@ -70,7 +70,7 @@ const family = { parent: "Secret", name: "Secret", school: "any", subjects: "Sec
   house: "1", parent_id: "123456789", event: "2", guests: "1", consent: "yes" };
 const submit = (api, page, body = family, headers = {}) => visit(api, { method: "POST", body: new URLSearchParams(body),
   headers: { Origin: origin, Referer: `${origin}${page}?utm_source=${label}`, ...headers } });
-for (const [api, page] of [["/api/interest", "/interest"], ["/api/parents", "/parents"], ["/api/teachers", "/teachers"], ["/api/event-registration", "/events/2099-01-12"]]) {
+for (const [api, page] of [["/api/interest", "/interest"], ["/api/parents", "/parents"], ["/api/teachers", "/teachers"], ["/api/teachers", "/faculty"], ["/api/teachers", "/school/team"], ["/api/event-registration", "/events/2099-01-12"]]) {
   assert.equal((await submit(api, page)).status, 200, api);
   assert.deepEqual(sent.map(({ event, properties }) => [event, properties.$pathname, properties.utm_source]), [["form_completed", page, label]]);
   assert.doesNotMatch(JSON.stringify(sent), /secret|0500000001|123456789/i);

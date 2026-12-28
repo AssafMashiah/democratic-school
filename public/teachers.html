@@ -28,22 +28,7 @@
 <p class="lead">אתם מורים או מורות ורוצים ללמד בבית ספר דמוקרטי? השאירו פרטים וניצור איתכם קשר.</p>
 <p>הטופס מיועד לחטיבה המתגבשת, לכיתות ז׳–ט׳, ולבית הספר היסודי. פתיחת החטיבה כפופה לאישור משרד החינוך.</p>
 <a href="/pedagogy">איך לומדים בחטיבה? ←</a></section>
-<form class="form-card" id="teachers-form" method="post" action="/api/teachers">
-<h2>השארת פרטים</h2>
-<p {{PREVIEW_HIDDEN}}>תצוגה מקדימה בלבד. השליחה אינה פעילה.</p>
-<div hidden><label>אין למלא שדה זה<input name="website" tabindex="-1" autocomplete="off"></label></div>
-<div class="fields"><label class="wide">שם מלא<input name="name" autocomplete="name" maxlength="100" required></label>
-<strong class="wide">איך נוכל ליצור איתכם קשר? יש למלא לפחות אחד מהשדות.</strong>
-<label>טלפון<input type="tel" name="phone" dir="ltr" maxlength="24" autocomplete="tel"></label>
-<label>דוא״ל<input type="email" name="email" dir="ltr" maxlength="254" autocomplete="email"></label>
-<label class="wide">איפה תרצו ללמד?<select name="school" required><option value="">בחירה</option>{{SCHOOL_OPTIONS}}</select></label>
-<label class="wide">מה תרצו ללמד?<input name="subjects" maxlength="200" required></label>
-<label class="wide">כמה מילים עליכם ועל הניסיון שלכם (רשות)<textarea name="about" maxlength="1000" rows="4"></textarea></label></div>
-<label class="consent"><input type="checkbox" name="consent" value="yes" required><span>אני מסכים/ה שהנהגת ההורים תשמור את הפרטים שמילאתי ותפנה אליי בנוגע להצטרפות לצוות.</span></label>
-<p>לתיקון או למחיקת פרטים: <a href="mailto:support@buildingis.art">support@buildingis.art</a></p>
-<button class="button" type="submit" {{SUBMIT_DISABLED}}>שליחת הפרטים</button>
-<p id="form-result" role="status" tabindex="-1"></p></form></div>
-<script type="module" src="/interest-form-v4.js"></script>
+{{TEACHER_FORM}}</div>
 </main>
 <!--footer-->
 </body>
