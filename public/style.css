@@ -473,11 +473,14 @@ textarea { display:block; width:100%; min-height:7rem; margin-top:.25rem; paddin
 .event-page > * + * { margin-top:clamp(1rem,2vw,1.5rem) }
 .back { display:inline-flex; align-items:center; min-height:44px; color:var(--green); font-weight:bold; text-decoration:none }
 .back:hover { text-decoration:underline }
-.event-page > .event-hero { display:grid; grid-template-columns:1.05fr 1fr; margin-top:.75rem; overflow:hidden; border-radius:1.75rem; background:#e6efdf }
+.event-page > .event-hero { position:relative; display:grid; grid-template-columns:1.05fr 1fr; margin-top:.75rem; overflow:hidden; border-radius:1.75rem; background:#e6efdf }
 .event-hero > div { align-self:center; min-width:0; padding:clamp(1.5rem,4vw,3.5rem) }
 .event-hero h1 { margin-bottom:1rem; font-size:clamp(2.1rem,4.4vw,3.6rem); letter-spacing:-.045em; text-wrap:balance; overflow-wrap:anywhere }
 .event-hero .actions { flex-wrap:wrap; gap:.75rem; text-align:center }
 .event-hero > .scene { height:100%; min-height:26rem; border-radius:0; object-fit:cover }
+.event-hero > .brochure { position:absolute; top:1rem; left:1rem; z-index:2; display:grid; place-items:center; width:2.75rem; height:2.75rem; border-radius:50%; background:#fff9eb; color:var(--green); box-shadow:0 2px 8px #0004 }
+.event-hero > .brochure:hover { background:white }
+.brochure svg { width:1.4rem; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
 .event-logo { display:block; width:auto; height:auto; max-width:min(14rem,60%); max-height:7rem; margin-bottom:1rem }
 /* With its own image, the text sits at the bottom, on a gradient that is part of the text block, so it stays readable over any image. */
 .event-page > .event-top { position:relative; isolation:isolate; display:flex; flex-direction:column; justify-content:flex-end; min-height:clamp(26rem,46vw,34rem); background:var(--green); color:white }

@@ -2,6 +2,7 @@
 import { audit } from "./admins.mjs";
 import { familiesRecap } from "./families-recap.mjs";
 import { community, isOver } from "./community.mjs";
+import { audiences } from "./brochure.mjs";
 import { withImages } from "./event-images.mjs";
 import { groupById, readGroup, saveGroup, withGroup } from "./groups.mjs";
 import { json, text } from "./http.mjs";
@@ -37,12 +38,12 @@ export function isPast(event, now = Date.now()) {
 }
 
 // Legacy rows contain a plain FAQ array. Keep event and recap content separate
-// in the existing JSON field so the same audited save covers both tabs.
+// in the existing JSON field so the same audited save covers both tabs. The audience is there too.
 function contentOf(row) {
   try {
     const value = JSON.parse(row.faq || "[]");
     if (Array.isArray(value)) return { questions: value };
-    if (value?.version === 1) return { questions: value.questions, recap: value.recap };
+    if (value?.version === 1) return { questions: value.questions, recap: value.recap, audience: value.audience };
   } catch {}
   return { questions: [] };
 }
@@ -197,6 +198,7 @@ function readEvent(data, previousRecap) {
     questions: pairs(data, "recap_"),
   } : previousRecap;
   const allPairs = [...questions, ...(recap?.questions || [])];
+  const audience = text(data.get("audience")) || undefined;
   const google = readGoogle(data);
   const group = text(data.get("whatsapp_group_id"));
   const newGroup = group === "new" ? readGroup(data, "group_") : null;
@@ -209,7 +211,8 @@ function readEvent(data, previousRecap) {
     details: lines(data.get("details")),
     questions,
     recap,
-    faq: JSON.stringify(recap ? { version: 1, questions, recap } : questions),
+    audience,
+    faq: JSON.stringify(recap || audience ? { version: 1, questions, recap, audience } : questions),
     published: data.get("published") ? 1 : 0,
     registration_open: data.get("registration_open") ? 1 : 0,
     capacity: text(data.get("capacity")) || null,
@@ -219,6 +222,7 @@ function readEvent(data, previousRecap) {
   const date = /^20\d\d-\d\d-\d\d$/.test(values.event_date) ? new Date(values.event_date + "T00:00:00Z") : null;
   let error;
   if (!values.title || values.title.length > 120 || !values.location || values.location.length > 200) error = "יש למלא שם ומקום.";
+  else if (audience && !Object.hasOwn(audiences, audience)) error = "יש לבחור למי המפגש.";
   else if (google.error) error = google.error;
   else if (newGroup?.error) error = newGroup.error;
   else if (!newGroup && typeof values.whatsapp_group_id === "string") error = missingGroup;

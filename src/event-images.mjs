@@ -9,7 +9,8 @@ const extensions = { "image/jpeg": "jpg", "image/png": "png" };
 // The hash is of the content, so browsers may keep an address forever, and a draft's image cannot be guessed.
 const fileName = image => `${image.event_id}-${image.kind}-${image.hash}.${extensions[image.type]}`;
 const imageUrl = image => "/event-images/" + fileName(image);
-const objectKey = name => "events/" + name;
+const storedAt = name => "events/" + name;
+export const objectKey = image => storedAt(fileName(image));
 
 // Adds event.background and event.logo. Pages keep working without images while the table does not exist yet.
 export async function withImages(env, event) {
@@ -45,7 +46,7 @@ export function readImage(bytes) {
 export async function saveImage(env, eventId, kind, bytes, { type, width, height }) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   const hash = Array.from(digest.slice(0, 8), byte => byte.toString(16).padStart(2, "0")).join("");
-  await env.IMAGES.put(objectKey(fileName({ event_id: eventId, kind, hash, type })), bytes, { httpMetadata: { contentType: type } });
+  await env.IMAGES.put(objectKey({ event_id: eventId, kind, hash, type }), bytes, { httpMetadata: { contentType: type } });
   return env.DB.prepare(`INSERT INTO event_images (event_id, kind, type, width, height, hash) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT (event_id, kind) DO UPDATE SET type = excluded.type, width = excluded.width, height = excluded.height,
       hash = excluded.hash, updated_at = CURRENT_TIMESTAMP`).bind(eventId, kind, type, width, height, hash);
@@ -56,7 +57,7 @@ export async function saveImage(env, eventId, kind, bytes, { type, width, height
 export async function removeUnusedImages(env, before) {
   const after = await withImages(env, { id: before.id });
   const unused = Object.keys(imageKinds).filter(kind => before[kind] && before[kind].url !== after[kind]?.url)
-    .map(kind => objectKey(fileName(before[kind])));
+    .map(kind => objectKey(before[kind]));
   if (unused.length) await env.IMAGES?.delete(unused).catch(() => console.error("An unused event image was not removed"));
 }
 
@@ -69,7 +70,7 @@ export async function serveImage(request, url, env, context) {
   const key = url.origin + url.pathname;
   let response = await cache?.match(key);
   if (!response) {
-    const object = await env.IMAGES.get(url.pathname.startsWith("/page-images/") ? "pages/" + name : objectKey(name));
+    const object = await env.IMAGES.get(url.pathname.startsWith("/page-images/") ? "pages/" + name : storedAt(name));
     if (!object) return null;
     response = new Response(object.body, { headers: {
       ...securityHeaders,
