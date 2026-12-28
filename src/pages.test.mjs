@@ -68,11 +68,13 @@ for (const [path, part] of [["/faculty", "middle"], ["/school/team", "elementary
   const team = await html(path);
   assert.match(team, new RegExp(`team-switch ${part}"`));
   assert.ok(team.includes(`<a href="${path}" aria-current="page">`));
+  assert.match(team, /<h3>ארי נירון<\/h3>/);
   assert.ok(team.indexOf(">חטיבה</a>") < team.indexOf(">יסודי</a>"));
 }
 assert.doesNotMatch(await html("/school/day"), /team-switch|TEAM_SWITCH/);
 db.exec("UPDATE pages SET published = 0 WHERE slug = 'team'");
-assert.doesNotMatch(await html("/faculty"), /team-switch|TEAM_SWITCH/);
+assert.doesNotMatch(await html("/faculty"), /team-switch|TEAM|ארי נירון/);
+assert.match(await html("/faculty"), /הרכב הצוות עדיין לא נקבע/);
 db.exec("UPDATE pages SET published = 1 WHERE slug = 'team'");
 
 // A database without the table leaves the rest of the site working.
