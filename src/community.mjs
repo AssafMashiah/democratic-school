@@ -110,7 +110,8 @@ export function renderCommunity(escape, data = community, now = Date.now(), curr
     NEXT: events.length ? 'המפגש הבא · ' + escape(events[0].title) + '<br>' + when(events[0]) : recaps.length ? escape(recaps[0].title) + '<br>' + when(recaps[0]) : "ללוח המפגשים ←",
     EVENTS: events.map(e => '<article>' + when(e) + '<h3>' + escape(e.title) + '</h3>' + escape(e.location) +
       (e.note ? '<p>' + withLinks(e.note.split("\n")[0], escape) + '</p>' : '') +
-      (e.url ? '<a class="button" href="' + escape(e.url) + '">' + (e.registration_open ? "לפרטים ולהרשמה ←" : "לפרטי המפגש ולניווט ←") + '</a>' : '') + '</article>').join("") ||
+      (e.url ? '<div class="event-links"><a class="button" href="' + escape(e.url) + '">' + (e.registration_open ? "לפרטים ולהרשמה ←" : "לפרטי המפגש ולניווט ←") + '</a>' +
+        '<a class="share" href="' + escape("https://wa.me/?text=" + encodeURIComponent(e.title + "\n" + plainWhen(e) + "\n" + origin + e.url)) + '">שיתוף בוואטסאפ</a></div>' : '') + '</article>').join("") ||
       "<p>עדיין לא נקבע מועד למפגש הבא. נעדכן כאן ובקבוצת הוואטסאפ.</p>",
     RECAPS: recaps.length ? '<section class="form-card recaps"><h2>סיכומי מפגשים</h2>' + recaps.map(e => '<article>' + when(e) + '<h3>' + escape(e.title) +
       '</h3><a class="button" href="' + escape(e.url) + '">לסיכום המפגש</a></article>').join("") + '</section>' : "",

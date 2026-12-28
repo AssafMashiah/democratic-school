@@ -20,7 +20,7 @@ The site collects **real family data** (parent names, national IDs, addresses, p
 
 ```sh
 npm ci                 # install the pinned wrangler
-npm test               # build + community, security, admin, MCP and link tests + migration safety check
+npm test               # build + community, security, admin, MCP, link and calendar tests + migration safety check
 npm run preview        # http://127.0.0.1:8788 (never stores submissions)
 ```
 
@@ -109,6 +109,7 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 - **Places:** `/admin/locations` (`src/locations.mjs`) keeps places to choose from in the event form. An event copies the place, its Google location and its Google Maps link. Only Google Maps links are accepted, because the site sends visitors there.
 - **WhatsApp groups:** `/admin/groups` (`src/groups.mjs`) keeps groups to choose from in the event form, where a new one can be added too. An event points to its group (`events.whatsapp_group_id`), so a changed invite link reaches all its events, and a group in use cannot be deleted. An event without one leads to the main group, `whatsapp` in `src/community.mjs`, as does the rest of the site. Only `https://chat.whatsapp.com/` invites are accepted, because the site sends visitors there.
 - **Event addresses** (`addressOf` in `src/events.mjs`) hold the date: `/events/2027-01-08`. The first event saved for a day has the short address, and another one on that day adds its number: `/events/2027-01-08-3`. `/events/<number>` and `/events/<date>-<number>` always lead to that event, because they are shared and printed. A date without an event leads to `/calendar`, so the link of an event that moved still helps.
+- **Calendar** (`src/calendar.mjs`): `/calendar` shows the published events as a list or, with `?view=month&month=2027-01`, as a month. `/calendar.ics` is the same list for calendar apps. People follow that address from their own calendars, so never change it or the `UID` of an event. When the events cannot be read it answers 503, because an app deletes what is missing from the file. Only published events and their public fields go in, never a registration or a seat count.
 - **Event images** (`src/event-images.mjs`): each event can have a background and a logo, stored in the private R2 bucket bound as `IMAGES`, with a row in D1 (`event_images`). The Worker serves them from `/event-images/` at an address with a hash of the content, through Cloudflare's cache (on the custom domains only: `workers.dev` has no cache). The admin page shrinks a photo in the browser, which also removes its location data. The server accepts only JPEG and PNG, by their bytes, up to 600 KB. Never accept SVG: it can carry scripts.
 - **Event consent text:** the event form names הנהגת ההורים and the address `support@buildingis.art`, both written in `src/events.mjs`. The other forms use the `DATA_CONTROLLER` and `SCHOOL_CONTACT` secrets. Raise `noticeVersion` there when the text changes: it is saved with each registration.
 - **Event questions** (`events.faq`) are an optional JSON list of `question` and `answer`. The section shows only when it has entries.

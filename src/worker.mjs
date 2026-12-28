@@ -1,4 +1,5 @@
 import { community, isOver, renderCommunity } from "./community.mjs";
+import { calendarFeed, calendarPage, feedPath } from "./calendar.mjs";
 import { committees } from "./committees.mjs";
 import { findEvent, hasRecap, loadEvents, recapOf, recapsOf, register, registrationForm, validMaterial } from "./events.mjs";
 import { serveImage, withBackground } from "./event-images.mjs";
@@ -233,6 +234,7 @@ export default {
     const accepting = acceptsSubmissions(url.origin, env);
     const headers = live ? {} : { "x-robots-tag": "noindex, nofollow" };
     const controller = accepting ? escapeHtml(env.DATA_CONTROLLER) : "";
+    if (route === feedPath) return calendarFeed(request, env, origin, headers);
     const listed = ["/", "/calendar", "/sitemap.xml"].includes(route) ? await loadEvents(env) : undefined;
     if (route.length > 1 && route.endsWith("/") && !route.startsWith("//")) {
       const page = route.slice(0, -1);
@@ -287,6 +289,7 @@ export default {
         ...(summary ? { EVENT_NOTE: "" } : {}),
         REGISTRATION: registration,
         EVENT_JOIN: registration.includes('id="event-form"') ? '<a class="button" href="#event-form">להרשמה למפגש</a>' : "" } : {}),
+      CALENDAR: route === "/calendar" ? calendarPage({ events: listed, url, origin, now, content }) : "",
       COMMITTEES: route === "/parents" ? committees.map(([id, name, description]) =>
         '<label><input type="checkbox" name="committee" value="' + escapeHtml(id) +
         '"><span><strong>' + escapeHtml(name) + '</strong>' + escapeHtml(description) + '</span></label>').join("") : "",
