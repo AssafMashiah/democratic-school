@@ -23,7 +23,10 @@ const read = async path => (await load(path)).text();
 const list = await read("/calendar");
 assert.match(list, /href="\/calendar" aria-current="page">רשימה/);
 assert.match(list, /agenda"/);
-assert.doesNotMatch(list, /<table|Secret draft|{{[A-Z_]+}}/);
+assert.doesNotMatch(list, /Secret draft|{{[A-Z_]+}}/);
+assert.match(list, /agenda"[^]*<h2>ינואר 2027<\/h2>[^]*<table/, "the month stands beside the list");
+assert.match(list, /href="\/calendar\?month=2027-02"/, "another month keeps the list open");
+assert.match(await read("/calendar?month=2027-07"), /aria-current="page">רשימה[^]*<h2>יולי 2027/);
 assert.ok(list.includes(encodeURIComponent(origin + "/events/2027-01-08")));
 
 assert.match(list, /class="split"><a class="button" href="https:\/\/calendar\.google\.com\/calendar\/r\?cid=webcal%3A%2F%2Fexample\.org%2Fcalendar\.ics"/, "Google comes first");
