@@ -38,7 +38,7 @@ const post = (path, body, { name = "good", from = origin, type, environment = en
 // Off: nothing of it shows, and not one request reads the table.
 const blind = { ...off, DB: { ...off.DB, prepare: sql => { assert.doesNotMatch(sql, /\bpages\b/); return statement(sql); } } };
 for (const path of ["/school", "/school/day", "/day.html", "/admin/pages", "/admin/pages/new"]) assert.equal((await get(path, "good", blind)).status, 404, path);
-for (const path of ["/", "/faculty", "/calendar", "/missing", "/sitemap.xml", "/admin"]) assert.doesNotMatch(await html(path, "good", blind), /\/school["/<]|SCHOOL_|admin\/pages/, path);
+for (const path of ["/", "/faculty", "/calendar", "/missing", "/sitemap.xml", "/admin"]) assert.doesNotMatch(await html(path, "good", blind), /\/school["/<]|SCHOOL_|TEAM_|team-switch|admin\/pages/, path);
 assert.equal((await post("/admin/pages", { title: "x", menu: "x", slug: "x" }, { environment: blind })).status, 404);
 
 // On: every page of the earlier site opens, with its photos, and the earlier addresses lead to it.
@@ -51,7 +51,7 @@ for (const { slug } of pages) {
   const body = await response.text();
   assert.doesNotMatch(body, /\{\{[A-Z_]+\}\}|ליבה|wixstatic|\]\(/, path);
   for (const tag of ["<title>", 'name="description"', 'property="og:title"', 'property="og:description"', 'property="og:url"']) assert.ok(body.includes(tag), path + tag);
-  for (const [, file] of body.matchAll(/src="\/images\/([^"]+)"/g)) assert.ok(existsSync("static-dev/images/" + file) || existsSync("static/images/" + file), file);
+  for (const [, file] of body.matchAll(/src="\/images\/([^"]+)"/g)) assert.ok(existsSync("static/images/" + file), file);
   for (const [, to] of body.matchAll(/href="(\/school[^"?.#]*)"/g)) assert.equal((await get(to)).status, 200, to);
   assert.equal((await get(`/${slug || "index"}.html`)).headers.get("location"), path);
 }
@@ -62,6 +62,20 @@ assert.ok(home.indexOf('href="/slides"') < home.indexOf('href="/school"'), "the 
 assert.match(home, /footer-school/);
 assert.match(await html("/missing"), /href="\/school"/);
 assert.match(await html("/sitemap.xml"), /\/school\/day</);
+
+// The two team pages lead to each other, and nothing shows when one of them is missing.
+for (const [path, part] of [["/faculty", "middle"], ["/school/team", "elementary"]]) {
+  const team = await html(path);
+  assert.match(team, new RegExp(`team-switch ${part}"`));
+  assert.ok(team.includes(`<a href="${path}" aria-current="page">`));
+  assert.match(team, /<h3>ארי נירון<\/h3>/);
+  assert.ok(team.indexOf(">חטיבה</a>") < team.indexOf(">יסודי</a>"));
+}
+assert.doesNotMatch(await html("/school/day"), /team-switch|TEAM_SWITCH/);
+db.exec("UPDATE pages SET published = 0 WHERE slug = 'team'");
+assert.doesNotMatch(await html("/faculty"), /team-switch|TEAM|ארי נירון/);
+assert.match(await html("/faculty"), /הרכב הצוות עדיין לא נקבע/);
+db.exec("UPDATE pages SET published = 1 WHERE slug = 'team'");
 
 // A database without the table leaves the rest of the site working.
 const old = { ...env, DB: { ...env.DB, prepare: sql => { if (/\bpages\b/.test(sql)) throw new Error("no such table: pages"); return statement(sql); } } };

@@ -9,7 +9,6 @@ The site collects **real family data** (parent names, national IDs, addresses, p
 - One Cloudflare Worker, plain ES modules, no framework. Entry point: `src/worker.mjs`.
 - `public/` holds pages, CSS and client JS. `node src/build.mjs` bundles them into `src/assets.mjs`, which is generated and git-ignored. It adds `?v=<hash>` to the scripts and styles that pages link to, and browsers keep those for a year.
 - `static/` holds images, icons and downloads. Cloudflare serves them without the Worker. Browsers keep `static/images/` for a year, so **a changed image needs a new file name**. For an `<img>` with a `sizes` attribute the build adds the smaller copies it finds (`lab-480.webp` next to `lab.webp`). `static/school-logo.webp` stays at that address because the sign-in emails use it.
-- `static-dev/` holds files for the dev Worker only. The build puts them together with `static/` in `dist/static-dev/`, which only `env.dev` serves.
 - Every public page needs a title, a description and the `og:` tags. `src/community.test.mjs` checks this.
 - `public/header.html` and `public/footer.html` replace `<!--navigation-->` and `<!--footer-->` in every page. A new public page needs a link in both.
 - `/slides` lists the presentations, one card each. A deck is a Slidev file in `deck/`, built by `src/build.mjs` and served under `/deck/`. `public/slides.js` opens it in a popup on a computer; on a phone the card's link opens it on a new page. A new deck needs a card in `public/slides.html`, with small copies (480×270) of its first four slides in `static/images/`.
@@ -134,14 +133,15 @@ npx wrangler secret put ADMIN_USERS --env dev   # dev
 npx wrangler secret put ADMIN_USERS --env=""    # production
 ```
 
-## Pages of the elementary school (dev only)
+## Pages of the elementary school
 
 The pages of the earlier site, www.democratic-herzliya.com, are under `/school` and are edited at `/admin/pages` (`src/pages.mjs`, `src/pages-admin.mjs`).
 
-- **Dev only until the owner asks to go live.** They show only where `SCHOOL_PAGES` is `"on"`, which only `env.dev` in `wrangler.jsonc` has. The code may go to `main` with other work: without the switch there is no menu item, footer row, address, admin section or database query. Never add the switch to the top-level config without the owner's explicit approval, and do not apply `0011_pages.sql` to production before then.
-- **To go live**, after that approval: move `static-dev/images/` into `static/images/`, apply `0011_pages.sql` to production, and add `SCHOOL_PAGES` to the top-level `vars`. The migration holds the text as it was on 2026-12-28, so copy over what was edited on dev since.
+- They show where `SCHOOL_PAGES` is `"on"`, in both environments since the owner asked for it on 2026-12-28. Without it there is no menu item, footer row, address, admin section or database query, so removing the line from the top-level `vars` hides them again.
+- `0011_pages.sql` only fills in the first text. After that each database holds its own: an edit at `/admin/pages` on dev does not reach production.
 - **The חטיבה comes first.** Its pages, addresses and menu order stay as they are. These pages add one item after them, a second row in the footer (both through `pageLinks`) and a small menu of their own.
 - Text is plain, with a few marks that `src/pages.mjs` turns into HTML: `- פריט`, `כותרת | תוכן` and `[טקסט](כתובת)`. Everything is escaped, and links go to `https`, a page of this site or an email address only.
+- **Team switch:** `/faculty` (חטיבה, blue) and `/school/team` (יסודי, green) have a switch between them, `teamSwitch` in `src/pages.mjs`. The colours are those of the brochures, with a darker green so that white text on it is readable. The switch shows only while the page with the address `team` is published. For now `/faculty` shows the team of that page too (`facultyTeam`), as the owner asked on 2026-12-28.
 - Uploaded photos are in the `IMAGES` bucket under `pages/`, served from `/page-images/`. A photo that no page shows any more is deleted.
 - `/<page>.html` leads to `/school/<page>`, for the day the earlier domain points here.
 

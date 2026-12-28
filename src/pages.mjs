@@ -32,12 +32,23 @@ export async function menuPages(env) {
 
 const link = (page, route) => `<a href="${pagePath(page.slug)}"${pagePath(page.slug) === route ? ' aria-current="page"' : ""}>${escapeHtml(page.menu)}</a>`;
 
-// What public/header.html and public/footer.html add for these pages. The pages of the חטיבה always come first.
+// The team pages of the two parts, חטיבה first. Each part has its own colour in public/style.css.
+const teams = [["/faculty", "middle", "חטיבה"], ["/school/team", "elementary", "יסודי"]];
+
+function teamSwitch(pages, route) {
+  const part = teams.find(([address]) => address === route)?.[1];
+  if (!part || !pages.some(page => page.slug === "team")) return "";
+  return `<nav class="team-switch ${part}" aria-label="צוות החטיבה או צוות היסודי">${teams.map(([address, , name]) =>
+    `<a href="${address}"${address === route ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav>`;
+}
+
+// What public/header.html and public/footer.html add for these pages, and the switch at the top of the two team pages. The pages of the חטיבה always come first.
 export function pageLinks(pages, route) {
   const home = pages.find(page => !page.slug);
   return {
     SCHOOL_NAV: home ? `\n      <a href="/school"${route === "/school" || route.startsWith("/school/") ? ' aria-current="true"' : ""}>${escapeHtml(home.menu)}</a>` : "",
     SCHOOL_FOOTER: home ? `\n  <div class="shell footer-school"><nav aria-label="עמודי בית הספר היסודי">${pages.map(page => link(page, route)).join("")}</nav></div>` : "",
+    TEAM_SWITCH: teamSwitch(pages, route),
   };
 }
 
@@ -96,6 +107,16 @@ function section({ title, kind, text: value, images }) {
   const media = rest.length ? `<div class="page-images">${rest.map(image => picture(image)).join("")}</div>` : "";
   const beside = kind === "text" && media && (heading || body);
   return `<section class="page-section ${kind}"><div class="shell${beside ? " beside" : ""}">${heading || body ? `<div>${heading}${body}</div>` : ""}${media}</div></section>`;
+}
+
+// The team on /faculty. For now it is the one of the יסודי, so an edit of that page in the admin changes both.
+export async function facultyTeam(env, pages) {
+  const found = pages.find(page => page.slug === "team");
+  const page = found && await pageById(env, found.id).catch(() => null);
+  return page?.sections.length ? {
+    TEAM_LEAD: "זה הצוות כרגע. כשייקבעו אנשי צוות נוספים לחטיבה, נציג אותם כאן.",
+    TEAM: `<div class="faculty-team">${page.sections.map(section).join("\n")}</div>`,
+  } : { TEAM_LEAD: "הרכב הצוות עדיין לא נקבע. כאן נציג את נשות ואנשי הצוות ואת התפקידים שלהם בחטיבה.", TEAM: "" };
 }
 
 export function renderPage(page, pages, { origin, robots }) {
