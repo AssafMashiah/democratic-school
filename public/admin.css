@@ -167,6 +167,13 @@ td > a:hover { color: var(--accent); text-decoration: underline; }
 .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; }
 .figures p { padding: 1rem 1.25rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--muted); font-size: 12px; }
 .figures strong { display: block; color: var(--fg); font-size: 30px; line-height: 1.25; }
+/* One tab for each form. They scroll sideways, so that many events stay in one line. */
+.report-tabs { display: flex; gap: .5rem; padding-block: 2px; overflow-x: auto; }
+.report-tabs a { flex: none; max-width: 20rem; padding: .375rem .875rem; overflow: hidden; border: 1px solid var(--border); border-radius: 99px; color: var(--muted); font-size: 13px; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.report-tabs a:hover { background: var(--fg-soft); color: var(--fg); }
+.report-tabs a[aria-current] { border-color: transparent; background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.report-tabs small { color: inherit; }
+.form-name { min-width: 11rem; }
 .breakdown { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 1.25rem; }
 .breakdown > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .bars :is(th, td) { height: 40px; }

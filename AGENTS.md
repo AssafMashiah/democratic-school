@@ -123,7 +123,7 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
   - Cloudflare's Browser Run (binding `BROWSER`) prints a brochure on the first request, and the file stays in the `IMAGES` bucket under `brochures/` until the event or the design changes. The Workers Free plan allows one print every 10 seconds and 10 minutes a day, so keep the rate limit and the saved file.
   - Never put a registration, a seat count or anything else that is not on the public page into a brochure.
 - `event_registrations` holds personal data. Treat it like `interest`: no public read, no copies in issues, logs or fixtures.
-- `src/reports.mjs` shows `interest`, `interest_updates` and `parent_group` with CSV downloads. Keep these reports read-only and national IDs masked, in the downloads too.
+- **Reports** (`/admin/reports`, `src/reports.mjs`): one report with a CSV download for each form: `interest`, `interest_updates`, `parent_group`, and the registration for each event (`/admin/reports/events/<number>`). An event joins the list by itself once its registration opens. A new kind of form needs an entry in `reports` there. Keep these reports read-only and national IDs masked, in the downloads too.
 
 The admin has no sign-up form, on the owner's request. The service itself still accepts registrations for the project, so the `ADMIN_USERS` check above stays the real lock.
 
