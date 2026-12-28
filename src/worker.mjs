@@ -266,7 +266,7 @@ export default {
       event = { ...event, title: recap.title || "סיכום המפגש · " + event.title, note: recap.intro || "",
         questions: recap.questions?.length ? recap.questions : event.questions, url: event.url + "?view=summary" };
     }
-    const registration = event && !summary ? registrationForm(event, accepting, controller, accepting ? escapeHtml(env.SCHOOL_CONTACT) : "") : "";
+    const registration = event && !summary ? registrationForm(event, accepting) : "";
     const isPage = page === "/event-template" || types[route] === "text/html";
     const content = isPage ? renderCommunity(escapeHtml, { ...community, events: event ? [event] : listed ?? community.events, recaps: listed && recapsOf(listed, now) }, now, event, origin) : {};
     const replacements = {

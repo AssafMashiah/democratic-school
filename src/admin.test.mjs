@@ -156,6 +156,10 @@ assert.equal(count("locations"), 1);
 // Registration: the shared checks, seat limits, and one registration per contact.
 const family = { event: "2", parent: "=Family", phone: "050-0000001", guests: "2", consent: "yes", note: "hi" };
 const register = (body, headers = {}, environment = env) => post("/api/event-registration", { ...family, ...body }, headers, environment);
+const eventForm = await (await get("/events/2")).text();
+assert.match(eventForm, /שהנהגת ההורים תשמור/);
+assert.match(eventForm, /href="mailto:support@buildingis\.art"/);
+assert.doesNotMatch(eventForm, /a@example\.org/, "the event form does not use the contact of the other forms");
 assert.equal((await register({}, { Origin: "https://evil.example" })).status, 403);
 assert.equal((await register({ website: "bot" })).status, 400);
 assert.equal((await register({}, {}, { ...env, ACCEPT_SUBMISSIONS: undefined })).status, 503);

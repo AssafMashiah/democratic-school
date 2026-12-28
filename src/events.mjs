@@ -6,7 +6,10 @@ import { withImages } from "./event-images.mjs";
 import { json, text } from "./http.mjs";
 import { readGoogle } from "./locations.mjs";
 
-const noticeVersion = "event-registration-v1";
+// Saved with each registration: which consent text the family agreed to. Raise it when that text changes.
+const noticeVersion = "event-registration-v2";
+// Where families write to change or delete a registration. The other forms use the SCHOOL_CONTACT secret.
+const eventContact = "support@buildingis.art";
 export const maxGuests = 10;
 export const maxQuestions = 20;
 
@@ -95,7 +98,7 @@ export async function findEvent(env, route) {
   return withImages(env, (await loadEvents(env)).find(event => event.url === route || "/events/" + event.id === route));
 }
 
-export function registrationForm(event, accepting, controller, contact) {
+export function registrationForm(event, accepting) {
   if (!event.registration_open || isPast(event)) return "";
   if (event.capacity !== null && event.registered >= event.capacity) {
     return '<section class="form-card registration"><h2>הרשמה למפגש</h2><p>כל המקומות למפגש נתפסו.</p></section>';
@@ -111,8 +114,8 @@ ${accepting ? "" : "<p>תצוגה מקדימה בלבד. השליחה אינה �
 <label>דוא״ל<input type="email" name="email" dir="ltr" maxlength="254" autocomplete="email"></label>
 <label>כמה תגיעו, כולל ילדים?<input type="number" name="guests" min="1" max="${maxGuests}" value="1" required></label>
 <label>משהו שחשוב שנדע? (רשות)<input name="note" maxlength="300"></label></div>
-<label class="consent"><input type="checkbox" name="consent" value="yes" required><span>אני מסכים/ה ש${controller || "מארגני המפגש"} ישמור את הפרטים שמילאתי ויפנה אליי בנוגע למפגש הזה.</span></label>
-${contact ? `<p>לשינוי, לביטול או למחיקת הפרטים: <a href="mailto:${contact}">${contact}</a></p>` : ""}
+<label class="consent"><input type="checkbox" name="consent" value="yes" required><span>אני מסכים/ה שהנהגת ההורים תשמור את הפרטים שמילאתי ותפנה אליי בנוגע למפגש הזה.</span></label>
+<p>לשינוי, לביטול או למחיקת הפרטים: <a href="mailto:${eventContact}">${eventContact}</a></p>
 <button class="button" type="submit"${accepting ? "" : " disabled"}>הרשמה</button>
 <p id="form-result" role="status" tabindex="-1"></p></form>
 <script type="module" src="/interest-form-v4.js?rev=events"></script>`;
