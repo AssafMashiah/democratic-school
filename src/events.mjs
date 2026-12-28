@@ -1,7 +1,7 @@
 // Public events and registration. Events are rows in D1, managed from /admin (src/admin.mjs).
 import { audit } from "./admins.mjs";
 import { familiesRecap } from "./families-recap.mjs";
-import { community } from "./community.mjs";
+import { community, isOver } from "./community.mjs";
 import { withImages } from "./event-images.mjs";
 import { json, text } from "./http.mjs";
 import { readGoogle } from "./locations.mjs";
@@ -42,6 +42,19 @@ function contentOf(row) {
 
 export function recapOf(event) {
   return event.recap ?? (event.url === "/events/2026-12-27" ? familiesRecap : {});
+}
+
+// An empty recap has no page: the event's link stays on its details.
+export function hasRecap(event) {
+  const { title, intro, watch, pdf, questions } = recapOf(event);
+  return Boolean(title || intro || watch || pdf || questions?.length);
+}
+
+// Published events that are over and have a recap, newest first, for the events page and the homepage.
+export function recapsOf(events, now = Date.now()) {
+  return events.filter(event => isOver(event, now) && hasRecap(event))
+    .sort((a, b) => Date.parse(b.start) - Date.parse(a.start))
+    .map(event => ({ start: event.start, title: recapOf(event).title || "סיכום המפגש · " + event.title, url: event.url + "?view=summary" }));
 }
 
 export function validMaterial(link) {

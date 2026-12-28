@@ -107,7 +107,7 @@ if (hosts.includes(location.hostname) && !navigator.globalPrivacyControl && navi
       if (action.matches('a[data-presentation="pdf"], a[href="/downloads/families-2026-12-27.pdf"]')) {
         capture("presentation_pdf_clicked", { presentation });
       }
-      if (!tabs?.contains(action) && action.matches('a[href="/events/2026-12-27?view=summary"], a[href="?view=summary"]')) capture("event_summary_clicked");
+      if (!tabs?.contains(action) && action.matches('a[href$="?view=summary"]')) capture("event_summary_clicked");
       if (action.matches('a[href="/interest"]')) capture("interest_clicked", { placement: action.closest("header") ? "header" : "page" });
     });
   }

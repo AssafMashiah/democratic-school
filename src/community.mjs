@@ -77,6 +77,7 @@ export function renderCommunity(escape, data = community, now = Date.now(), curr
   const day = new Intl.DateTimeFormat("he-IL", { timeZone, dateStyle: "full" });
   const events = data.events.filter(e => !isOver(e, now))
     .sort((a,b) => Date.parse(a.start) - Date.parse(b.start));
+  const recaps = data.recaps || [];
   const date = new Intl.DateTimeFormat("he-IL", {
     timeZone, dateStyle: "full", timeStyle: "short"
   });
@@ -89,7 +90,7 @@ export function renderCommunity(escape, data = community, now = Date.now(), curr
   return {
     WHATSAPP: '<a href="' + escape(invite || request) + '">' +
       (invite ? "הצטרפות לקבוצת העדכונים בוואטסאפ" : "בקשת קישור לקבוצת העדכונים בוואטסאפ מאסף") + '</a>',
-    NEXT_URL: escape(events[0]?.url || "/calendar"),
+    NEXT_URL: escape(events[0]?.url || recaps[0]?.url || "/calendar"),
     EVENT_TITLE: current ? escape(current.title) : "",
     EVENT_URL: current ? escape(current.url) : "",
     EVENT_DATE: current ? when(current) : "",
@@ -106,11 +107,13 @@ export function renderCommunity(escape, data = community, now = Date.now(), curr
     EVENT_LOCATION: current ? place(current, escape) : "",
     EVENT_NOTE: details(current && !isOver(current, now) ? richText(current.note || "", escape) : "<p>המפגש עבר.</p>"),
     EVENT_MAP: current ? escape(mapUrl(current)) : "",
-    NEXT: events.length ? 'המפגש הבא · ' + escape(events[0].title) + '<br>' + when(events[0]) : "ללוח המפגשים ←",
+    NEXT: events.length ? 'המפגש הבא · ' + escape(events[0].title) + '<br>' + when(events[0]) : recaps.length ? escape(recaps[0].title) + '<br>' + when(recaps[0]) : "ללוח המפגשים ←",
     EVENTS: events.map(e => '<article>' + when(e) + '<h3>' + escape(e.title) + '</h3>' + escape(e.location) +
       (e.note ? '<p>' + withLinks(e.note.split("\n")[0], escape) + '</p>' : '') +
       (e.url ? '<a class="button" href="' + escape(e.url) + '">' + (e.registration_open ? "לפרטים ולהרשמה ←" : "לפרטי המפגש ולניווט ←") + '</a>' : '') + '</article>').join("") ||
       "<p>עדיין לא נקבע מועד למפגש הבא. נעדכן כאן ובקבוצת הוואטסאפ.</p>",
+    RECAPS: recaps.length ? '<section class="form-card recaps"><h2>סיכומי מפגשים</h2>' + recaps.map(e => '<article>' + when(e) + '<h3>' + escape(e.title) +
+      '</h3><a class="button" href="' + escape(e.url) + '">לסיכום המפגש</a></article>').join("") + '</section>' : "",
     MATERIALS: data.materials.map(m => '<article><h3><a href="' + escape(m.url) + '">' + escape(m.title) + '</a></h3>' + escape(m.detail) + '</article>').join("")
   };
 }

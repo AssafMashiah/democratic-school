@@ -338,7 +338,7 @@ assert.match(early, /class="scene"/);
 // Separate editable recap and invitation, including the legacy meeting defaults.
 const editor = await (await get("/admin/events/1")).text();
 assert.match(editor, /name="recap_watch"[^>]+value="\/deck\/meeting\/"/);
-assert.equal(editor.match(/name="recap_question"/g).length, 12); // 11 plus the empty template
+assert.equal(editor.match(/name="recap_question"/g).length, 14); // 13 plus the empty template
 const edited = { ...meeting, event_date: "2020-01-01", recap_title: "Recap <b>", recap_intro: "After <em>",
   recap_question: "Recap question?", recap_answer: "Answer <script>", question: "Before?", answer: "Before",
   recap_watch: "/deck/", recap_pdf: "/downloads/file.pdf" };
@@ -346,6 +346,18 @@ for (const recap_pdf of ["javascript:alert(1)", "//example.org", "http://example
   assert.equal((await post("/admin/events/1", { ...edited, recap_pdf })).status, 400);
 }
 assert.equal((await post("/admin/events/1", edited)).status, 303);
+// The events page and the homepage lead to the recap. A past event without one keeps its link on the details.
+const recapLink = /href="\/events\/2026-12-27\?view=summary"/;
+assert.match(await (await get("/calendar", {})).text(), recapLink);
+assert.match(await (await get("/calendar", {})).text(), /Recap &lt;b&gt;/);
+const plain = await post("/admin/events", { ...meeting, event_date: "2020-01-02", recap_title: "", recap_intro: "", recap_watch: "", recap_pdf: "" });
+const plainPath = plain.headers.get("location").match(/\/events\/\d+/)[0];
+for (const query of ["", "?view=summary"]) {
+  const response = await get(plainPath + query, {});
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /href="\?view=event" aria-current="page"[^]*<span aria-disabled="true">/);
+}
+assert.doesNotMatch(await (await get("/calendar", {})).text(), new RegExp(plainPath + "\\b"));
 const recapPage = await (await get("/events/2026-12-27?view=summary", {})).text();
 assert.match(recapPage, /Recap &lt;b&gt;/);
 assert.match(recapPage, /Answer &lt;script&gt;/);

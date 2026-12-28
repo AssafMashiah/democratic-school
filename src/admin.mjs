@@ -159,7 +159,7 @@ const questionPair = ({ question = "", answer = "" } = {}, prefix = "") => `<div
 
 // admin.js adds and removes pairs. Nothing changes on the site until the form is saved.
 const questionFields = (questions = [], prefix = "") => `<fieldset class="questions" id="${prefix}questions" data-max="${maxQuestions}">
-<legend>שאלות ותשובות (רשות)<small>${prefix ? "יופיעו בסיכום בלבד." : "יופיעו בפרטי המפגש."} בלי שאלות, החלק הזה לא מוצג.</small></legend>
+<legend>שאלות ותשובות${prefix ? " בסיכום" : ""} (רשות)<small>${prefix ? "יופיעו בסיכום בלבד." : "יופיעו בפרטי המפגש."} בלי שאלות, החלק הזה לא מוצג.</small></legend>
 ${questions.map(pair => questionPair(pair, prefix)).join("")}<button class="btn small" type="button" data-add>${icon("plus")}הוספת שאלה</button>
 <template>${questionPair({}, prefix)}</template></fieldset>`;
 
@@ -181,7 +181,7 @@ ${googleFields(value)}
 <label class="field">מספר מקומות<input type="number" name="capacity" min="1" max="5000" value="${value("capacity")}"><small>שדה ריק: ללא הגבלה</small></label></div>
 ${questionFields(event.questions)}
 <fieldset class="questions">
-<legend>סיכום המפגש<small>מהיום שלאחר המפגש הקישור המקורי יפתח את הסיכום. אפשר להכין אותו מראש.</small></legend>
+<legend>סיכום המפגש<small>מהיום שלאחר המפגש הקישור המקורי יפתח את הסיכום, אם מילאתם אותו. אפשר להכין אותו מראש.</small></legend>
 <label class="field">כותרת הסיכום<input name="recap_title" maxlength="120" value="${field("title")}"></label>
 <label class="field">סיכום<textarea name="recap_intro" maxlength="2000">${field("intro")}</textarea></label>
 <label class="field">קישור לצפייה במצגת<input dir="ltr" name="recap_watch" maxlength="1000" value="${field("watch")}"></label>
