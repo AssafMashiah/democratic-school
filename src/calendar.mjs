@@ -14,7 +14,6 @@ const monthNumber = date => +date.slice(0, 4) * 12 + +date.slice(5, 7) - 1;
 const monthText = number => Math.floor(number / 12) + "-" + pad(number % 12 + 1);
 const monthName = number => new Intl.DateTimeFormat("he-IL", { timeZone: "UTC", month: "long", year: "numeric" })
   .format(Date.UTC(Math.floor(number / 12), number % 12));
-const monthLink = (number, label, more = "") => `<a href="/calendar?view=month&amp;month=${monthText(number)}"${more}>${label}</a>`;
 
 function subscribe(origin) {
   const https = origin + feedPath;
@@ -30,13 +29,16 @@ function subscribe(origin) {
 <p>את יומן Google מוסיפים מהמחשב, ואז הוא מופיע גם בטלפון. באייפון אפשר להוסיף ישר מהטלפון: לוחצים על החץ ובוחרים ביומן Apple.</p></section>`;
 }
 
-function monthView(events, asked, now) {
+// With "beside" the month stands next to the list: its links keep the list open, and it starts at the next event.
+function monthView(events, asked, now, beside = false) {
+  const monthLink = (number, label) => `<a href="/calendar?${beside ? "" : "view=month&amp;"}month=${monthText(number)}" rel="nofollow">${label}</a>`;
   const today = israelDay(now);
   const current = monthNumber(today);
   const used = events.map(event => monthNumber(event.start));
+  const opening = Math.min(...events.filter(event => !isOver(event, now)).map(event => monthNumber(event.start)), current + 11);
   const first = Math.min(current, ...used);
   const last = Math.max(current + 11, ...used);
-  const wanted = /^20\d\d-(0[1-9]|1[0-2])$/.test(asked || "") ? monthNumber(asked) : current;
+  const wanted = /^20\d\d-(0[1-9]|1[0-2])$/.test(asked || "") ? monthNumber(asked) : beside ? opening : current;
   const month = Math.min(Math.max(wanted, first), last);
   const key = monthText(month);
   const inMonth = events.filter(event => event.start.startsWith(key)).sort((a, b) => a.start < b.start ? -1 : 1);
@@ -54,8 +56,8 @@ function monthView(events, asked, now) {
   while (cells.length) rows.push("<tr>" + cells.splice(0, 7).join("") + "</tr>");
   const dayName = new Intl.DateTimeFormat("he-IL", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
   return `<section class="form-card month">
-<div class="month-head"><h2>${monthName(month)}</h2><nav aria-label="מעבר בין חודשים">${month > first ? monthLink(month - 1, "→ " + monthName(month - 1), ' rel="nofollow"') : ""}${
-  month !== current ? monthLink(current, "החודש", ' rel="nofollow"') : ""}${month < last ? monthLink(month + 1, monthName(month + 1) + " ←", ' rel="nofollow"') : ""}</nav></div>
+<div class="month-head"><h2>${monthName(month)}</h2><nav aria-label="מעבר בין חודשים">${month > first ? monthLink(month - 1, "→ " + monthName(month - 1)) : ""}${
+  month !== current ? monthLink(current, "החודש") : ""}${month < last ? monthLink(month + 1, monthName(month + 1) + " ←") : ""}</nav></div>
 <table><thead><tr>${["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"].map(name =>
   `<th scope="col"><abbr title="${name}">${name === "שבת" ? "ש׳" : { ראשון: "א׳", שני: "ב׳", שלישי: "ג׳", רביעי: "ד׳", חמישי: "ה׳", שישי: "ו׳" }[name]}</abbr></th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>
 ${inMonth.length ? `<ul>${inMonth.map(event => `<li><time datetime="${escapeHtml(event.start)}">${dayName.format(Date.parse(event.start.slice(0, 10)))}${
@@ -63,14 +65,14 @@ ${inMonth.length ? `<ul>${inMonth.map(event => `<li><time datetime="${escapeHtml
 </section>`;
 }
 
-// What stands between the title of /calendar and the footer. The list is the view that opens first.
+// The title of /calendar and all that follows it. The list opens first, on wide screens with the month beside it.
 export function calendarPage({ events, url, origin, now, content }) {
   const month = url.searchParams.get("view") === "month";
   const tab = (href, name, active) => `<a href="${href}"${active ? ' aria-current="page"' : ""}>${name}</a>`;
-  return `<nav class="calendar-views" aria-label="תצוגת לוח המפגשים">${tab("/calendar", "רשימה", !month)}${tab("/calendar?view=month", "חודש", month)}</nav>
-${month ? monthView(events, url.searchParams.get("month"), now) : `<div class="columns">
+  return `<div class="calendar-head"><h1>לוח המפגשים</h1><nav class="calendar-views" aria-label="תצוגת לוח המפגשים">${tab("/calendar", "רשימה", !month)}${tab("/calendar?view=month", "חודש", month)}</nav></div>
+${month ? monthView(events, url.searchParams.get("month"), now) : `<div class="columns with-month">
 <section class="form-card agenda"><h2>המפגשים הקרובים</h2>${content.EVENTS}<p class="join">${content.WHATSAPP}</p></section>
-<img class="scene" src="/images/families.webp" srcset="/images/families-480.webp 480w, /images/families-800.webp 800w, /images/families.webp 1200w" width="1200" height="800" sizes="(min-width: 1144px) 540px, (min-width: 741px) 48vw, 94vw" alt="תלמידים והורים יושבים במעגל בחצר ומקשיבים לדוברת"></div>`}
+${monthView(events, url.searchParams.get("month"), now, true)}</div>`}
 ${subscribe(origin)}
 ${month ? "" : content.RECAPS}`;
 }
