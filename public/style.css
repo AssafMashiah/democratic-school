@@ -236,9 +236,6 @@ body .site-header { position:sticky; top:0; z-index:10; background:#fffbf3; bord
 .duo,.explore { display:grid; align-items:center; gap:clamp(1rem,4vw,4rem); grid-template-columns:1fr 1fr }
 .duo h1 { font-size:clamp(2.4rem,5vw,4.7rem) }
 .columns .scene { margin-bottom:1.65rem }
-.template-download { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); align-items:center; gap:1.25rem 2.5rem; margin-top:1.65rem; padding-top:1.65rem; border-top:1px solid var(--line) }
-.template-download .scene { margin:0 }
-.template-download h2 { font-size:1.75rem; margin-bottom:.65rem }
 .explore { padding-top:3rem; grid-template-columns:repeat(3,1fr); gap:1.4rem; align-items:stretch }
 .explore a,.form-card { background:#fff; box-shadow:0 10px 32px #243d3010; border:1px solid #25493320; border-radius:1.6rem }
 .explore a { display:grid; grid-template-columns:1fr auto; text-decoration:none; color:var(--green); align-items:center; padding:.5rem; gap:.8rem }
@@ -445,6 +442,10 @@ dd { margin:0 }
 .slide-page .materials { margin-top:2.5rem }
 .decks { display:grid; gap:1.5rem; margin-bottom:1.5rem }
 .decks .event-card > :last-child { margin-bottom:0 }
+.deck-slides { display:grid; grid-template-columns:repeat(4,1fr); gap:.75rem; margin-bottom:1.25rem }
+.deck-slides img { display:block; width:100%; height:auto; border:1px solid #25493320; border-radius:.75rem }
+.deck-slides:hover img { border-color:var(--green) }
+@media(max-width:600px) { .deck-slides { grid-template-columns:1fr 1fr; gap:.5rem } }
 .decks .actions + p { margin-top:.75rem }
 .deck-popup { width:min(94vw,calc((100dvh - 7rem) * 16 / 9)); max-width:none; max-height:none; padding:.75rem; overflow:hidden; border:0; border-radius:1.5rem; background:#fff; color:var(--ink) }
 .deck-popup::backdrop { background:#102418cc }
@@ -453,6 +454,7 @@ dd { margin:0 }
 .deck-popup .button:disabled { opacity:.5; cursor:default }
 .deck-popup h2 { margin:0; margin-inline-end:auto; color:var(--green); font-size:1.25rem }
 .deck-popup iframe { display:block; width:100%; aspect-ratio:16/9; border:0; border-radius:1rem; background:#0a1326 }
+.template-link { margin-top:1.25rem; font-size:.95rem }
 .slide-page details { margin-top:1rem }
 .slide-page details section { padding-block:1rem; border-bottom:1px solid var(--line) }
 .committees { border:0; margin:0 0 1.5rem; padding:0; min-width:0 }

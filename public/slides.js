@@ -13,6 +13,20 @@ function showCount(current = currentSlide()) {
   popup.querySelector("output").value = current + " מתוך " + count;
 }
 
+function step(delta) {
+  const target = currentSlide() + delta;
+  if (target >= 1 && target <= Number(deck.dataset.slides)) frame.contentWindow.location.replace(deck.href + "#/" + target);
+}
+// Hebrew reads from right to left, so the left arrow is the next slide, as on the buttons. Slidev alone does the opposite.
+function pressKey(event) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key === "Escape") popup.close();
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  step(event.key === "ArrowLeft" ? 1 : -1);
+}
+
 function connect() {
   const inside = frame.contentWindow;
   // Slidev adds every slide to the history. Here one press on Back should still leave the page.
@@ -21,19 +35,18 @@ function connect() {
     showCount();
   };
   inside.addEventListener("hashchange", () => showCount());
-  // The arrow keys move between slides at once, and Escape closes the popup from inside the deck too.
+  // The keys work at once, and before Slidev sees them.
   frame.focus();
-  inside.addEventListener("keydown", event => {
-    if (event.key === "Escape") popup.close();
-  });
+  inside.addEventListener("keydown", pressKey, true);
   showCount();
 }
 
 document.querySelector(".decks").addEventListener("click", event => {
-  const link = event.target.closest("a[data-deck]");
+  const link = event.target.closest('a[target="_blank"]');
   if (!link || !roomy.matches || event.ctrlKey || event.metaKey || event.shiftKey) return;
   event.preventDefault();
-  deck = link;
+  // The small slides open the same deck as the button of their card.
+  deck = link.closest("section").querySelector("a[data-deck]");
   frame = document.createElement("iframe");
   frame.title = popup.querySelector("h2").textContent = deck.dataset.deck;
   frame.allowFullscreen = true;
@@ -43,9 +56,8 @@ document.querySelector(".decks").addEventListener("click", event => {
   popup.append(frame);
   popup.showModal();
 });
-steps.forEach(button => button.addEventListener("click", () => {
-  frame.contentWindow.location.replace(deck.href + "#/" + (currentSlide() + Number(button.dataset.step)));
-}));
+steps.forEach(button => button.addEventListener("click", () => step(Number(button.dataset.step))));
+popup.addEventListener("keydown", pressKey);
 popup.querySelector(".close").addEventListener("click", () => popup.close());
 popup.addEventListener("click", event => {
   if (event.target === popup) popup.close();
