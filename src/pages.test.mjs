@@ -51,7 +51,7 @@ for (const { slug } of pages) {
   const body = await response.text();
   assert.doesNotMatch(body, /\{\{[A-Z_]+\}\}|ליבה|wixstatic|\]\(/, path);
   for (const tag of ["<title>", 'name="description"', 'property="og:title"', 'property="og:description"', 'property="og:url"']) assert.ok(body.includes(tag), path + tag);
-  for (const [, file] of body.matchAll(/src="\/images\/([^"]+)"/g)) assert.ok(existsSync("static-dev/images/" + file) || existsSync("static/images/" + file), file);
+  for (const [, file] of body.matchAll(/src="\/images\/([^"]+)"/g)) assert.ok(existsSync("static/images/" + file), file);
   for (const [, to] of body.matchAll(/href="(\/school[^"?.#]*)"/g)) assert.equal((await get(to)).status, 200, to);
   assert.equal((await get(`/${slug || "index"}.html`)).headers.get("location"), path);
 }

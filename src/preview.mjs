@@ -14,7 +14,7 @@ createServer(async (req, res) => {
     const origin = "http://127.0.0.1:8788";
     // Cloudflare serves static/ before the Worker runs.
     const file = new URL(req.url, origin).pathname.match(/^\/(?:(?:downloads|deck\/meeting|images)\/)?[\w-]+\.(pdf|potx|webp|jpg|png|ico)$/);
-    const content = file && await readFile(new URL("../dist/static-dev" + file[0], import.meta.url)).catch(() => null);
+    const content = file && await readFile(new URL("../static" + file[0], import.meta.url)).catch(() => null);
     if (content) {
       res.writeHead(200, { "content-type": staticTypes[file[1]] });
       return res.end(content);
