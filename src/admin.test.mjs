@@ -62,7 +62,7 @@ assert.equal(israelStart("2030-01-12", null), "2030-01-12");
 
 // Nobody gets in without an approved account, and nothing is read or written on the way.
 const meeting = { title: "מפגש <b>", event_date: "2099-01-12", event_time: "18:00", location: "Here", details: "One\nTwo", published: "1", registration_open: "1", capacity: "3" };
-const guarded = ["/admin", "/admin/events/new", "/admin/events/1", "/admin/events/1/registrations.csv",
+const guarded = ["/admin", "/admin/events/new", "/admin/events/1", "/admin/reports", "/admin/reports/events/1", "/admin/reports/events/1.csv",
   "/admin/interest", "/admin/interest.csv", "/admin/updates", "/admin/updates.csv", "/admin/parents", "/admin/parents.csv"];
 for (const path of guarded) {
   assert.equal((await get(path, {})).status, 401, path);
@@ -216,11 +216,24 @@ assert.equal((await register({ phone: "0500000003", guests: "1" })).status, 409)
 
 // Registrations are visible to admins only. The export neutralises formulas and is logged.
 assert.match(await (await get("/admin/events/2")).text(), /0500000001/);
-const csv = await get("/admin/events/2/registrations.csv");
+const csv = await get("/admin/reports/events/2.csv");
 assert.match(csv.headers.get("content-type"), /^text\/csv/);
 assert.equal(csv.headers.get("cache-control"), "no-store");
 assert.match(await csv.text(), /"'=Family"/);
 assert.doesNotMatch(await (await get("/events/2099-01-12", {})).text(), /0500000001|Family/);
+assert.equal(db.prepare("SELECT target_id FROM admin_audit WHERE action = 'registrations.export'").get().target_id, 2);
+
+// Every form has a report: an event joins once its registration opens, and keeps to its own registrations.
+const overview = await (await get("/admin/reports")).text();
+for (const path of ["/admin/interest", "/admin/updates", "/admin/parents", "/admin/reports/events/2"]) assert.ok(overview.includes(`href="${path}"`), path);
+assert.doesNotMatch(overview, /reports\/events\/1"/, "registration for the first event never opened");
+assert.doesNotMatch(overview, /<b>|0500000001/);
+const eventReport = await (await get("/admin/reports/events/2")).text();
+assert.match(eventReport, /<strong>3 מתוך 3<\/strong> משתתפים.*<strong>2<\/strong> הרשמות.*0500000001/s);
+assert.match(eventReport, /href="\/admin\/reports\/events\/2" aria-current="page"/);
+assert.doesNotMatch(eventReport, /<b>| style=/);
+assert.doesNotMatch(await (await get("/admin/reports/events/1")).text(), /0500000001|<strong>\d+<\/strong>/);
+for (const path of ["/admin/reports/events/99", "/admin/reports/events/99.csv", "/admin/reports/events/x"]) assert.equal((await get(path)).status, 404, path);
 
 // Deleting needs a confirmation, and an event with registrations stays.
 assert.equal((await post("/admin/events/2/registrations/1/delete", {})).status, 400);
@@ -341,6 +354,8 @@ assert.match(interestCsv, /"'=P"/);
 assert.doesNotMatch(interestCsv, /123456789/);
 assert.equal((await (await get("/admin/interest.csv")).text()).trim().split("\r\n").length, 104);
 assert.match(await (await get("/admin/updates")).text(), /<td>B 2<\/td>/);
+const totals = await (await get("/admin/reports")).text();
+for (const [path, n] of [["interest", 103], ["updates", 1], ["parents", 1]]) assert.match(totals, new RegExp(`href="/admin/${path}">[^<]+</a></td><td>${n}</td>`));
 assert.match(await (await get("/admin/interest?" + new URLSearchParams({ grade: "ט׳" }))).text(), /Sister.*•••••6789/s);
 assert.match(await (await get("/admin/parents")).text(), /Helper/);
 assert.equal((await post("/admin/interest", {})).status, 404);

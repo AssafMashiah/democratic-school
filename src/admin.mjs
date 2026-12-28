@@ -12,7 +12,7 @@ import { eventLink, linkImage, linksPage, linksPath } from "./links.mjs";
 import { guides, keySettings } from "./mcp-apps.mjs";
 import { answerConnection, connectPath, connections, createKey, disconnect, readConnection } from "./mcp-auth.mjs";
 import { allow, escapeHtml, json, readBytes, readForm, respond, text } from "./http.mjs";
-import { csv, reportCsv, reportLinks, reportPage, submitted } from "./reports.mjs";
+import { reportCsv, reportLinks, reportPage, reportsPath, submitted } from "./reports.mjs";
 
 const accessCookie = "__Host-admin_access";
 const refreshCookie = "__Host-admin_refresh";
@@ -351,14 +351,8 @@ ${imageForms(pictured)}
 ${card("ניווט", `<p>${mapLink(event, "בדיקה ב־Google Maps")}</p>`, { hint: "לשם מוביל כפתור הניווט באתר." })}
 ${event.path ? card("עמוד קבוע", '<p class="muted">לעמוד של המפגש הזה יש כותרת וטקסט פתיחה קבועים. כל השאר מתעדכן מכאן, גם הכותרת והתיאור בחיפוש ובשיתוף.</p>') : ""}
 ${rows.length ? "" : card("מחיקת המפגש", confirmForm(`/admin/events/${event.id}/delete`, "לצמיתות", "מחיקת המפגש"))}</div></div>
-${card("הרשמות", list, { flush: true, action: rows.length ? downloadLink(`/admin/events/${event.id}/registrations.csv`) : "" })}`,
+${card("הרשמות", list, { flush: true, action: rows.length ? `<div class="actions"><a class="btn" href="${reportsPath}/events/${event.id}">${icon("reports")}לדוח</a>${downloadLink(`${reportsPath}/events/${event.id}.csv`)}</div>` : "" })}`,
     { user, route: "/admin", status: error ? 400 : 200 });
-}
-
-async function registrationsCsv(env, event) {
-  const rows = (await registrationsOf(env, event.id))
-    .map(row => [row.parent, row.phone, row.email, row.guests, row.note, submitted(row)]);
-  return csv(`event-${event.id}-registrations`, [["שם", "טלפון", "דוא״ל", "משתתפים", "הערה", "נשלח"], ...rows]);
 }
 
 // The browser sends the image itself, already small, and gets a short answer.
@@ -523,18 +517,16 @@ async function view(env, user, url) {
   }
   if (route === linksPath + "/qr.png") return await linkImage(env, url) || message(env, "לא נמצא", "הטופס או המפגש לא נמצאו.", 404, user);
   const report = await reportPage(env, route, url.searchParams);
-  if (report) return page(env, report.title, report.content, { user, route });
+  if (report) return page(env, report.title, report.content, { user, route: reportsPath });
   const download = await reportCsv(env, route, url.searchParams);
   if (download) {
-    await audit(env, user, download.action, null).run();
+    await audit(env, user, download.action, download.target).run();
     return download.response;
   }
-  const [, id, list] = route.match(/^\/admin\/events\/([0-9]{1,9})(\/registrations\.csv)?$/) || [];
+  const id = route.match(/^\/admin\/events\/([0-9]{1,9})$/)?.[1];
   const event = id && await eventById(env, +id);
   if (!event) return message(env, "לא נמצא", "העמוד לא נמצא.", 404, user);
-  if (!list) return eventPage(env, user, url, event, { saved: url.searchParams.has("saved") });
-  await audit(env, user, "registrations.export", event.id).run();
-  return registrationsCsv(env, event);
+  return eventPage(env, user, url, event, { saved: url.searchParams.has("saved") });
 }
 
 // The page signs in at the auth service and hands over the refresh token. It is exchanged there, so a made-up
