@@ -393,7 +393,7 @@ for (const query of ["", "?view=summary"]) {
   assert.equal(response.status, 200);
   assert.match(await response.text(), /href="\?view=event" aria-current="page"[^]*<span aria-disabled="true">/);
 }
-assert.doesNotMatch(await (await get("/calendar", {})).text(), new RegExp(plainPath + "\\b"));
+assert.doesNotMatch(await (await get("/calendar", {})).text(), /\/events\/2020-01-02/);
 const recapPage = await (await get("/events/2026-12-27?view=summary", {})).text();
 assert.match(recapPage, /Recap &lt;b&gt;/);
 assert.match(recapPage, /Answer &lt;script&gt;/);
