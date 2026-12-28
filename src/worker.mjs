@@ -243,6 +243,10 @@ export default {
     let event;
     if (route.startsWith("/events/")) {
       event = await findEvent(env, route);
+      // The event may have moved to another day after its link was shared. The calendar shows the new date.
+      if (!event && /^\/events\/20\d\d-\d\d-\d\d$/.test(route)) {
+        return respond(null, "text/plain", 302, { ...headers, location: "/calendar", "cache-control": "no-store" });
+      }
       if (!event) return notFound();
       if (!Object.hasOwn(types, route)) page = "/event-template";
     }

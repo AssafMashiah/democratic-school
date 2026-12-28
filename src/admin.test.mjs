@@ -122,8 +122,8 @@ assert.equal(created.headers.get("location"), "/admin/events/2?saved=1");
 assert.equal((await get("/admin/events/2")).status, 200);
 const calendar = await (await get("/calendar", {})).text();
 assert.match(calendar, /מפגש &lt;b&gt;/);
-assert.match(calendar, /href="\/events\/2"/);
-const eventHtml = await (await get("/events/2", {})).text();
+assert.match(calendar, /href="\/events\/2099-01-12"/);
+const eventHtml = await (await get("/events/2099-01-12", {})).text();
 assert.match(eventHtml, /id="event-form"/);
 assert.doesNotMatch(eventHtml, /{{[A-Z_]+}}|<b>/);
 assert.equal((await get("/events/1", {})).headers.get("location"), "/events/2026-12-27?view=summary");
@@ -132,11 +132,11 @@ assert.equal((await get("/events/99", {})).status, 404);
 // Places: the navigation button uses the link, then the Google location, then the place itself.
 const mapOf = async route => (await (await get(route, {})).text()).match(/href="([^"]*)">ניווט/)[1];
 assert.equal(await mapOf("/events/2026-12-27?view=summary"), "https://www.google.com/maps/search/?api=1&amp;query=Jabotinski%20St%2029%2C%20Herzliya%2C%204680001%2C%20Israel");
-assert.ok((await mapOf("/events/2")).endsWith("query=" + encodeURIComponent(meeting.location)));
+assert.ok((await mapOf("/events/2099-01-12")).endsWith("query=" + encodeURIComponent(meeting.location)));
 await post("/admin/events/2", { ...meeting, google_address: "Town Hall" });
-assert.match(await mapOf("/events/2"), /query=Town%20Hall$/);
+assert.match(await mapOf("/events/2099-01-12"), /query=Town%20Hall$/);
 await post("/admin/events/2", { ...meeting, google_address: "Town Hall", map_url: "https://maps.app.goo.gl/abc" });
-assert.equal(await mapOf("/events/2"), "https://maps.app.goo.gl/abc");
+assert.equal(await mapOf("/events/2099-01-12"), "https://maps.app.goo.gl/abc");
 assert.equal(isMapUrl("https://www.google.com/maps/place/X/@32.1,34.8,17z"), true);
 for (const bad of ["https://www.google.com/url?q=https://evil.example", "https://maps.app.goo.gl@evil.example/x", "https://google.com.evil.example/maps/", "x"]) assert.equal(isMapUrl(bad), false, bad);
 const place = { name: 'Hall "<b>', google_address: "Hall St 1", map_url: "https://maps.app.goo.gl/hall" };
@@ -167,15 +167,15 @@ for (const bad of ["https://evil.example", "http://chat.whatsapp.com/AbcDef12345
 assert.equal((await get("/admin/groups", {})).status, 401);
 assert.equal((await post("/admin/groups", { name: "G", url: shared }, {})).status, 401);
 assert.equal((await post("/admin/groups", { name: "", url: shared })).status, 400);
-assert.equal(await inviteOf("/events/2"), community.whatsapp);
+assert.equal(await inviteOf("/events/2099-01-12"), community.whatsapp);
 assert.equal((await post("/admin/groups", { name: "G <b>", url: shared })).headers.get("location"), "/admin/groups/2?saved=1");
 assert.match(await (await get("/admin/groups")).text(), /G &lt;b&gt;/);
 assert.equal((await post("/admin/events/2", { ...meeting, whatsapp_group_id: "2" })).status, 303);
 assert.match(await (await get("/admin/events/2")).text(), /<option value="2" selected>G &lt;b&gt;/);
-assert.equal(await inviteOf("/events/2"), invite + "AbcDef123456");
+assert.equal(await inviteOf("/events/2099-01-12"), invite + "AbcDef123456");
 assert.equal(await inviteOf("/calendar"), community.whatsapp, "the rest of the site stays with the main group");
 assert.equal((await post("/admin/groups/2", { name: "G", url: invite + "Changed12345" })).status, 303);
-assert.equal(await inviteOf("/events/2"), invite + "Changed12345", "a changed link reaches the event");
+assert.equal(await inviteOf("/events/2099-01-12"), invite + "Changed12345", "a changed link reaches the event");
 assert.equal((await post("/admin/groups/2/delete", {})).status, 400);
 assert.equal((await post("/admin/groups/2/delete", { confirm: "yes" })).status, 409, "a group in use stays");
 for (const whatsapp_group_id of ["99", "x", "0"]) assert.equal((await post("/admin/events/2", { ...meeting, whatsapp_group_id })).status, 400);
@@ -183,11 +183,11 @@ const refused = await post("/admin/events/2", { ...meeting, whatsapp_group_id: "
 assert.equal(refused.status, 400);
 assert.match(await refused.text(), /<option value="new" selected>.*value="Typed"/s, "a refused form keeps what was typed");
 assert.equal((await post("/admin/events/2", { ...meeting, whatsapp_group_id: "new", group_name: "New", group_url: invite + "Brandnew1234" })).status, 303);
-assert.equal(await inviteOf("/events/2"), invite + "Brandnew1234");
+assert.equal(await inviteOf("/events/2099-01-12"), invite + "Brandnew1234");
 assert.equal((await post("/admin/groups/2/delete", { confirm: "yes" })).status, 303);
 assert.equal((await get("/admin/groups/2")).status, 404);
 assert.equal((await post("/admin/events/2", meeting)).status, 303);
-assert.equal(await inviteOf("/events/2"), community.whatsapp);
+assert.equal(await inviteOf("/events/2099-01-12"), community.whatsapp);
 
 // Registration: the shared checks, seat limits, and one registration per contact.
 const family = { event: "2", parent: "=Family", phone: "050-0000001", guests: "2", consent: "yes", note: "hi" };
@@ -207,7 +207,7 @@ assert.deepEqual(await again.json(), await first.json(), "a repeated contact get
 assert.equal(count("event_registrations"), 1);
 assert.equal((await register({ phone: "0500000002", guests: "2" })).status, 409, "two people do not fit in one seat");
 assert.equal((await register({ phone: "0500000002", guests: "1" })).status, 200);
-assert.match(await (await get("/events/2", {})).text(), /כל המקומות למפגש נתפסו/);
+assert.match(await (await get("/events/2099-01-12", {})).text(), /כל המקומות למפגש נתפסו/);
 assert.equal((await register({ phone: "0500000003", guests: "1" })).status, 409);
 
 // Registrations are visible to admins only. The export neutralises formulas and is logged.
@@ -216,7 +216,7 @@ const csv = await get("/admin/events/2/registrations.csv");
 assert.match(csv.headers.get("content-type"), /^text\/csv/);
 assert.equal(csv.headers.get("cache-control"), "no-store");
 assert.match(await csv.text(), /"'=Family"/);
-assert.doesNotMatch(await (await get("/events/2", {})).text(), /0500000001|Family/);
+assert.doesNotMatch(await (await get("/events/2099-01-12", {})).text(), /0500000001|Family/);
 
 // Deleting needs a confirmation, and an event with registrations stays.
 assert.equal((await post("/admin/events/2/registrations/1/delete", {})).status, 400);
@@ -235,7 +235,7 @@ const withQuestions = pairs => {
   }
   return post("/admin/events/2", body);
 };
-const sharePage = async () => (await get("/events/2", {})).text();
+const sharePage = async () => (await get("/events/2099-01-12", {})).text();
 assert.doesNotMatch(await sharePage(), /שאלות ותשובות|FAQPage/, "no questions, no section");
 for (const wrong of [[["Q", ""]], [["", "A"]], [["Q".repeat(201), "A"]], Array(21).fill(["Q", "A"])]) assert.equal((await withQuestions(wrong)).status, 400);
 assert.match(await (await withQuestions([["Kept?", ""]])).text(), /value="Kept\?"/, "a refused form keeps what was typed");
@@ -304,6 +304,7 @@ assert.match(share(await (await get("/events/2026-12-27?view=summary", {})).text
 // Unpublishing hides the event and closes its registration.
 assert.equal((await post("/admin/events/2", { ...meeting, published: "" })).status, 303);
 assert.equal((await get("/events/2", {})).status, 404);
+assert.equal((await get("/events/2099-01-12", {})).headers.get("location"), "/calendar");
 assert.equal((await register({})).status, 409);
 assert.equal((await post("/admin/events/2/delete", { confirm: "yes" })).status, 303);
 assert.equal(count("events"), 1);
@@ -386,10 +387,9 @@ assert.equal((await post("/admin/events/1", edited)).status, 303);
 const recapLink = /href="\/events\/2026-12-27\?view=summary"/;
 assert.match(await (await get("/calendar", {})).text(), recapLink);
 assert.match(await (await get("/calendar", {})).text(), /Recap &lt;b&gt;/);
-const plain = await post("/admin/events", { ...meeting, event_date: "2020-01-02", recap_title: "", recap_intro: "", recap_watch: "", recap_pdf: "" });
-const plainPath = plain.headers.get("location").match(/\/events\/\d+/)[0];
+assert.equal((await post("/admin/events", { ...meeting, event_date: "2020-01-02", recap_title: "", recap_intro: "", recap_watch: "", recap_pdf: "" })).status, 303);
 for (const query of ["", "?view=summary"]) {
-  const response = await get(plainPath + query, {});
+  const response = await get("/events/2020-01-02" + query, {});
   assert.equal(response.status, 200);
   assert.match(await response.text(), /href="\?view=event" aria-current="page"[^]*<span aria-disabled="true">/);
 }
