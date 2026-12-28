@@ -1,11 +1,12 @@
 // The admin pages. People sign in with the auth service (AUTH_URL, AUTH_PROJECT_ID). Its accounts are open to
 // anyone and carry no roles, so only the account ids in the ADMIN_USERS secret get in.
 import { audit, isAdmin } from "./admins.mjs";
-import { isOver, mapUrl } from "./community.mjs";
-import { allEvents, eventById, maxQuestions, readEvent, recapOf, saveEvent } from "./events.mjs";
+import { community, isOver, mapUrl } from "./community.mjs";
+import { allEvents, checkEvent, eventById, maxQuestions, recapOf, saveEvent } from "./events.mjs";
 import { imageKinds, maxImageBytes, readImage, removeUnusedImages, saveImage, withImages } from "./event-images.mjs";
 import { templateCard } from "./template-card.mjs";
 import { badge, card, copyButton, copyText, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
+import { allGroups, deleteGroup, groupById, readGroup, saveGroup } from "./groups.mjs";
 import { allLocations, locationById, readLocation, saveLocation } from "./locations.mjs";
 import { eventLink, linkImage, linksPage, linksPath } from "./links.mjs";
 import { guides, keySettings } from "./mcp-apps.mjs";
@@ -61,7 +62,7 @@ async function currentUser(request, env) {
   return { user, cookies: user ? signedIn(tokens) : signedOut() };
 }
 
-const sections = [["/admin", "מפגשים", "events"], ["/admin/locations", "מקומות", "locations"], ...reportLinks, [linksPath, "קישורים ו־QR", "links"], ["/admin/connections", "אפליקציות AI", "connections"]];
+const sections = [["/admin", "מפגשים", "events"], ["/admin/locations", "מקומות", "locations"], ["/admin/groups", "קבוצות", "groups"], ...reportLinks, [linksPath, "קישורים ו־QR", "links"], ["/admin/connections", "אפליקציות AI", "connections"]];
 
 const frame = (user, route, content) => `<div class="app"><aside class="side">
 <a class="brand" href="/admin"><img src="/school-logo.webp" width="32" height="32" alt=""><span>ניהול האתר</span></a>
@@ -147,10 +148,27 @@ const googleFields = value => `<label class="field wide">מיקום בגוגל (
 <label class="field wide">קישור ל־Google Maps (רשות)<input type="url" name="map_url" dir="ltr" maxlength="1000" placeholder="https://maps.app.goo.gl/…" value="${value("map_url")}">
 <small>ב־Google Maps: שיתוף, ואז העתקת הקישור. כפתור הניווט באתר יוביל אליו.</small></label>`;
 
-// admin.js shows the list of saved places and copies the chosen one into the fields below it.
-const savedPlaces = locations => locations.length ? `<label class="field wide" id="saved-place" hidden>בחירה ממקום שמור<select>
-<option value="">מקום אחר</option>${locations.map(place => `<option value="${place.id}" data-location="${escapeHtml(place.name)}" data-google_address="${
+// admin.js shows the list of saved places and copies the chosen one into the fields below it, which show only for another place.
+const savedPlaces = locations => locations.length ? `<label class="field wide" id="saved-place" hidden>מקום<select>
+<option value="">מקום אחר…</option>${locations.map(place => `<option value="${place.id}" data-location="${escapeHtml(place.name)}" data-google_address="${
     escapeHtml(place.google_address)}" data-map_url="${escapeHtml(place.map_url)}">${escapeHtml(place.name)}</option>`).join("")}</select></label>` : "";
+
+const mainGroup = "קבוצת החטיבה (הקבוצה הראשית)";
+
+const groupFields = (group = {}, prefix = "") => `<label class="field wide">שם הקבוצה<input name="${prefix}name" maxlength="80" value="${escapeHtml(group.name || "")}">
+<small>מופיע רק בניהול.</small></label>
+<label class="field wide">קישור הזמנה<input name="${prefix}url" dir="ltr" maxlength="1000" placeholder="https://chat.whatsapp.com/…" value="${escapeHtml(group.url || "")}">
+<small>אפשר להדביק את כל ההודעה שוואטסאפ מציע לשתף. יישמר רק הקישור.</small></label>`;
+
+// admin.js shows the fields of a new group only when it is chosen.
+const groupChoice = (event, groups) => {
+  const chosen = event.new_group ? "new" : String(event.whatsapp_group_id ?? "");
+  const option = (value, name) => `<option value="${value}"${value === chosen ? " selected" : ""}>${name}</option>`;
+  return `<label class="field wide">קבוצת וואטסאפ<select name="whatsapp_group_id" id="group">${option("", mainGroup)}${
+    groups.map(group => option(String(group.id), escapeHtml(group.name))).join("")}${option("new", "קבוצה חדשה…")}</select>
+<small>לשם מוביל כפתור הוואטסאפ בעמוד המפגש.</small></label>
+<div class="fields wide" id="new-group">${groupFields(event.new_group, "group_")}</div>`;
+};
 
 const questionPair = ({ question = "", answer = "" } = {}, prefix = "") => `<div class="pair">
 <label class="field">שאלה<input name="${prefix}question" maxlength="200" value="${escapeHtml(question)}"></label>
@@ -158,16 +176,21 @@ const questionPair = ({ question = "", answer = "" } = {}, prefix = "") => `<div
 <button class="btn small ghost danger" type="button" data-remove>הסרת השאלה</button></div>`;
 
 // admin.js adds and removes pairs. Nothing changes on the site until the form is saved.
-const questionFields = (questions = [], prefix = "") => `<fieldset class="questions" id="${prefix}questions" data-max="${maxQuestions}">
-<legend>שאלות ותשובות${prefix ? " בסיכום" : ""} (רשות)<small>${prefix ? "יופיעו בסיכום בלבד." : "יופיעו בפרטי המפגש."} בלי שאלות, החלק הזה לא מוצג.</small></legend>
+const questionFields = (questions = [], prefix = "") => `<fieldset class="questions" id="${prefix}questions" data-max="${maxQuestions}" aria-label="שאלות ותשובות${prefix ? " בסיכום" : ""}">
 ${questions.map(pair => questionPair(pair, prefix)).join("")}<button class="btn small" type="button" data-add>${icon("plus")}הוספת שאלה</button>
 <template>${questionPair({}, prefix)}</template></fieldset>`;
 
-function eventForm(event, action, locations, error) {
+// An optional part of the event form. It stays closed, and says what is in it.
+const fold = (title, hint, state, content, open) => `<details class="fold"${open ? " open" : ""}><summary><span>${title}<small>${hint}</small></span>
+${state ? badge("ok", state) : badge("", "ריק")}${icon("open")}</summary><div class="fold-body">${content}</div></details>`;
+const questionCount = (questions = []) => questions.length === 1 ? "שאלה אחת" : questions.length ? questions.length + " שאלות" : "";
+
+function eventForm(event, action, { locations, groups }, error) {
   const value = name => escapeHtml(String(event[name] ?? ""));
   const toggle = (name, label, hint) => `<label class="toggle"><span>${label}<small>${hint}</small></span>
 <input type="checkbox" role="switch" name="${name}" value="1"${event[name] ? " checked" : ""}></label>`;
   const recap = recapOf(event);
+  const recapFilled = Boolean(recap.title || recap.intro || recap.watch || recap.pdf || recap.questions?.length);
   const field = key => escapeHtml(recap[key] || "");
   return card("פרטי המפגש", `<form id="event" method="post" action="${action}">
 ${error ? `<p class="notice error" role="alert">${escapeHtml(error)}</p>` : ""}
@@ -175,21 +198,19 @@ ${error ? `<p class="notice error" role="alert">${escapeHtml(error)}</p>` : ""}
 <label class="field">תאריך<input type="date" name="event_date" required value="${value("event_date")}"></label>
 <label class="field">שעה (רשות)<input type="time" name="event_time" value="${value("event_time")}"></label>
 ${savedPlaces(locations)}
-<label class="field wide">מקום<input name="location" maxlength="200" required value="${value("location")}"><small>כך המקום מופיע באתר</small></label>
-${googleFields(value)}
+<div class="fields wide" id="other-place"><label class="field wide">שם וכתובת<input name="location" maxlength="200" required value="${value("location")}"><small>כך המקום מופיע באתר</small></label>
+${googleFields(value)}</div>
 <label class="field wide">פרטים (רשות)<textarea name="details" maxlength="2000">${value("details")}</textarea></label>
-<label class="field">מספר מקומות<input type="number" name="capacity" min="1" max="5000" value="${value("capacity")}"><small>שדה ריק: ללא הגבלה</small></label></div>
-${questionFields(event.questions)}
-<fieldset class="questions">
-<legend>סיכום המפגש<small>מהיום שלאחר המפגש הקישור המקורי יפתח את הסיכום, אם מילאתם אותו. אפשר להכין אותו מראש.</small></legend>
-<label class="field">כותרת הסיכום<input name="recap_title" maxlength="120" value="${field("title")}"></label>
+${groupChoice(event, groups)}</div>
+<div class="folds">${fold("שאלות ותשובות", "יופיעו בעמוד המפגש.", questionCount(event.questions), questionFields(event.questions), error && event.questions?.length)}
+${fold("סיכום המפגש", "יחליף את עמוד המפגש מהיום שאחריו.", recapFilled && (questionCount(recap.questions) || "יש סיכום"), `<label class="field">כותרת הסיכום<input name="recap_title" maxlength="120" value="${field("title")}"></label>
 <label class="field">סיכום<textarea name="recap_intro" maxlength="2000">${field("intro")}</textarea></label>
 <label class="field">קישור לצפייה במצגת<input dir="ltr" name="recap_watch" maxlength="1000" value="${field("watch")}"></label>
 <label class="field">קישור להורדת PDF<input dir="ltr" name="recap_pdf" maxlength="1000" value="${field("pdf")}"></label>
-</fieldset>
-${questionFields(recap.questions, "recap_")}
+<p class="field">שאלות ותשובות בסיכום</p>${questionFields(recap.questions, "recap_")}`, error && recapFilled)}</div>
 ${toggle("published", "להציג באתר", "מפגש שאינו מוצג נשמר כטיוטה")}
 ${toggle("registration_open", "לפתוח הרשמה", "טופס ההרשמה יופיע בעמוד המפגש")}
+<label class="field" id="capacity">מספר מקומות<input type="number" name="capacity" min="1" max="5000" value="${value("capacity")}"><small>שדה ריק: ללא הגבלה</small></label>
 <div class="form-end"><button class="btn primary" type="submit">שמירה</button></div></form>`);
 }
 
@@ -209,8 +230,13 @@ const imageForms = event => card("תמונות", Object.entries(imageKinds).map(
 <p role="status"></p>${event[kind] ? confirmForm(`/admin/events/${event.id}/images/${kind}/delete`, "לצמיתות", "הסרת התמונה") : ""}</div>`).join(""),
 { hint: "תמונה נשמרת מיד עם הבחירה. בשיתוף הקישור תופיע תמונת הרקע, ובלעדיה הלוגו. שינויים בטופס יש לשמור לפני כן." });
 
+const choices = async env => {
+  const [locations, groups] = await Promise.all([allLocations(env), allGroups(env)]);
+  return { locations, groups };
+};
+
 const newEventPage = async (env, user, values = {}, error) => page(env, "מפגש חדש",
-  pageHeader("מפגש חדש", { actions: '<a class="btn" href="/admin">ביטול</a>' }) + eventForm(values, "/admin/events", await allLocations(env), error) +
+  pageHeader("מפגש חדש", { actions: '<a class="btn" href="/admin">ביטול</a>' }) + eventForm(values, "/admin/events", await choices(env), error) +
     '<p class="muted">תמונת רקע ולוגו אפשר להוסיף אחרי השמירה.</p>',
   { user, route: "/admin", status: error ? 400 : 200 });
 
@@ -264,8 +290,50 @@ async function changeLocation(env, user, data, id, rest) {
   return redirect(`/admin/locations/${await saveLocation(env, user, values, place?.id)}?saved=1`);
 }
 
+const groupForm = (group, action, error) => card("פרטי הקבוצה", `<form id="group-form" method="post" action="${action}">
+${error ? `<p class="notice error" role="alert">${escapeHtml(error)}</p>` : ""}
+<div class="fields">${groupFields(group)}</div><div class="form-end"><button class="btn primary" type="submit">שמירה</button></div></form>`);
+
+const inviteTo = (url, label) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${label}</a>`;
+
+async function groupsPage(env, user) {
+  const row = (name, place, url) => `<tr><td>${name}<div class="place">${place}</div></td><td class="nowrap">${inviteTo(url, "פתיחת ההזמנה")}</td></tr>`;
+  const groups = await allGroups(env);
+  return page(env, "קבוצות וואטסאפ", `${pageHeader("קבוצות וואטסאפ", { description: "קבוצות שאפשר לבחור בטופס המפגש.",
+    actions: `<a class="btn primary" href="/admin/groups/new">${icon("plus")}קבוצה חדשה</a>` })}
+${card("", `<table><thead><tr><th>קבוצה</th><th>הזמנה</th></tr></thead><tbody>${
+    row(mainGroup, "קבועה באתר: בדף הבית, בלוח המפגשים ובכל מפגש שלא נבחרה לו קבוצה אחרת", community.whatsapp)}${
+    groups.map(group => row(`<a href="/admin/groups/${group.id}">${escapeHtml(group.name)}</a>`, `<bdi dir="ltr">${escapeHtml(group.url)}</bdi>`, group.url)).join("")
+  }</tbody></table>`, { flush: true })}`, { user, route: "/admin/groups" });
+}
+
+const newGroupPage = (env, user, values = {}, error) => page(env, "קבוצה חדשה",
+  pageHeader("קבוצה חדשה", { actions: '<a class="btn" href="/admin/groups">ביטול</a>' }) + groupForm(values, "/admin/groups", error),
+  { user, route: "/admin/groups", status: error ? 400 : 200 });
+
+const groupPage = (env, user, group, { error, values, saved } = {}) => page(env, group.name, `${pageHeader(escapeHtml(group.name), {
+  actions: '<a class="btn" href="/admin/groups">לכל הקבוצות</a>' })}
+${saved ? '<p class="notice" role="status">השינויים נשמרו.</p>' : ""}
+<div class="split">${groupForm(values || group, "/admin/groups/" + group.id, error)}
+<div class="stack">${card("הזמנה", `<p>${inviteTo(group.url, "בדיקת הקישור בוואטסאפ")}</p>`, { hint: "קישור חדש יתעדכן מיד בכל המפגשים של הקבוצה." })}
+${card("מחיקת הקבוצה", confirmForm(`/admin/groups/${group.id}/delete`, "לצמיתות", "מחיקת הקבוצה"), { hint: "רק מהרשימה כאן. הקבוצה בוואטסאפ לא תשתנה." })}</div></div>`,
+  { user, route: "/admin/groups", status: error ? 400 : 200 });
+
+async function changeGroup(env, user, data, id, rest) {
+  const group = id ? await groupById(env, +id) : null;
+  if (id && !group) return message(env, "לא נמצא", "הקבוצה לא נמצאה.", 404, user);
+  if (rest) {
+    if (data.get("confirm") !== "yes") return message(env, "הפעולה לא בוצעה", "יש לסמן את תיבת האישור לפני מחיקה.", 400, user);
+    if (!await deleteGroup(env, user, group.id)) return message(env, "הקבוצה לא נמחקה", "יש מפגש שמוביל לקבוצה הזו. צריך לבחור לו קודם קבוצה אחרת.", 409, user);
+    return redirect("/admin/groups");
+  }
+  const { values, error } = readGroup(data);
+  if (error) return group ? groupPage(env, user, group, { error, values }) : newGroupPage(env, user, values, error);
+  return redirect(`/admin/groups/${await saveGroup(env, user, values, group?.id)}?saved=1`);
+}
+
 async function eventPage(env, user, url, event, { error, values, saved } = {}) {
-  const [rows, locations, pictured] = await Promise.all([registrationsOf(env, event.id), allLocations(env), withImages(env, event)]);
+  const [rows, options, pictured] = await Promise.all([registrationsOf(env, event.id), choices(env), withImages(env, event)]);
   const list = rows.length ? `<table><thead><tr><th>שם</th><th>טלפון</th><th>דוא״ל</th><th>משתתפים</th><th>הערה</th><th>נשלח</th><th>מחיקה</th></tr></thead><tbody>${
     rows.map(row => `<tr><td>${escapeHtml(row.parent)}</td><td class="nowrap"><bdi dir="ltr">${escapeHtml(row.phone || "")}</bdi></td>
 <td><bdi>${escapeHtml(row.email || "")}</bdi></td><td>${row.guests}</td><td>${escapeHtml(row.note)}</td><td class="nowrap">${submitted(row)}</td>
@@ -276,7 +344,7 @@ async function eventPage(env, user, url, event, { error, values, saved } = {}) {
     actions: event.published ? `<a class="btn" href="${escapeHtml(event.url)}">${icon("site")}לעמוד באתר</a>` : "",
   })}
 ${saved ? '<p class="notice" role="status">השינויים נשמרו.</p>' : ""}
-<div class="split">${eventForm(values || event, "/admin/events/" + event.id, locations, error)}
+<div class="split">${eventForm(values || event, "/admin/events/" + event.id, options, error)}
 <div class="stack">${card("הרשמה", `<dl class="facts"><div><dt>הרשמות</dt><dd>${rows.length}</dd></div><div><dt>משתתפים</dt><dd>${seats(event)}</dd></div></dl>`)}
 ${eventLink(env, url, event)}
 ${imageForms(pictured)}
@@ -362,7 +430,7 @@ async function change(request, env, user, route) {
   if (!data) return message(env, "הבקשה לא התקבלה", "הטופס ריק או ארוך מדי.", 400, user);
 
   if (route === "/admin/events") {
-    const { values, error } = readEvent(data);
+    const { values, error } = await checkEvent(env, data);
     if (error) return newEventPage(env, user, values, error);
     return redirect(`/admin/events/${await saveEvent(env, user, values)}?saved=1`);
   }
@@ -386,12 +454,15 @@ async function change(request, env, user, route) {
   const place = route.match(/^\/admin\/locations(?:\/([0-9]{1,9})(\/delete)?)?$/);
   if (place) return changeLocation(env, user, data, place[1], place[2]);
 
+  const group = route.match(/^\/admin\/groups(?:\/([0-9]{1,9})(\/delete)?)?$/);
+  if (group) return changeGroup(env, user, data, group[1], group[2]);
+
   const [, id, rest] = route.match(/^\/admin\/events\/([0-9]{1,9})(\/.*)?$/) || [];
   const event = id && await eventById(env, +id);
   if (!event) return message(env, "לא נמצא", "המפגש לא נמצא.", 404, user);
 
   if (!rest) {
-    const { values, error } = readEvent(data, event.recap);
+    const { values, error } = await checkEvent(env, data, event.recap);
     if (error) return eventPage(env, user, new URL(request.url), event, { error, values });
     return redirect(`/admin/events/${await saveEvent(env, user, values, event.id)}?saved=1`);
   }
@@ -438,6 +509,13 @@ async function view(env, user, url) {
   if (placeId) {
     const place = await locationById(env, +placeId);
     return place ? locationPage(env, user, place, { saved: url.searchParams.has("saved") }) : message(env, "לא נמצא", "המקום לא נמצא.", 404, user);
+  }
+  if (route === "/admin/groups") return groupsPage(env, user);
+  if (route === "/admin/groups/new") return newGroupPage(env, user);
+  const groupId = route.match(/^\/admin\/groups\/([0-9]{1,9})$/)?.[1];
+  if (groupId) {
+    const group = await groupById(env, +groupId);
+    return group ? groupPage(env, user, group, { saved: url.searchParams.has("saved") }) : message(env, "לא נמצא", "הקבוצה לא נמצאה.", 404, user);
   }
   if (route === linksPath) {
     const links = await linksPage(env, url);
