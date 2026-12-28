@@ -120,6 +120,17 @@ for (const path of ['/slides','/deck/','/deck/meeting/','/deck/p01.webp','/deck/
   }
 }
 
+// /slides lists the decks. Each card links to its deck, so it opens without the popup script too.
+{
+  const page = await (await worker.fetch(new Request(origin+'/slides'),env)).text();
+  const decks = [...page.matchAll(/<a class="button" href="([^"]+)" target="_blank" data-slides="(\d+)" data-deck="[^"]+"/g)].map(match=>match.slice(1));
+  assert.deepEqual(decks,[['/deck/meeting/','24'],['/deck/','10']]);
+  assert.match(page,/<dialog class="deck-popup"/);
+  const slides = [...page.matchAll(/src="(\/images\/deck-[^"]+)"/g)].map(match=>match[1]);
+  assert.equal(slides.length,8);
+  for (const file of slides) assert.ok(readFileSync('static'+file).length > 0,file);
+}
+
 // Every download that a page links to exists in static/, which Cloudflare serves without the Worker.
 for (const path of ['/slides']) {
   const page = await (await worker.fetch(new Request(origin+path),env)).text();

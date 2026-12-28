@@ -140,7 +140,7 @@ async function dashboard(env, user) {
     actions: `<a class="btn primary" href="/admin/events/new">${icon("plus")}מפגש חדש</a>` })}
 ${card("", upcoming.length ? eventTable(upcoming) : emptyState("events", "אין מפגשים קרובים", "מפגש חדש יופיע כאן אחרי השמירה."), { flush: true })}
 ${past.length ? card("מפגשים שעברו", eventTable(past), { flush: true }) : ""}
-${card("מצגות", templateCard("h3"), { action: '<a class="btn small" href="/slides">למצגת החטיבה</a>' })}`, { user, route: "/admin" });
+${card("מצגות", templateCard("h3"), { action: '<a class="btn small" href="/slides">לכל המצגות</a>' })}`, { user, route: "/admin" });
 }
 
 const googleFields = value => `<label class="field wide">מיקום בגוגל (רשות)<input name="google_address" maxlength="200" value="${value("google_address")}">

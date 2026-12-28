@@ -11,6 +11,7 @@ The site collects **real family data** (parent names, national IDs, addresses, p
 - `static/` holds images, icons and downloads. Cloudflare serves them without the Worker. Browsers keep `static/images/` for a year, so **a changed image needs a new file name**. For an `<img>` with a `sizes` attribute the build adds the smaller copies it finds (`lab-480.webp` next to `lab.webp`). `static/school-logo.webp` stays at that address because the sign-in emails use it.
 - Every public page needs a title, a description and the `og:` tags. `src/community.test.mjs` checks this.
 - `public/header.html` and `public/footer.html` replace `<!--navigation-->` and `<!--footer-->` in every page. A new public page needs a link in both.
+- `/slides` lists the presentations, one card each. A deck is a Slidev file in `deck/`, built by `src/build.mjs` and served under `/deck/`. `public/slides.js` opens it in a popup on a computer; on a phone the card's link opens it on a new page. A new deck needs a card in `public/slides.html`, with small copies (480×270) of its first four slides in `static/images/`.
 - The owner does not want the word "ליבה" in the content. Write "מקצועות היסוד" instead.
 - D1 database bound as `DB`. The schema lives in `migrations/` (numbered SQL files).
 - Rate limiting is bound as `PUBLIC_RATE`.

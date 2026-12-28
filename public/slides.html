@@ -25,20 +25,29 @@
 <!--navigation-->
 <main class="shell slide-page" id="main">
   <h1>מצגות</h1>
+  <div class="decks">
   <section class="event-card">
     <h2>מפגש חשיפה למשפחות · 27.12.2026</h2>
     <p>24 שקופיות על חונכות, למידה רב־גילית ומערכת שעות אישית.</p>
-    <div class="actions"><a class="button" href="/deck/meeting/">לצפייה במצגת</a> <a class="button pdf-button" href="/downloads/families-2026-12-27.pdf" download>להורדת PDF</a></div>
+    <a class="deck-slides" href="/deck/meeting/" target="_blank" tabindex="-1" aria-hidden="true">
+      <img src="/images/deck-meeting-p1.webp" width="480" height="270" alt="">
+      <img src="/images/deck-meeting-p2.webp" width="480" height="270" alt="">
+      <img src="/images/deck-meeting-p3.webp" width="480" height="270" alt="">
+      <img src="/images/deck-meeting-p4.webp" width="480" height="270" alt="">
+    </a>
+    <div class="actions"><a class="button" href="/deck/meeting/" target="_blank" data-slides="24" data-deck="מפגש חשיפה למשפחות · 27.12.2026">לצפייה במצגת</a> <a class="button pdf-button" href="/downloads/families-2026-12-27.pdf" download>להורדת PDF</a></div>
     <p><a href="/events/2026-12-27?view=summary">לסיכום המפגש ולשאלות ההורים</a></p>
   </section>
-  <h2 class="materials">מצגת החטיבה הדמוקרטית</h2>
-  <iframe title="מצגת החטיבה הדמוקרטית, עשר שקופיות" src="/deck/" allowfullscreen></iframe>
-  <div class="controls">
-    <button type="button" id="prev" disabled>הקודמת</button>
-    <output aria-live="polite">1 מתוך 10</output>
-    <button type="button" id="next">הבאה</button>
-    <a id="expand" href="/deck/">תצוגה מורחבת</a>
-  </div>
+  <section class="event-card">
+    <h2>מצגת החטיבה הדמוקרטית</h2>
+    <p>10 שקופיות על החזון, דרכי הלמידה והצעדים הבאים.</p>
+    <a class="deck-slides" href="/deck/" target="_blank" tabindex="-1" aria-hidden="true">
+      <img src="/images/deck-school-p1.webp" width="480" height="270" alt="">
+      <img src="/images/deck-school-p2.webp" width="480" height="270" alt="">
+      <img src="/images/deck-school-p3.webp" width="480" height="270" alt="">
+      <img src="/images/deck-school-p4.webp" width="480" height="270" alt="">
+    </a>
+    <div class="actions"><a class="button" href="/deck/" target="_blank" data-slides="10" data-deck="מצגת החטיבה הדמוקרטית">לצפייה במצגת</a></div>
   <details><summary>לקריאת תוכן השקופיות</summary>
 <section><h3>שקופית 1</h3><p>חטיבת הבינייםהדמוקרטית בהרצליה<br>למידה אישית. עומק אנושי. עתיד טכנולוגי.<br>חזון חינוכי לחטיבת ביניים דמוקרטית בעולם משתנה</p></section>
 <section><h3>שקופית 2</h3><p>הרצליה | חזון חינוכי<br>חטיבת ביניים דמוקרטית לעולם משתנה<br>למידה אישית<br>כל תלמיד בונה מסלול המתאים לסקרנות, ליכולות ולשאיפות שלו.<br>עומק אנושי<br>קשר אישי, חונכות וקהילה הם הבסיס להתפתחות.<br>עתיד טכנולוגי<br>כלי AI מרחיבים את אפשרויות הלמידה תחת אחריות אנושית.<br>החינוך נשאר אנושי. הטכנולוגיה היא כלי, לא מטרה.</p></section>
@@ -51,10 +60,16 @@
 <section><h3>שקופית 9</h3><p>צעדים מוצעים להמשך<br>מהחזון למציאות<br>גיבוש המודל<br>דיוק החזון, השותפויות הקהילתיות ותפקידי הצוות.<br>מיפוי דרישות<br>בדיקת תכנית הלימודים, התקינה והנחיות משרד החינוך.<br>פיילוט מדורג<br>התנסות מצומצמת בלמידה אישית ובכלי AI בתחום אחד.<br>למידה והחלטה<br>מדידת איכות, חוויית תלמידים, עומס צוות ובטיחות לפני הרחבה.<br>זהו מודל מוצע לדיון ולהיערכות, ולא תכנית מאושרת להפעלה.</p></section>
 <section><h3>שקופית 10</h3><p>שאלות, מחשבות והצעות?<br>נשמח לשמוע, לשוחח ולבנות יחד את החטיבה שלנו.</p></section>
   </details>
-  <a class="button" href="/interest">להבעת עניין בחטיבה</a>
+  </section>
+  </div>
   <section class="materials"><h2>מסמכי תכנון</h2>{{MATERIALS}}</section>
-  {{TEMPLATE}}
+  <p class="template-link"><a href="/downloads/democratic-school-template.potx" download>תבנית PowerPoint למצגת חדשה (1MB)</a></p>
 </main>
+<dialog class="deck-popup" aria-labelledby="deck-title">
+  <div><h2 id="deck-title"></h2>
+    <button type="button" class="button" data-step="-1"><span aria-hidden="true">→</span> הקודמת</button><output aria-live="polite"></output><button type="button" class="button" data-step="1">הבאה <span aria-hidden="true">←</span></button>
+    <button type="button" class="button close">סגירה</button></div>
+</dialog>
 <script defer src="/slides.js"></script>
 <!--footer-->
 </body>
