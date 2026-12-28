@@ -70,7 +70,7 @@ assert.equal(printed[0].setJavaScriptEnabled, false);
 assert.match(printed[0].html, /<body class="elementary">/);
 assert.match(printed[0].html, /מפגש &lt;b&gt;/);
 assert.match(printed[0].html, /<time>18:00<\/time><span>Start/);
-assert.doesNotMatch(printed[0].html, /{{|<b>|<script|example\.com|https?:\/\/(?!example\.org\/events\/2099-01-12\?utm_source=brochure")/, "nothing is loaded from elsewhere");
+assert.doesNotMatch(printed[0].html, /{{|<b>|<script|example\.com|https?:\/\/(?!example\.org\/events\/2099-01-12\?utm_source=brochure")/i, "nothing is loaded from elsewhere");
 assert.doesNotMatch(printed[0].html, /משרד החינוך/);
 
 // A change to the event prints a new one and removes the earlier file. The blue one has the note on the approval.
