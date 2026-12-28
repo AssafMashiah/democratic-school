@@ -63,13 +63,13 @@ export async function removeUnusedImages(env, before) {
 // Answers an image address, or null when there is no such image. Browsers keep it for a year. Cloudflare's cache
 // keeps it for a day, so an image removed in the admin is gone from there too by the next day.
 export async function serveImage(request, url, env, context) {
-  const [, name, extension] = url.pathname.match(/^\/event-images\/([0-9]{1,9}-(?:background|logo)-[0-9a-f]{16}\.(jpg|png))$/) || [];
+  const [, , name, extension] = url.pathname.match(/^\/(event-images\/(?=[0-9]{1,9}-(?:background|logo)-)|page-images\/(?=[0-9a-f]{16}\.))([a-z0-9-]*[0-9a-f]{16}\.(jpg|png))$/) || [];
   if (!name || !env.IMAGES) return null;
   const cache = globalThis.caches?.default;
   const key = url.origin + url.pathname;
   let response = await cache?.match(key);
   if (!response) {
-    const object = await env.IMAGES.get(objectKey(name));
+    const object = await env.IMAGES.get(url.pathname.startsWith("/page-images/") ? "pages/" + name : objectKey(name));
     if (!object) return null;
     response = new Response(object.body, { headers: {
       ...securityHeaders,

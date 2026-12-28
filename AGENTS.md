@@ -9,6 +9,7 @@ The site collects **real family data** (parent names, national IDs, addresses, p
 - One Cloudflare Worker, plain ES modules, no framework. Entry point: `src/worker.mjs`.
 - `public/` holds pages, CSS and client JS. `node src/build.mjs` bundles them into `src/assets.mjs`, which is generated and git-ignored. It adds `?v=<hash>` to the scripts and styles that pages link to, and browsers keep those for a year.
 - `static/` holds images, icons and downloads. Cloudflare serves them without the Worker. Browsers keep `static/images/` for a year, so **a changed image needs a new file name**. For an `<img>` with a `sizes` attribute the build adds the smaller copies it finds (`lab-480.webp` next to `lab.webp`). `static/school-logo.webp` stays at that address because the sign-in emails use it.
+- `static-dev/` holds files for the dev Worker only. The build puts them together with `static/` in `dist/static-dev/`, which only `env.dev` serves.
 - Every public page needs a title, a description and the `og:` tags. `src/community.test.mjs` checks this.
 - `public/header.html` and `public/footer.html` replace `<!--navigation-->` and `<!--footer-->` in every page. A new public page needs a link in both.
 - `/slides` lists the presentations, one card each. A deck is a Slidev file in `deck/`, built by `src/build.mjs` and served under `/deck/`. `public/slides.js` opens it in a popup on a computer; on a phone the card's link opens it on a new page. A new deck needs a card in `public/slides.html`, with small copies (480×270) of its first four slides in `static/images/`.
@@ -21,7 +22,7 @@ The site collects **real family data** (parent names, national IDs, addresses, p
 
 ```sh
 npm ci                 # install the pinned wrangler
-npm test               # build + community, security, admin, MCP, link and calendar tests + migration safety check
+npm test               # build + community, security, admin, MCP, link, calendar and page tests + migration safety check
 npm run preview        # http://127.0.0.1:8788 (never stores submissions)
 ```
 
@@ -129,6 +130,17 @@ To add an admin, the owner creates the account with `authctl users create --proj
 npx wrangler secret put ADMIN_USERS --env dev   # dev
 npx wrangler secret put ADMIN_USERS --env=""    # production
 ```
+
+## Pages of the elementary school (dev only)
+
+The pages of the earlier site, www.democratic-herzliya.com, are under `/school` and are edited at `/admin/pages` (`src/pages.mjs`, `src/pages-admin.mjs`).
+
+- **Dev only until the owner asks to go live.** They show only where `SCHOOL_PAGES` is `"on"`, which only `env.dev` in `wrangler.jsonc` has. The code may go to `main` with other work: without the switch there is no menu item, footer row, address, admin section or database query. Never add the switch to the top-level config without the owner's explicit approval, and do not apply `0011_pages.sql` to production before then.
+- **To go live**, after that approval: move `static-dev/images/` into `static/images/`, apply `0011_pages.sql` to production, and add `SCHOOL_PAGES` to the top-level `vars`. The migration holds the text as it was on 2026-12-28, so copy over what was edited on dev since.
+- **The חטיבה comes first.** Its pages, addresses and menu order stay as they are. These pages add one item after them, a second row in the footer (both through `pageLinks`) and a small menu of their own.
+- Text is plain, with a few marks that `src/pages.mjs` turns into HTML: `- פריט`, `כותרת | תוכן` and `[טקסט](כתובת)`. Everything is escaped, and links go to `https`, a page of this site or an email address only.
+- Uploaded photos are in the `IMAGES` bucket under `pages/`, served from `/page-images/`. A photo that no page shows any more is deleted.
+- `/<page>.html` leads to `/school/<page>`, for the day the earlier domain points here.
 
 ## MCP server for events
 

@@ -612,3 +612,12 @@ textarea { display:block; width:100%; min-height:7rem; margin-top:.25rem; paddin
  .month td b { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
  .month ul { display:block }
 }
+
+/* The second row of the footer: the pages of the elementary school. */
+.footer-school { margin-top:.6rem; padding-top:.6rem; border-top:1px solid #ffffff38 }
+
+/* The menu has one more item where these pages show. It stays in one line on narrow computers and tablets. */
+@media(min-width:981px) and (max-width:1200px) {
+ .mast nav:has([href="/school"]) { gap:.9rem; font-size:.9rem; white-space:nowrap }
+ .mast nav:has([href="/school"]) .button { padding-inline:.9rem; font-size:.9rem }
+}
