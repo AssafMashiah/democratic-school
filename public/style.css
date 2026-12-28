@@ -533,3 +533,45 @@ textarea { display:block; width:100%; min-height:7rem; margin-top:.25rem; paddin
 .recaps { margin-top:1.5rem }
 .recaps time { color:#536457 }
 .recaps h3 { margin:.25rem 0 .9rem }
+
+/* The calendar: list or month, and the links to follow it from a calendar app. */
+.community:has(.calendar-views) h1 { margin-bottom:1.5rem }
+.calendar-views { display:flex; width:fit-content; margin-bottom:1.5rem; padding:.25rem; border-radius:2rem; background:#e6efdf }
+.calendar-views a { display:grid; place-items:center; min-height:44px; padding:.5rem 1.5rem; border-radius:2rem; color:var(--green); font-weight:700; text-decoration:none }
+.calendar-views a:hover { text-decoration:underline }
+.calendar-views [aria-current] { background:var(--green); color:white }
+.event-links { display:flex; flex-wrap:wrap; gap:.25rem 1rem; margin-top:.75rem }
+.share { display:inline-flex; align-items:center; min-height:46px; color:var(--green); font-weight:700 }
+.month-head,.month-head nav { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.25rem 1.25rem }
+.month-head { margin-bottom:1rem }
+.month-head h2 { margin:0; color:var(--green) }
+.month-head a { display:inline-flex; align-items:center; min-height:44px; color:var(--green); font-weight:700 }
+.month table { width:100%; border-collapse:collapse; table-layout:fixed }
+.month th { padding:.4rem 0; color:var(--muted); font-weight:700 }
+.month abbr { text-decoration:none }
+.month td { height:6.5rem; padding:.35rem; border:1px solid var(--line); vertical-align:top }
+.month td:empty { background:#fbf6ea }
+.month td > span { display:grid; place-items:center; width:1.8rem; height:1.8rem; border-radius:50%; font-variant-numeric:tabular-nums }
+.month td[aria-current] > span { background:var(--clay); color:white; font-weight:700 }
+.month td a { display:block; min-height:24px; margin-top:.25rem; padding:.3rem .5rem; border-radius:.6rem; background:var(--green); color:white; font-size:.9rem; line-height:1.35; text-decoration:none }
+.month td a:hover { text-decoration:underline }
+.month td a.over { background:#e6efdf; color:var(--green) }
+.month ul { display:none; margin:1rem 0 0; padding:0; list-style:none }
+.month li { padding-block:.75rem; border-top:1px solid var(--line) }
+.month li time { display:block }
+.month li a { display:inline-flex; align-items:center; min-height:44px; color:var(--green); font-weight:700 }
+.month p { margin:1rem 0 0 }
+.subscribe { margin-top:1.5rem }
+.subscribe p { max-width:65ch }
+.subscribe .actions { justify-content:flex-start; margin-block:1rem }
+.subscribe code { display:block; width:fit-content; max-width:100%; padding:.6rem .9rem; border-radius:.8rem; background:#f5edda; font-size:.9rem; overflow-wrap:anywhere; user-select:all }
+@media(max-width:740px) {
+ .month td { height:3.6rem; padding:.15rem }
+ .month td > span { margin-inline:auto }
+ .month td a { display:grid; place-items:center; margin:0; padding:0; background:none }
+ .month td a.over { background:none }
+ .month td a::after { content:""; width:.6rem; height:.6rem; border-radius:50%; background:var(--clay) }
+ .month td a.over::after { background:#8aa283 }
+ .month td b { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+ .month ul { display:block }
+}
