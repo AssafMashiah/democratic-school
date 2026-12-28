@@ -151,29 +151,32 @@ const call = async (name, args = {}, client = current) => {
 };
 for (const client of [current, older]) {
   assert.deepEqual((await client.listTools()).tools.map(tool => tool.name),
-    ["list_events", "get_event", "create_event", "update_event", "list_places", "create_place", "update_place"]);
+    ["list_events", "get_event", "create_event", "update_event", "list_places", "create_place", "update_place", "list_whatsapp_groups"]);
   assert.equal((await call("list_events", { include_past: true }, client))[0].id, 1);
 }
 
 const before = count("admin_audit");
 for (const wrong of [{}, { location: "Here", event_date: "2099-02-30" }, { location: "Here", published: true }, { location: "Here", map_url: "https://evil.example" },
-  { place_id: 99 }, { location: "Here", capacity: 0 }, { location: "Here", questions: [{ question: "Q", answer: "" }] }]) {
+  { place_id: 99 }, { location: "Here", whatsapp_group_id: 99 }, { location: "Here", capacity: 0 }, { location: "Here", questions: [{ question: "Q", answer: "" }] }]) {
   assert.ok((await call("create_event", { title: "T", event_date: "2099-01-12", ...wrong })).error, JSON.stringify(wrong));
 }
 assert.equal(count("events"), 1);
 assert.equal(count("admin_audit"), before, "a refused change leaves no trace");
 
 const event = await call("create_event", { title: "מפגש <b>", event_date: "2099-01-12", event_time: "18:00", place_id: 1, details: "One\nTwo",
-  capacity: 30, questions: [{ question: "Where?", answer: "Here" }] });
+  capacity: 30, questions: [{ question: "Where?", answer: "Here" }], whatsapp_group_id: (await call("list_whatsapp_groups"))[0].id });
+assert.equal(event.whatsapp_group_id, 1);
 assert.equal(event.published, false, "a new event is a draft");
 assert.equal(event.registration_open, false);
 assert.match(event.google_address, /^Jabotinski/);
-assert.equal((await send(event.page)).status, 404);
+assert.equal(event.page, "/events/2099-01-12");
+assert.equal((await send(event.page)).headers.get("location"), "/calendar", "a draft has no page");
 const published = await call("update_event", { id: event.id, published: true });
 assert.deepEqual(published, { ...event, published: true }, "only the field that was sent changes");
 assert.match(await (await send(event.page)).text(), /מפגש &lt;b&gt;/);
 const edited = await call("update_event", { id: event.id, capacity: null, event_time: "", questions: [], registration_open: true });
 assert.deepEqual(edited, { ...published, capacity: null, event_time: null, questions: [], registration_open: true });
+assert.equal((await call("update_event", { id: event.id, whatsapp_group_id: null })).whatsapp_group_id, null);
 assert.ok((await call("update_event", { id: 99, title: "x" })).error);
 assert.ok((await call("get_event", { id: 99 })).error);
 const hall = await call("create_place", { name: "Hall" });
@@ -183,7 +186,7 @@ assert.equal((await call("list_places")).length, 2);
 await call("get_event", { id: 1 });
 assert.doesNotMatch(answers.join(), /Secret|0500000001|registered/, "no family data in any answer");
 const log = db.prepare("SELECT action, target_id, admin_id FROM admin_audit WHERE id > ?").all(before);
-assert.deepEqual(log.map(row => [row.action, row.target_id]), [["mcp.event.create", 2], ["mcp.event.update", 2], ["mcp.event.update", 2], ["mcp.location.create", 2], ["mcp.location.update", 2]]);
+assert.deepEqual(log.map(row => [row.action, row.target_id]), [["mcp.event.create", 2], ["mcp.event.update", 2], ["mcp.event.update", 2], ["mcp.event.update", 2], ["mcp.location.create", 2], ["mcp.location.update", 2]]);
 assert.ok(log.every(row => row.admin_id === "admin-1"));
 assert.equal((await send("/mcp", { ...ping, headers: { ...ping.headers, Authorization: "Bearer " + access_token }, body: " ".repeat(513 * 1024) })).status, 413);
 

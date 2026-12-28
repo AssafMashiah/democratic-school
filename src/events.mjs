@@ -3,6 +3,7 @@ import { audit } from "./admins.mjs";
 import { familiesRecap } from "./families-recap.mjs";
 import { community, isOver } from "./community.mjs";
 import { withImages } from "./event-images.mjs";
+import { groupById, readGroup, saveGroup, withGroup } from "./groups.mjs";
 import { json, text } from "./http.mjs";
 import { readGoogle } from "./locations.mjs";
 
@@ -14,8 +15,11 @@ export const maxGuests = 10;
 export const maxQuestions = 20;
 
 // All columns, so that the site also reads events before the newest migration has run.
+// date_taken: an earlier event of the same day, or a fixed page, already has the address with only the date.
 const columns = `events.*,
-  (SELECT COALESCE(SUM(guests), 0) FROM event_registrations WHERE event_id = events.id) AS registered`;
+  (SELECT COALESCE(SUM(guests), 0) FROM event_registrations WHERE event_id = events.id) AS registered,
+  EXISTS (SELECT 1 FROM events AS other WHERE other.id <> events.id AND (other.path = '/events/' || events.event_date
+    OR (other.path IS NULL AND other.event_date = events.event_date AND other.id < events.id))) AS date_taken`;
 
 // "2026-12-27" stays a date. With a time it becomes an ISO timestamp with Israel's offset on that day.
 export function israelStart(date, time) {
@@ -69,8 +73,11 @@ export function validMaterial(link) {
   } catch { return false; }
 }
 
+// "/events/2027-01-08". Another event on the same day gets its number too: "/events/2027-01-08-3".
+const addressOf = row => row.path || "/events/" + row.event_date + (row.date_taken ? "-" + row.id : "");
+
 export function fromRow(row) {
-  return { ...row, ...contentOf(row), url: row.path || "/events/" + row.id, start: israelStart(row.event_date, row.event_time), note: row.details };
+  return { ...row, ...contentOf(row), url: addressOf(row), start: israelStart(row.event_date, row.event_time), note: row.details };
 }
 
 export async function allEvents(env) {
@@ -94,8 +101,13 @@ export async function loadEvents(env) {
   }
 }
 
+// "/events/2" and "/events/2027-01-08-2" always lead to event 2, so shared links and printed codes keep working.
 export async function findEvent(env, route) {
-  return withImages(env, (await loadEvents(env)).find(event => event.url === route || "/events/" + event.id === route));
+  const events = await loadEvents(env);
+  const id = route.match(/^\/events\/(?:\d{4}-\d\d-\d\d-)?(\d{1,9})$/)?.[1];
+  const event = events.find(event => event.url === route) || events.find(event => String(event.id) === id) ||
+    events.find(event => "/events/" + event.event_date === route);
+  return withGroup(env, await withImages(env, event));
 }
 
 export function registrationForm(event, accepting) {
@@ -159,7 +171,7 @@ export async function register(env, data, { phone, email }) {
   }
 }
 
-// The admin form and the MCP server (src/mcp.mjs) both go through readEvent and saveEvent.
+// The admin form and the MCP server (src/mcp.mjs) both go through checkEvent and saveEvent.
 const lines = value => String(value ?? "").replace(/\r\n?/g, "\n").trim();
 
 function pairs(data, prefix = "") {
@@ -168,7 +180,16 @@ function pairs(data, prefix = "") {
     .filter(({ question, answer }) => question || answer);
 }
 
-export function readEvent(data, previousRecap) {
+const missingGroup = "קבוצת הוואטסאפ שנבחרה לא נמצאה.";
+
+// readEvent, and a check that the chosen WhatsApp group still exists.
+export async function checkEvent(env, data, previousRecap) {
+  const { values, error } = readEvent(data, previousRecap);
+  const id = values.whatsapp_group_id;
+  return { values, error: error || (typeof id === "number" && !await groupById(env, id) ? missingGroup : undefined) };
+}
+
+function readEvent(data, previousRecap) {
   const questions = pairs(data);
   const recap = data.has("recap_title") ? {
     title: text(data.get("recap_title")), intro: lines(data.get("recap_intro")),
@@ -177,6 +198,8 @@ export function readEvent(data, previousRecap) {
   } : previousRecap;
   const allPairs = [...questions, ...(recap?.questions || [])];
   const google = readGoogle(data);
+  const group = text(data.get("whatsapp_group_id"));
+  const newGroup = group === "new" ? readGroup(data, "group_") : null;
   const values = {
     title: text(data.get("title")),
     event_date: text(data.get("event_date")),
@@ -190,11 +213,15 @@ export function readEvent(data, previousRecap) {
     published: data.get("published") ? 1 : 0,
     registration_open: data.get("registration_open") ? 1 : 0,
     capacity: text(data.get("capacity")) || null,
+    whatsapp_group_id: /^[1-9]\d{0,8}$/.test(group) ? +group : group || null,
+    ...(newGroup ? { new_group: newGroup.values } : {}),
   };
   const date = /^20\d\d-\d\d-\d\d$/.test(values.event_date) ? new Date(values.event_date + "T00:00:00Z") : null;
   let error;
   if (!values.title || values.title.length > 120 || !values.location || values.location.length > 200) error = "יש למלא שם ומקום.";
   else if (google.error) error = google.error;
+  else if (newGroup?.error) error = newGroup.error;
+  else if (!newGroup && typeof values.whatsapp_group_id === "string") error = missingGroup;
   else if (!date || Number.isNaN(+date) || date.toISOString().slice(0, 10) !== values.event_date) error = "התאריך אינו תקין.";
   else if (values.event_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.event_time)) error = "השעה אינה תקינה.";
   else if (values.details.length > 2000) error = "הפרטים ארוכים מ־2,000 תווים.";
@@ -208,11 +235,12 @@ export function readEvent(data, previousRecap) {
   return { values, error };
 }
 
-const savedFields = ["title", "event_date", "event_time", "location", "google_address", "map_url", "details", "published", "registration_open", "capacity", "faq"];
+const savedFields = ["title", "event_date", "event_time", "location", "google_address", "map_url", "details", "published", "registration_open", "capacity", "faq", "whatsapp_group_id"];
 
-// Creates an event, or updates the one with this id. Returns its id.
+// Creates an event, or updates the one with this id. Returns its id. A new WhatsApp group is saved first, for other events too.
 export async function saveEvent(env, user, values, id, source = "") {
-  const fields = savedFields.map(name => values[name]);
+  const group = values.new_group ? await saveGroup(env, user, values.new_group, undefined, source) : values.whatsapp_group_id;
+  const fields = savedFields.map(name => name === "whatsapp_group_id" ? group : values[name]);
   const [saved] = await env.DB.batch(id ? [
     env.DB.prepare(`UPDATE events SET ${savedFields.map(name => name + " = ?").join(", ")}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`).bind(...fields, id),
     audit(env, user, source + "event.update", id),

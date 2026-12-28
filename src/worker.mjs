@@ -243,6 +243,10 @@ export default {
     let event;
     if (route.startsWith("/events/")) {
       event = await findEvent(env, route);
+      // The event may have moved to another day after its link was shared. The calendar shows the new date.
+      if (!event && /^\/events\/20\d\d-\d\d-\d\d$/.test(route)) {
+        return respond(null, "text/plain", 302, { ...headers, location: "/calendar", "cache-control": "no-store" });
+      }
       if (!event) return notFound();
       if (!Object.hasOwn(types, route)) page = "/event-template";
     }
@@ -268,7 +272,7 @@ export default {
     }
     const registration = event && !summary ? registrationForm(event, accepting) : "";
     const isPage = page === "/event-template" || types[route] === "text/html";
-    const content = isPage ? renderCommunity(escapeHtml, { ...community, events: event ? [event] : listed ?? community.events, recaps: listed && recapsOf(listed, now) }, now, event, origin) : {};
+    const content = isPage ? renderCommunity(escapeHtml, { ...community, whatsapp: event?.whatsapp || community.whatsapp, events: event ? [event] : listed ?? community.events, recaps: listed && recapsOf(listed, now) }, now, event, origin) : {};
     const replacements = {
       ...content,
       ...(event ? {
