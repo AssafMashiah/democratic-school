@@ -32,12 +32,23 @@ export async function menuPages(env) {
 
 const link = (page, route) => `<a href="${pagePath(page.slug)}"${pagePath(page.slug) === route ? ' aria-current="page"' : ""}>${escapeHtml(page.menu)}</a>`;
 
-// What public/header.html and public/footer.html add for these pages. The pages of the חטיבה always come first.
+// The team pages of the two parts, חטיבה first. Each part has its own colour in public/style.css.
+const teams = [["/faculty", "middle", "חטיבה"], ["/school/team", "elementary", "יסודי"]];
+
+function teamSwitch(pages, route) {
+  const part = teams.find(([address]) => address === route)?.[1];
+  if (!part || !pages.some(page => page.slug === "team")) return "";
+  return `<nav class="team-switch ${part}" aria-label="צוות החטיבה או צוות היסודי">${teams.map(([address, , name]) =>
+    `<a href="${address}"${address === route ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav>`;
+}
+
+// What public/header.html and public/footer.html add for these pages, and the switch at the top of the two team pages. The pages of the חטיבה always come first.
 export function pageLinks(pages, route) {
   const home = pages.find(page => !page.slug);
   return {
     SCHOOL_NAV: home ? `\n      <a href="/school"${route === "/school" || route.startsWith("/school/") ? ' aria-current="true"' : ""}>${escapeHtml(home.menu)}</a>` : "",
     SCHOOL_FOOTER: home ? `\n  <div class="shell footer-school"><nav aria-label="עמודי בית הספר היסודי">${pages.map(page => link(page, route)).join("")}</nav></div>` : "",
+    TEAM_SWITCH: teamSwitch(pages, route),
   };
 }
 
