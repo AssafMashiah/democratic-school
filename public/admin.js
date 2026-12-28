@@ -224,3 +224,104 @@ for (const box of document.querySelectorAll("[data-copy]")) {
     timer = setTimeout(() => { label.textContent = before; }, 2500);
   });
 }
+
+// The page form (/admin/pages): photos show as small pictures in place of the lines of text that hold them.
+for (const form of document.querySelectorAll("#page-form")) {
+  let changed = false;
+  const pictures = field => {
+    const source = field.querySelector("textarea");
+    const list = document.createElement("div");
+    const add = document.createElement("label");
+    const file = document.createElement("input");
+    const status = document.createElement("p");
+    const read = () => source.value.split("\n").filter(line => line.trim()).map(line => {
+      const [url, ...alt] = line.split("|");
+      return { url: url.trim(), alt: alt.join("|").trim() };
+    });
+    const write = images => {
+      source.value = images.map(({ url, alt }) => url + " | " + alt.replace(/\s+/g, " ")).join("\n");
+      changed = true;
+    };
+    const button = (label, action) => Object.assign(document.createElement("button"), { type: "button", className: "btn small ghost", textContent: label, onclick: action });
+    const draw = () => {
+      const images = read();
+      list.replaceChildren(...images.map((image, i) => {
+        const row = document.createElement("div");
+        const alt = Object.assign(document.createElement("input"), { value: image.alt, maxLength: 200, placeholder: "מה רואים בתמונה?" });
+        alt.setAttribute("aria-label", "תיאור התמונה");
+        alt.addEventListener("input", () => { images[i].alt = alt.value; write(images); });
+        const redraw = next => { write(next); draw(); };
+        row.append(Object.assign(document.createElement("img"), { src: image.url, alt: "" }), alt,
+          ...(i ? [button("הקדמה", () => redraw(images.with(i - 1, image).with(i, images[i - 1])))] : []),
+          button("הסרה", () => redraw(images.toSpliced(i, 1))));
+        return row;
+      }));
+      add.hidden = images.length >= Number(field.dataset.max);
+    };
+    list.className = "picture-list";
+    add.className = "btn small";
+    file.type = "file";
+    file.accept = "image/jpeg,image/png,image/webp";
+    add.append("הוספת תמונה", file);
+    status.setAttribute("role", "status");
+    source.hidden = true;
+    field.append(list, add, status);
+    file.addEventListener("change", async () => {
+      if (!file.files[0]) return;
+      status.textContent = "התמונה נשמרת…";
+      file.disabled = true;
+      let problem = "הקובץ אינו תמונה שאפשר לפתוח. מתאימים JPG, PNG ו־WebP.";
+      try {
+        const image = await shrink(file.files[0], { type: "image/jpeg", side: 1400, limit: Number(field.dataset.limit) });
+        problem = "התמונה לא נשמרה. אפשר לנסות שוב.";
+        const response = await fetch(field.dataset.store, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: image });
+        const answer = await response.json();
+        if (!response.ok) {
+          problem = answer.message;
+          throw new Error("refused");
+        }
+        write([...read(), { url: answer.url, alt: "" }]);
+        draw();
+        list.querySelector("div:last-child input").focus();
+        status.textContent = "";
+      } catch {
+        status.textContent = problem;
+      }
+      file.value = "";
+      file.disabled = false;
+    });
+    draw();
+  };
+  form.querySelectorAll(".pictures").forEach(pictures);
+
+  const parts = form.querySelector(".parts");
+  const add = parts.querySelector("[data-add-part]");
+  const all = () => [...parts.querySelectorAll(":scope > .part")];
+  const sync = () => { add.hidden = all().length >= Number(parts.dataset.max); };
+  add.addEventListener("click", () => {
+    add.before(parts.querySelector("template").content.cloneNode(true));
+    const part = all().at(-1);
+    part.querySelectorAll(".pictures").forEach(pictures);
+    part.querySelector("input").focus();
+    changed = true;
+    sync();
+  });
+  parts.addEventListener("click", event => {
+    const part = event.target.closest(".part");
+    if (!part) return;
+    if (event.target.closest("[data-up]") && part.previousElementSibling) part.previousElementSibling.before(part);
+    else if (event.target.closest("[data-down]") && part.nextElementSibling?.matches(".part")) part.nextElementSibling.after(part);
+    else if (event.target.closest("[data-drop]")) part.remove();
+    else return;
+    changed = true;
+    (part.isConnected ? event.target : add).focus();
+    sync();
+  });
+  parts.addEventListener("input", event => {
+    if (event.target.name === "section_title") event.target.closest(".part").querySelector("[data-name]").textContent = event.target.value || "ללא כותרת";
+  });
+  sync();
+  form.addEventListener("input", () => { changed = true; });
+  form.addEventListener("submit", () => { changed = false; });
+  addEventListener("beforeunload", event => { if (changed) event.preventDefault(); });
+}

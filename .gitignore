@@ -4,3 +4,4 @@ node_modules/
 .env*
 src/assets.mjs
 deck/dist/
+dist/

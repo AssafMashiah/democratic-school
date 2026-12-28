@@ -10,6 +10,7 @@ import { countCompleted, countOpened, isLabel } from "./measure.mjs";
 import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
 import { withLinks } from "./rich-text.mjs";
+import { fill, menuPages, pageLinks, pagePath, servePage } from "./pages.mjs";
 import { templateCard } from "./template-card.mjs";
 import assets, { versions } from "./assets.mjs";
 
@@ -34,6 +35,7 @@ const types = {
   "/school-style-v14.css": "text/css",
   "/interest-form-v3.js": "text/javascript",
   "/school-style-v15.css": "text/css",
+  "/school-pages.css": "text/css",
   "/interest-form-v4.js": "text/javascript",
   "/thanks": "text/html",
   "/thanks-v2.js": "text/javascript",
@@ -222,7 +224,7 @@ export default {
       }
       return respond(body, route.endsWith(".css") ? "text/css" : "text/javascript");
     }
-    if (route.startsWith("/event-images/")) return await serveImage(request, url, env, context) || respond("Not found", "text/plain", 404);
+    if (/^\/(?:event|page)-images\//.test(route)) return await serveImage(request, url, env, context) || respond("Not found", "text/plain", 404);
     if (movedImages.test(route)) return respond(null, "text/plain", 301, { location: "/images" + route, "cache-control": "public, max-age=86400" });
     if (route.startsWith("/deck/") && route.endsWith(".webp") && Object.hasOwn(assets, route)) {
       const picture = request.method === "HEAD" ? null : Uint8Array.from(atob(assets[route]), char => char.charCodeAt(0));
@@ -240,7 +242,10 @@ export default {
       const page = route.slice(0, -1);
       if (types[page] === "text/html") return respond(null, "text/plain", 301, { ...headers, location: page + url.search });
     }
-    const notFound = () => respond(request.method === "HEAD" ? null : assets["/not-found"], "text/html", 404, headers);
+    const notFound = async () => respond(request.method === "HEAD" ? null
+      : fill(assets["/not-found"], pageLinks(await menuPages(env), route)), "text/html", 404, headers);
+    const schoolPage = await servePage(request, env, route, { origin, live, headers });
+    if (schoolPage) return schoolPage;
     let page = route;
     let event;
     if (route.startsWith("/events/")) {
@@ -275,7 +280,9 @@ export default {
     const registration = event && !summary ? registrationForm(event, accepting) : "";
     const isPage = page === "/event-template" || types[route] === "text/html";
     const content = isPage ? renderCommunity(escapeHtml, { ...community, whatsapp: event?.whatsapp || community.whatsapp, events: event ? [event] : listed ?? community.events, recaps: listed && recapsOf(listed, now) }, now, event, origin) : {};
+    const pages = isPage || route === "/sitemap.xml" ? await menuPages(env) : [];
     const replacements = {
+      ...pageLinks(pages, route),
       ...content,
       ...(event ? {
         EVENT_TABS: `<nav class="event-tabs" aria-label="תצוגת המפגש">
@@ -312,13 +319,13 @@ export default {
     }
     if (route === "/sitemap.xml" && live) {
       const sitemap = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + escapeHtml(origin) + '/</loc></url><url><loc>' + escapeHtml(origin) + '/pedagogy</loc></url>' +
-        ["/slides", "/parents", "/calendar", "/faculty", ...listed.map(e => escapeHtml(e.url))].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
+        ["/slides", "/parents", "/calendar", "/faculty", ...listed.map(e => escapeHtml(e.url)), ...pages.map(e => pagePath(e.slug))].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
       return respond(request.method === "HEAD" ? null : sitemap, "application/xml", 200);
     }
     if (!event && !Object.hasOwn(types, route)) return notFound();
     // A recap has no form, so reading it is not counted.
     if ((event && !summary) || ["/interest", "/parents"].includes(route)) countOpened(request, url, context);
-    const source = withBackground(assets[page], event).replace(/\{\{([A-Z_]+)\}\}/gu, (marker, name) => replacements[name] ?? marker);
+    const source = fill(withBackground(assets[page], event), replacements);
     const tag = googleTag(route, env, versions["/google-tag.js"]);
     if (tag) Object.assign(headers, tag.headers);
     if (versions[route]) {
