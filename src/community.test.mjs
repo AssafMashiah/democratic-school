@@ -92,7 +92,9 @@ assert.equal(legacy.headers.get('location'), reveal.NEXT_URL + '?view=summary&ut
 assert.match(await meetingAt(midnight, '?view=event'), /לסיכום המפגש ולמצגת/);
 assert.ok(html.includes('href="?view=summary" aria-current="page"'));
 assert.doesNotMatch(html, /{{[A-Z_]+}}/);
-assert.equal(html.match(/<details>\s*<summary>[^<]+<\/summary>\s*<div class="event-text"><p>[^<]+<\/p>/g)?.length, 11);
+assert.equal(html.match(/<details>\s*<summary>[^<]+<\/summary>\s*<div class="event-text"><p>[^<]+<\/p>/g)?.length, 13);
+assert.match(html, /href="https:\/\/wa\.me\/972549319574"/);
+assert.match(html, /<div class="actions">.*href="\/interest"/);
 assert.match(html, /ז׳בוטינסקי 29/);
 assert.ok(html.includes('href="/deck/meeting/"'));
 assert.ok(html.includes('href="/downloads/families-2026-12-27.pdf"'));
