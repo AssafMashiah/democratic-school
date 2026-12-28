@@ -159,7 +159,7 @@ const questionPair = ({ question = "", answer = "" } = {}, prefix = "") => `<div
 
 // admin.js adds and removes pairs. Nothing changes on the site until the form is saved.
 const questionFields = (questions = [], prefix = "") => `<fieldset class="questions" id="${prefix}questions" data-max="${maxQuestions}">
-<legend>שאלות ותשובות (רשות)<small>${prefix ? "יופיעו בסיכום בלבד." : "יופיעו בפרטי המפגש."} בלי שאלות, החלק הזה לא מוצג.</small></legend>
+<legend>שאלות ותשובות${prefix ? " בסיכום" : ""} (רשות)<small>${prefix ? "יופיעו בסיכום בלבד." : "יופיעו בפרטי המפגש."} בלי שאלות, החלק הזה לא מוצג.</small></legend>
 ${questions.map(pair => questionPair(pair, prefix)).join("")}<button class="btn small" type="button" data-add>${icon("plus")}הוספת שאלה</button>
 <template>${questionPair({}, prefix)}</template></fieldset>`;
 
