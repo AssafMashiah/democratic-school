@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFile, writeFile, readdir } from "node:fs/promises";
+import { cp, readFile, rm, writeFile, readdir } from "node:fs/promises";
 
 const header = await readFile(new URL("../public/header.html", import.meta.url), "utf8");
 const footer = await readFile(new URL("../public/footer.html", import.meta.url), "utf8");
-const routes = { "/event-template": "event.html", "/not-found": "not-found.html", "/admin.js": "admin.js", "/admin.css": "admin.css", "/slides": "slides.html", "/slides.js": "slides.js", "/events/2026-12-27": "families.html", "/menu.js": "menu.js", "/parents": "parents.html", "/faculty": "faculty.html", "/calendar": "calendar.html",  "/analytics.js": "analytics.js", "/google-tag.js": "google-tag.js", "/": "index.html", "/pedagogy": "pedagogy.html", "/pedagogy.js": "pedagogy.js", "/interest": "interest.html", "/school-style-v14.css": "style.css", "/school-style-v15.css": "style.css", "/interest-form-v3.js": "form.js", "/interest-form-v4.js": "form.js", "/thanks": "thanks.html", "/thanks-v2.js": "thanks.js", "/llms.txt": "llms.txt", "/learning-motion.js": "learning-motion.js", "/form-growth.js": "form-growth.js", "/vendor/gsap-3.15.1.min.js": "vendor/gsap-3.15.1.min.js" };
+const routes = { "/event-template": "event.html", "/not-found": "not-found.html", "/school-template": "school.html", "/school-pages.css": "school-pages.css", "/admin.js": "admin.js", "/admin.css": "admin.css", "/slides": "slides.html", "/slides.js": "slides.js", "/events/2026-12-27": "families.html", "/menu.js": "menu.js", "/parents": "parents.html", "/faculty": "faculty.html", "/calendar": "calendar.html",  "/analytics.js": "analytics.js", "/google-tag.js": "google-tag.js", "/": "index.html", "/pedagogy": "pedagogy.html", "/pedagogy.js": "pedagogy.js", "/interest": "interest.html", "/school-style-v14.css": "style.css", "/school-style-v15.css": "style.css", "/interest-form-v3.js": "form.js", "/interest-form-v4.js": "form.js", "/thanks": "thanks.html", "/thanks-v2.js": "thanks.js", "/llms.txt": "llms.txt", "/learning-motion.js": "learning-motion.js", "/form-growth.js": "form-growth.js", "/vendor/gsap-3.15.1.min.js": "vendor/gsap-3.15.1.min.js" };
 const assets = Object.fromEntries(await Promise.all(Object.entries(routes).map(async ([route, file]) =>
   [route, await readFile(new URL("../public/" + file, import.meta.url), "utf8")],
 )));
@@ -43,4 +43,8 @@ for (const [entry, base] of [["slides.md", "/deck/"], ["meeting.md", "/deck/meet
       content.toString(name.endsWith(".webp") ? "base64" : "utf8");
   }
 }
+// The dev Worker serves static/ together with static-dev/, the files that must not reach production yet.
+const devFiles = new URL("../dist/static-dev/", import.meta.url);
+await rm(devFiles, { recursive: true, force: true });
+for (const folder of ["../static/", "../static-dev/"]) await cp(new URL(folder, import.meta.url), devFiles, { recursive: true });
 await writeFile(new URL("./assets.mjs", import.meta.url), "export const versions = " + JSON.stringify(versions) + ";\nexport default " + JSON.stringify(assets) + ";\n");
