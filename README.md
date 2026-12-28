@@ -43,7 +43,7 @@ Authorized staff can review form submissions and event registrations at `/admin`
 
 ## Community publishing
 
-Add and edit events at `/admin`: title, date, time, place, details, number of places, and whether registration is open. Each published event gets a page at `/events/<id>`. Timed events leave the lists at their start time. Events without a time stay through the end of the day in Israel. Registrations are listed under the event, with a CSV download. [AGENTS.md](AGENTS.md) explains who can sign in.
+Add and edit events at `/admin`: title, date, time, place, details, number of places, and whether registration is open. Each published event gets a page at `/events/<date>`, such as `/events/2027-01-08`. A second event on the same day gets its number too, as in `/events/2027-01-08-3`. Timed events leave the lists at their start time. Events without a time stay through the end of the day in Israel. Registrations are listed under the event, with a CSV download. [AGENTS.md](AGENTS.md) explains who can sign in.
 
 Edit `src/community.mjs` for the invite URL of the main WhatsApp group (`whatsapp`; groups of single events are in `/admin/groups`) and for `materials`. Its `events` list is shown only when the database cannot be read. Add public slide or planning links to materials with title, url and detail. Use trusted HTTPS or site-relative URLs only.
 

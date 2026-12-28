@@ -12,8 +12,11 @@ export const maxGuests = 10;
 export const maxQuestions = 20;
 
 // All columns, so that the site also reads events before the newest migration has run.
+// date_taken: an earlier event of the same day, or a fixed page, already has the address with only the date.
 const columns = `events.*,
-  (SELECT COALESCE(SUM(guests), 0) FROM event_registrations WHERE event_id = events.id) AS registered`;
+  (SELECT COALESCE(SUM(guests), 0) FROM event_registrations WHERE event_id = events.id) AS registered,
+  EXISTS (SELECT 1 FROM events AS other WHERE other.id <> events.id AND (other.path = '/events/' || events.event_date
+    OR (other.path IS NULL AND other.event_date = events.event_date AND other.id < events.id))) AS date_taken`;
 
 // "2026-12-27" stays a date. With a time it becomes an ISO timestamp with Israel's offset on that day.
 export function israelStart(date, time) {
@@ -67,8 +70,11 @@ export function validMaterial(link) {
   } catch { return false; }
 }
 
+// "/events/2027-01-08". Another event on the same day gets its number too: "/events/2027-01-08-3".
+const addressOf = row => row.path || "/events/" + row.event_date + (row.date_taken ? "-" + row.id : "");
+
 export function fromRow(row) {
-  return { ...row, ...contentOf(row), url: row.path || "/events/" + row.id, start: israelStart(row.event_date, row.event_time), note: row.details };
+  return { ...row, ...contentOf(row), url: addressOf(row), start: israelStart(row.event_date, row.event_time), note: row.details };
 }
 
 export async function allEvents(env) {
@@ -92,8 +98,12 @@ export async function loadEvents(env) {
   }
 }
 
+// "/events/2" and "/events/2027-01-08-2" always lead to event 2, so shared links and printed codes keep working.
 export async function findEvent(env, route) {
-  const event = (await loadEvents(env)).find(event => event.url === route || "/events/" + event.id === route);
+  const events = await loadEvents(env);
+  const id = route.match(/^\/events\/(?:\d{4}-\d\d-\d\d-)?(\d{1,9})$/)?.[1];
+  const event = events.find(event => event.url === route) || events.find(event => String(event.id) === id) ||
+    events.find(event => "/events/" + event.event_date === route);
   return withGroup(env, await withImages(env, event));
 }
 
