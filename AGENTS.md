@@ -12,6 +12,7 @@ The site collects **real family data** (parent names, national IDs, addresses, p
 - `static-dev/` holds files for the dev Worker only. The build puts them together with `static/` in `dist/static-dev/`, which only `env.dev` serves.
 - Every public page needs a title, a description and the `og:` tags. `src/community.test.mjs` checks this.
 - `public/header.html` and `public/footer.html` replace `<!--navigation-->` and `<!--footer-->` in every page. A new public page needs a link in both.
+- `/slides` lists the presentations, one card each. A deck is a Slidev file in `deck/`, built by `src/build.mjs` and served under `/deck/`. `public/slides.js` opens it in a popup on a computer; on a phone the card's link opens it on a new page. A new deck needs a card in `public/slides.html`, with small copies (480×270) of its first four slides in `static/images/`.
 - The owner does not want the word "ליבה" in the content. Write "מקצועות היסוד" instead.
 - D1 database bound as `DB`. The schema lives in `migrations/` (numbered SQL files).
 - Rate limiting is bound as `PUBLIC_RATE`.

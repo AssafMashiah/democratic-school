@@ -11,7 +11,6 @@ import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
 import { withLinks } from "./rich-text.mjs";
 import { fill, menuPages, pageLinks, pagePath, servePage } from "./pages.mjs";
-import { templateCard } from "./template-card.mjs";
 import assets, { versions } from "./assets.mjs";
 
 const dataset = "9ad3862c-8391-4b2f-84a4-2d4c68625f4b";
@@ -300,7 +299,6 @@ export default {
       COMMITTEES: route === "/parents" ? committees.map(([id, name, description]) =>
         '<label><input type="checkbox" name="committee" value="' + escapeHtml(id) +
         '"><span><strong>' + escapeHtml(name) + '</strong>' + escapeHtml(description) + '</span></label>').join("") : "",
-      TEMPLATE: templateCard("h2"),
       ORIGIN: escapeHtml(origin),
       ROBOTS: live ? "index, follow" : "noindex, nofollow",
       PREVIEW_HIDDEN: accepting ? "hidden" : "",
