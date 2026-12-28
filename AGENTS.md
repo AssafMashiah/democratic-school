@@ -120,7 +120,7 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 - The title, description and `og:` tags of every event page come from the event, including the fixed page `public/families.html`. Do not write event facts into the templates.
 - **Links and QR codes** (`/admin/links`, `src/links.mjs`): a link with a label and its QR code for every form and every event, with or without registration. An event's own admin page shows its code too, with the label `qr`. A link is only the page's address with `?utm_source=<label>`, and nothing is stored. Codes are printed and shown on slides, so never change these addresses or the rule for labels. A new form needs a line in `forms()` in `src/links.mjs`, and its path in `formPage` in `src/measure.mjs` and in the `countOpened` call in `src/worker.mjs`. `src/qr.mjs` draws the codes without a package.
 - `event_registrations` holds personal data. Treat it like `interest`: no public read, no copies in issues, logs or fixtures.
-- `src/reports.mjs` shows `interest`, `interest_updates` and `parent_group` with CSV downloads. Keep these reports read-only and national IDs masked, in the downloads too.
+- **Reports** (`/admin/reports`, `src/reports.mjs`): one report with a CSV download for each form: `interest`, `interest_updates`, `parent_group`, and the registration for each event (`/admin/reports/events/<number>`). An event joins the list by itself once its registration opens. A new kind of form needs an entry in `reports` there. Keep these reports read-only and national IDs masked, in the downloads too.
 
 The admin has no sign-up form, on the owner's request. The service itself still accepts registrations for the project, so the `ADMIN_USERS` check above stays the real lock.
 
