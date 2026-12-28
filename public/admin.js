@@ -94,22 +94,53 @@ if (account) {
   }
 }
 
-// The event form: a saved place fills in the place and its Google fields, which stay editable.
+// The event form: a saved place fills in the place and its Google fields, which show only for another place.
 const savedPlace = document.querySelector("#saved-place");
 if (savedPlace) {
   const list = savedPlace.querySelector("select");
   const { elements } = list.form;
   const names = ["location", "google_address", "map_url"];
   const matches = option => names.every(name => (option.dataset[name] ?? "") === elements[name].value.trim());
-  const sync = () => { list.value = [...list.options].slice(1).find(matches)?.value ?? ""; };
+  const saved = [...list.options].slice(1);
+  const show = () => { document.querySelector("#other-place").hidden = Boolean(list.value); };
+  const fill = () => { for (const name of names) elements[name].value = list.selectedOptions[0].dataset[name] ?? ""; };
   savedPlace.hidden = false;
-  sync();
+  list.value = saved.find(matches)?.value ?? "";
+  // The only saved place is the likely one for a new event.
+  if (saved.length === 1 && names.every(name => !elements[name].value)) {
+    list.value = saved[0].value;
+    fill();
+  }
+  show();
   list.addEventListener("change", () => {
-    const chosen = list.selectedOptions[0];
-    for (const name of names) elements[name].value = chosen.dataset[name] ?? "";
-    if (!chosen.value) elements.location.focus();
+    fill();
+    show();
+    if (!list.value) elements.location.focus();
   });
-  for (const name of names) elements[name].addEventListener("input", sync);
+}
+
+// The number of places matters only when registration is open. A hidden number is still saved.
+const capacity = document.querySelector("#capacity");
+if (capacity) {
+  const { registration_open: open, capacity: seats } = document.querySelector("#event").elements;
+  const sync = () => { capacity.hidden = !open.checked && seats.validity.valid; };
+  sync();
+  open.addEventListener("change", sync);
+}
+
+// The fields of a new WhatsApp group show only when it is chosen in the event form.
+const group = document.querySelector("#group");
+if (group) {
+  const fields = document.querySelector("#new-group");
+  const sync = () => {
+    fields.hidden = group.value !== "new";
+    for (const input of fields.querySelectorAll("input")) input.required = !fields.hidden;
+  };
+  sync();
+  group.addEventListener("change", () => {
+    sync();
+    if (!fields.hidden) fields.querySelector("input").focus();
+  });
 }
 
 // Questions and answers in the event form.

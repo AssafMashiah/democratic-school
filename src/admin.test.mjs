@@ -6,6 +6,7 @@ import worker from "./worker.mjs";
 import { community, renderCommunity } from "./community.mjs";
 import { escapeHtml } from "./http.mjs";
 import { israelStart } from "./events.mjs";
+import { inviteLink } from "./groups.mjs";
 import { isMapUrl } from "./locations.mjs";
 import { timeline } from "./reports.mjs";
 
@@ -153,6 +154,41 @@ assert.equal((await post("/admin/locations/2/delete", { confirm: "yes" })).statu
 assert.equal((await get("/admin/locations/2")).status, 404);
 assert.equal(count("locations"), 1);
 
+// WhatsApp groups: an event leads to the main group, a saved one or a new one, and only to WhatsApp.
+const invite = "https://chat.whatsapp.com/";
+const inviteOf = async route => (await (await get(route, {})).text()).match(/href="(https:\/\/chat\.whatsapp\.com[^"]*)"/)?.[1];
+const shared = "להצטרפות לקבוצה שלי ב-WhatsApp, צריך לפתוח את הקישור הזה: " + invite + "AbcDef123456?mode=gi_t";
+assert.equal(inviteLink(shared), invite + "AbcDef123456");
+for (const bad of ["https://evil.example", "http://chat.whatsapp.com/AbcDef123456", "https://chat.whatsapp.com.evil.example/AbcDef123456",
+  "https://evil.example/?https://chat.whatsapp.com/AbcDef123456", "https://chat.whatsapp.com@evil.example/AbcDef123456", "javascript:alert(1)", invite, ""]) {
+  assert.equal(inviteLink(bad), undefined, bad);
+  assert.equal((await post("/admin/groups", { name: "G", url: bad })).status, 400, bad);
+}
+assert.equal((await get("/admin/groups", {})).status, 401);
+assert.equal((await post("/admin/groups", { name: "G", url: shared }, {})).status, 401);
+assert.equal((await post("/admin/groups", { name: "", url: shared })).status, 400);
+assert.equal(await inviteOf("/events/2"), community.whatsapp);
+assert.equal((await post("/admin/groups", { name: "G <b>", url: shared })).headers.get("location"), "/admin/groups/2?saved=1");
+assert.match(await (await get("/admin/groups")).text(), /G &lt;b&gt;/);
+assert.equal((await post("/admin/events/2", { ...meeting, whatsapp_group_id: "2" })).status, 303);
+assert.match(await (await get("/admin/events/2")).text(), /<option value="2" selected>G &lt;b&gt;/);
+assert.equal(await inviteOf("/events/2"), invite + "AbcDef123456");
+assert.equal(await inviteOf("/calendar"), community.whatsapp, "the rest of the site stays with the main group");
+assert.equal((await post("/admin/groups/2", { name: "G", url: invite + "Changed12345" })).status, 303);
+assert.equal(await inviteOf("/events/2"), invite + "Changed12345", "a changed link reaches the event");
+assert.equal((await post("/admin/groups/2/delete", {})).status, 400);
+assert.equal((await post("/admin/groups/2/delete", { confirm: "yes" })).status, 409, "a group in use stays");
+for (const whatsapp_group_id of ["99", "x", "0"]) assert.equal((await post("/admin/events/2", { ...meeting, whatsapp_group_id })).status, 400);
+const refused = await post("/admin/events/2", { ...meeting, whatsapp_group_id: "new", group_name: "Typed", group_url: "x" });
+assert.equal(refused.status, 400);
+assert.match(await refused.text(), /<option value="new" selected>.*value="Typed"/s, "a refused form keeps what was typed");
+assert.equal((await post("/admin/events/2", { ...meeting, whatsapp_group_id: "new", group_name: "New", group_url: invite + "Brandnew1234" })).status, 303);
+assert.equal(await inviteOf("/events/2"), invite + "Brandnew1234");
+assert.equal((await post("/admin/groups/2/delete", { confirm: "yes" })).status, 303);
+assert.equal((await get("/admin/groups/2")).status, 404);
+assert.equal((await post("/admin/events/2", meeting)).status, 303);
+assert.equal(await inviteOf("/events/2"), community.whatsapp);
+
 // Registration: the shared checks, seat limits, and one registration per contact.
 const family = { event: "2", parent: "=Family", phone: "050-0000001", guests: "2", consent: "yes", note: "hi" };
 const register = (body, headers = {}, environment = env) => post("/api/event-registration", { ...family, ...body }, headers, environment);
@@ -274,7 +310,7 @@ assert.equal(count("events"), 1);
 assert.equal(db.prepare("SELECT group_concat(event_id) ids FROM event_images").get().ids, "1", "images go with their event");
 assert.deepEqual([...files.keys()].map(key => key.slice(0, 14)), ["events/1-logo-"]);
 const log = db.prepare("SELECT DISTINCT action, admin_id FROM admin_audit ORDER BY action").all();
-assert.deepEqual(log.map(row => row.action), ["event.background.delete", "event.background.update", "event.create", "event.delete", "event.logo.update", "event.update", "location.create", "location.delete", "location.update", "registration.delete", "registrations.export"]);
+assert.deepEqual(log.map(row => row.action), ["event.background.delete", "event.background.update", "event.create", "event.delete", "event.logo.update", "event.update", "group.create", "group.delete", "group.update", "location.create", "location.delete", "location.update", "registration.delete", "registrations.export"]);
 assert.ok(log.every(row => row.admin_id === "admin-1"));
 assert.equal(db.prepare("SELECT target_id FROM admin_audit WHERE action = 'event.create'").get().target_id, 2);
 

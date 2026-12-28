@@ -268,7 +268,7 @@ export default {
     }
     const registration = event && !summary ? registrationForm(event, accepting, controller, accepting ? escapeHtml(env.SCHOOL_CONTACT) : "") : "";
     const isPage = page === "/event-template" || types[route] === "text/html";
-    const content = isPage ? renderCommunity(escapeHtml, { ...community, events: event ? [event] : listed ?? community.events, recaps: listed && recapsOf(listed, now) }, now, event, origin) : {};
+    const content = isPage ? renderCommunity(escapeHtml, { ...community, whatsapp: event?.whatsapp || community.whatsapp, events: event ? [event] : listed ?? community.events, recaps: listed && recapsOf(listed, now) }, now, event, origin) : {};
     const replacements = {
       ...content,
       ...(event ? {

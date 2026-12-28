@@ -3,7 +3,8 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { isOver } from "./community.mjs";
-import { allEvents, eventById, readEvent, saveEvent } from "./events.mjs";
+import { allEvents, checkEvent, eventById, saveEvent } from "./events.mjs";
+import { allGroups } from "./groups.mjs";
 import { json, readBytes, securityHeaders } from "./http.mjs";
 import { allLocations, locationById, readLocation, saveLocation } from "./locations.mjs";
 import { challenge, connectedAdmin } from "./mcp-auth.mjs";
@@ -32,6 +33,7 @@ const eventInput = {
   questions: z.array(z.strictObject({ question: z.string(), answer: z.string() }))
     .describe("Optional questions and answers on the page of the event, up to 20. Replaces the whole list. An empty list removes the section."),
   capacity: z.int().nullable().describe("The number of places, or null for no limit"),
+  whatsapp_group_id: id.nullable().describe("The WhatsApp group that the page of the event leads to, from list_whatsapp_groups. Null for the main group of the site."),
 };
 const optional = shape => Object.fromEntries(Object.entries(shape).map(([name, field]) => [name, field.optional()]));
 
@@ -43,6 +45,7 @@ const shortEvent = event => ({
 const fullEvent = event => ({
   ...shortEvent(event), google_address: event.google_address, map_url: event.map_url, details: event.details,
   capacity: event.capacity, questions: event.questions,
+  whatsapp_group_id: event.whatsapp_group_id ?? null,
 });
 const answer = data => ({ content: [{ type: "text", text: JSON.stringify(data) }] });
 const refuse = text => ({ content: [{ type: "text", text }], isError: true });
@@ -70,7 +73,7 @@ async function storeEvent(env, user, current, { place_id, ...changes }, recap) {
     if (!saved) return refuse("There is no saved place with this id");
     chosen = { location: saved.name, google_address: saved.google_address, map_url: saved.map_url };
   }
-  const { values, error } = readEvent(asForm({ ...current, ...chosen, ...changes }), recap);
+  const { values, error } = await checkEvent(env, asForm({ ...current, ...chosen, ...changes }), recap);
   if (error) return refuse(error);
   return answer(fullEvent(await eventById(env, await saveEvent(env, user, values, current.id, source))));
 }
@@ -133,6 +136,9 @@ function buildServer(env, user) {
       const current = await locationById(env, id);
       return current ? storePlace(env, user, current, values) : refuse("There is no saved place with this id");
     });
+
+  tool("list_whatsapp_groups", "List WhatsApp groups", "Groups that events can lead to. Groups are added and changed only in the admin pages of the site.", {}, reads,
+    async () => answer(await allGroups(env)));
   return server;
 }
 
