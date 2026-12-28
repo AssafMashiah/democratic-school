@@ -6,7 +6,7 @@ import { objectKey } from "./event-images.mjs";
 import { allow, escapeHtml, respond, securityHeaders } from "./http.mjs";
 import { qrCode } from "./qr.mjs";
 import { scheduleLine, withoutLinks } from "./rich-text.mjs";
-import { brochure as design } from "./assets.mjs";
+import design from "./brochure-assets.mjs";
 
 export const brochureRoute = /^(\/events\/[0-9-]{1,20})\/brochure\.pdf$/;
 export const brochureUrl = event => event.url + "/brochure.pdf";

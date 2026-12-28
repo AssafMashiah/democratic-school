@@ -29,6 +29,18 @@ for (const [route, source] of Object.entries(assets)) {
     .replace(/(href|src)="(\/[^"?]+\.(?:css|js))"/g, (link, name, file) => versions[file] ? `${name}="${file}?v=${versions[file]}"` : link)
     .replace(/<img[^>]* src="\/images\/([\w-]+)\.webp" width="(\d+)"[^>]* sizes=[^>]*>/g, withSmallerCopies);
 }
+// The brochure of an event (src/brochure.mjs) holds its fonts and images inside, so that printing it loads nothing.
+const brochureFile = async (name, type) => `data:${type};base64,` + (await readFile(new URL("../brochure/" + name, import.meta.url))).toString("base64");
+const face = async (script, range = "") => `@font-face{font-family:Rubik;font-weight:300 900;src:url(${await brochureFile(`rubik-${script}-wght-normal.woff2`, "font/woff2")})${range}}\n`;
+const brochure = {
+  style: await face("latin") + await face("hebrew", ";unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F") +
+    await readFile(new URL("../brochure/brochure.css", import.meta.url), "utf8"),
+  logo: await brochureFile("logo.webp", "image/webp"),
+  picture: await brochureFile("parents.jpg", "image/jpeg"),
+};
+// A changed design prints every brochure again.
+brochure.version = createHash("sha256").update(JSON.stringify(brochure)).digest("hex").slice(0, 10);
+await writeFile(new URL("./brochure-assets.mjs", import.meta.url), "export default " + JSON.stringify(brochure) + ";\n");
 // Build the local Slidev app and include only its browser assets.
 for (const [entry, base] of [["slides.md", "/deck/"], ["meeting.md", "/deck/meeting/"]]) {
   execFileSync("../node_modules/.bin/slidev", ["build", entry, "--base", base], {
@@ -47,15 +59,4 @@ for (const [entry, base] of [["slides.md", "/deck/"], ["meeting.md", "/deck/meet
 const devFiles = new URL("../dist/static-dev/", import.meta.url);
 await rm(devFiles, { recursive: true, force: true });
 for (const folder of ["../static/", "../static-dev/"]) await cp(new URL(folder, import.meta.url), devFiles, { recursive: true });
-// The brochure of an event (src/brochure.mjs) holds its fonts and images inside, so that printing it loads nothing.
-const brochureFile = async (name, type) => `data:${type};base64,` + (await readFile(new URL("../brochure/" + name, import.meta.url))).toString("base64");
-const face = async (script, range = "") => `@font-face{font-family:Rubik;font-weight:300 900;src:url(${await brochureFile(`rubik-${script}-wght-normal.woff2`, "font/woff2")})${range}}\n`;
-const brochure = {
-  style: await face("latin") + await face("hebrew", ";unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F") +
-    await readFile(new URL("../brochure/brochure.css", import.meta.url), "utf8"),
-  logo: await brochureFile("logo.webp", "image/webp"),
-  picture: await brochureFile("parents.jpg", "image/jpeg"),
-};
-// A changed design prints every brochure again.
-brochure.version = createHash("sha256").update(JSON.stringify(brochure)).digest("hex").slice(0, 10);
-await writeFile(new URL("./assets.mjs", import.meta.url), "export const versions = " + JSON.stringify(versions) + ";\nexport const brochure = " + JSON.stringify(brochure) + ";\nexport default " + JSON.stringify(assets) + ";\n");
+await writeFile(new URL("./assets.mjs", import.meta.url), "export const versions = " + JSON.stringify(versions) + ";\nexport default " + JSON.stringify(assets) + ";\n");
