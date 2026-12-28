@@ -563,7 +563,20 @@ textarea { display:block; width:100%; min-height:7rem; margin-top:.25rem; paddin
 .month p { margin:1rem 0 0 }
 .subscribe { margin-top:1.5rem }
 .subscribe p { max-width:65ch }
-.subscribe .actions { justify-content:flex-start; margin-block:1rem }
+/* One button for Google, joined to an arrow that opens the other calendars. */
+.split { position:relative; display:flex; width:fit-content; margin-block:1rem }
+.split > details { margin:0 }
+.split > .button { border-start-end-radius:0; border-end-end-radius:0 }
+.split summary.button { height:100%; min-width:48px; padding-inline:.9rem; border-start-start-radius:0; border-end-start-radius:0; border-inline-start:1px solid #ffffff80; list-style:none; cursor:pointer }
+.split summary::-webkit-details-marker { display:none }
+.split summary::before { content:""; width:.55rem; height:.55rem; border:solid; border-width:0 2px 2px 0; transform:translateY(-.15rem) rotate(45deg) }
+.split [open] summary::before { transform:translateY(.15rem) rotate(225deg) }
+.split .button:hover { transform:none }
+.split-menu > div { position:absolute; z-index:2; top:calc(100% + .5rem); inset-inline-start:0; width:min(21rem,calc(100vw - 4rem)); padding:.75rem 1rem 1rem; border:1px solid #25493320; border-radius:1.1rem; background:#fff; box-shadow:0 14px 36px #243d3030 }
+.split-menu a { display:flex; align-items:center; min-height:46px; border-bottom:1px solid var(--line); color:var(--green); font-weight:700; text-decoration:none }
+.split-menu a:hover { text-decoration:underline }
+.subscribe .split-menu code { padding-inline:.6rem; font-size:.8rem }
+.split-menu p { margin:.75rem 0 .4rem }
 .subscribe code { display:block; width:fit-content; max-width:100%; padding:.6rem .9rem; border-radius:.8rem; background:#f5edda; font-size:.9rem; overflow-wrap:anywhere; user-select:all }
 @media(max-width:740px) {
  .month td { height:3.6rem; padding:.15rem }

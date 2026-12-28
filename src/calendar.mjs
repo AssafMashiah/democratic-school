@@ -23,9 +23,11 @@ function subscribe(origin) {
   const outlook = "https://outlook.live.com/calendar/0/addfromweb?" + new URLSearchParams({ url: https, name: feedName });
   return `<section class="form-card subscribe"><h2>המפגשים ביומן שלכם</h2>
 <p>מוסיפים פעם אחת, ומפגשים חדשים ושינויים יופיעו ביומן מעצמם. העדכון ביומן יכול להימשך עד יממה.</p>
-<div class="actions"><a class="button" href="${escapeHtml(webcal)}">יומן Apple</a><a class="button" href="${escapeHtml(google)}">יומן Google</a><a class="button" href="${escapeHtml(outlook)}">Outlook</a></div>
-<p>ב־Google מוסיפים מהמחשב, ואז היומן מופיע גם בטלפון. ליומן אחר מעתיקים את הכתובת:</p>
-<code dir="ltr">${escapeHtml(https)}</code></section>`;
+<div class="split"><a class="button" href="${escapeHtml(google)}">הוספה ליומן Google</a>
+<details class="split-menu"><summary class="button" aria-label="יומנים אחרים"></summary><div>
+<a href="${escapeHtml(webcal)}">יומן Apple</a><a href="${escapeHtml(outlook)}">Outlook</a>
+<p>ליומן אחר מעתיקים את הכתובת:</p><code dir="ltr">${escapeHtml(https)}</code></div></details></div>
+<p>את יומן Google מוסיפים מהמחשב, ואז הוא מופיע גם בטלפון. באייפון אפשר להוסיף ישר מהטלפון: לוחצים על החץ ובוחרים ביומן Apple.</p></section>`;
 }
 
 function monthView(events, asked, now) {

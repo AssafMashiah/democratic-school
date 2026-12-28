@@ -26,6 +26,9 @@ assert.match(list, /agenda"/);
 assert.doesNotMatch(list, /<table|Secret draft|{{[A-Z_]+}}/);
 assert.ok(list.includes(encodeURIComponent(origin + "/events/2027-01-08")));
 
+assert.match(list, /class="split"><a class="button" href="https:\/\/calendar\.google\.com\/calendar\/r\?cid=webcal%3A%2F%2Fexample\.org%2Fcalendar\.ics"/, "Google comes first");
+assert.match(list, /<summary[^]*href="webcal:\/\/example\.org\/calendar\.ics"[^]*outlook\.live\.com[^]*<\/details>/, "the others are behind the arrow");
+
 // The month view: the current month in Israel, weeks from Sunday, and no drafts.
 const january = await read("/calendar?view=month");
 assert.match(january, /<h2>ינואר 2027<\/h2>/);
