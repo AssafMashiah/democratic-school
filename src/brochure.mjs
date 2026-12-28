@@ -24,6 +24,8 @@ export function audienceOf({ audience, title = "" }) {
   return /יסודי|(?:גן|גני)\s+ה?(?:ילדים|חובה)|ילדי\s+ה?גן|כית(?:ה|ות)\s+[א-ו](?!\p{L})/u.test(title) ? "elementary" : "middle";
 }
 
+// Here an hour also starts a line of the schedule when only a space follows it: "12:00 התכנסות".
+const hourLine = line => scheduleLine(line.replace(/^(\d{1,2}:\d{2})\s+(?=\p{L})/u, "$1 - "));
 const shorten = (value, limit) => value.length <= limit ? value : value.slice(0, limit - 1).replace(/[\s.,:;!?-]+\S*$/u, "") + "…";
 const titleSize = length => length < 25 ? "short" : length <= 45 ? "" : length <= 80 ? "long" : "longest";
 
@@ -47,8 +49,8 @@ export function brochureHtml(event, origin) {
   const [place, ...address] = event.location.split(",");
 
   const lines = (event.note || "").split("\n").map(line => line.trim()).filter(line => withoutLinks(line).trim());
-  const schedule = lines.map(scheduleLine).filter(Boolean);
-  const [first = "", ...others] = lines.filter(line => !scheduleLine(line));
+  const schedule = lines.map(hourLine).filter(Boolean);
+  const [first = "", ...others] = lines.filter(line => !hourLine(line));
   const intro = shorten(first, event.title.length > 80 ? 80 : 130);
   const text = [...(intro === first ? [] : [first]), ...others].map(line => shorten(line, 400));
   // Only questions with a short answer and no address in it. The rest are on the page of the event.
