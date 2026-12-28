@@ -109,6 +109,16 @@ function section({ title, kind, text: value, images }) {
   return `<section class="page-section ${kind}"><div class="shell${beside ? " beside" : ""}">${heading || body ? `<div>${heading}${body}</div>` : ""}${media}</div></section>`;
 }
 
+// The team on /faculty. For now it is the one of the יסודי, so an edit of that page in the admin changes both.
+export async function facultyTeam(env, pages) {
+  const found = pages.find(page => page.slug === "team");
+  const page = found && await pageById(env, found.id).catch(() => null);
+  return page?.sections.length ? {
+    TEAM_LEAD: "זה הצוות כרגע. כשייקבעו אנשי צוות נוספים לחטיבה, נציג אותם כאן.",
+    TEAM: `<div class="faculty-team">${page.sections.map(section).join("\n")}</div>`,
+  } : { TEAM_LEAD: "הרכב הצוות עדיין לא נקבע. כאן נציג את נשות ואנשי הצוות ואת התפקידים שלהם בחטיבה.", TEAM: "" };
+}
+
 export function renderPage(page, pages, { origin, robots }) {
   const route = pagePath(page.slug);
   const [image] = page.images;
