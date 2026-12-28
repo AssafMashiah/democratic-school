@@ -192,7 +192,7 @@ assert.equal(await inviteOf("/events/2099-01-12"), community.whatsapp);
 // Registration: the shared checks, seat limits, and one registration per contact.
 const family = { event: "2", parent: "=Family", phone: "050-0000001", guests: "2", consent: "yes", note: "hi" };
 const register = (body, headers = {}, environment = env) => post("/api/event-registration", { ...family, ...body }, headers, environment);
-const eventForm = await (await get("/events/2")).text();
+const eventForm = await (await get("/events/2099-01-12", {})).text();
 assert.match(eventForm, /שהנהגת ההורים תשמור/);
 assert.match(eventForm, /href="mailto:support@buildingis\.art"/);
 assert.doesNotMatch(eventForm, /a@example\.org/, "the event form does not use the contact of the other forms");
