@@ -5,12 +5,14 @@ import { community, isOver, mapUrl } from "./community.mjs";
 import { allEvents, checkEvent, eventById, maxQuestions, recapOf, saveEvent } from "./events.mjs";
 import { imageKinds, maxImageBytes, readImage, removeUnusedImages, saveImage, withImages } from "./event-images.mjs";
 import { templateCard } from "./template-card.mjs";
-import { badge, card, copyButton, copyText, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
+import { badge, card, copyButton, confirmForm, copyText, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
 import { allGroups, deleteGroup, groupById, readGroup, saveGroup } from "./groups.mjs";
 import { allLocations, locationById, readLocation, saveLocation } from "./locations.mjs";
 import { eventLink, linkImage, linksPage, linksPath } from "./links.mjs";
 import { guides, keySettings } from "./mcp-apps.mjs";
 import { answerConnection, connectPath, connections, createKey, disconnect, readConnection } from "./mcp-auth.mjs";
+import { pagesChange, pagesPath, pagesView } from "./pages-admin.mjs";
+import { pagesOn, saveUpload } from "./pages.mjs";
 import { allow, escapeHtml, json, readBytes, readForm, respond, text } from "./http.mjs";
 import { csv, reportCsv, reportLinks, reportPage, submitted } from "./reports.mjs";
 
@@ -62,11 +64,11 @@ async function currentUser(request, env) {
   return { user, cookies: user ? signedIn(tokens) : signedOut() };
 }
 
-const sections = [["/admin", "מפגשים", "events"], ["/admin/locations", "מקומות", "locations"], ["/admin/groups", "קבוצות", "groups"], ...reportLinks, [linksPath, "קישורים ו־QR", "links"], ["/admin/connections", "אפליקציות AI", "connections"]];
+const sections = env => [["/admin", "מפגשים", "events"], ...(pagesOn(env) ? [[pagesPath, "עמודים", "pages"]] : []), ["/admin/locations", "מקומות", "locations"], ["/admin/groups", "קבוצות", "groups"], ...reportLinks, [linksPath, "קישורים ו־QR", "links"], ["/admin/connections", "אפליקציות AI", "connections"]];
 
-const frame = (user, route, content) => `<div class="app"><aside class="side">
+const frame = (env, user, route, content) => `<div class="app"><aside class="side">
 <a class="brand" href="/admin"><img src="/school-logo.webp" width="32" height="32" alt=""><span>ניהול האתר</span></a>
-<nav class="menu" aria-label="ניהול">${sections.map(([path, name, symbol]) =>
+<nav class="menu" aria-label="ניהול">${sections(env).map(([path, name, symbol]) =>
     `<a href="${path}"${path === route ? ' aria-current="page"' : ""}>${icon(symbol)}${name}</a>`).join("")}</nav>
 <div class="foot"><a class="to-site" href="/" aria-label="לאתר">${icon("site")}<span>לאתר</span></a>
 <form class="account" method="post" action="/admin/sign-out"><span class="avatar" aria-hidden="true">${escapeHtml(user.email.slice(0, 2).toUpperCase())}</span>
@@ -81,7 +83,7 @@ function page(env, title, content, { status = 200, user, route, returnsTo = "" }
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)} | ניהול האתר</title><meta name="robots" content="noindex, nofollow"><meta name="color-scheme" content="light dark">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/admin.css">
-<script type="module" src="/admin.js"></script></head><body>${user && isAdmin(user, env) ? frame(user, route, content)
+<script type="module" src="/admin.js"></script></head><body>${user && isAdmin(user, env) ? frame(env, user, route, content)
     : `<main class="signed-out" id="main"><div><img class="logo" src="/school-logo.webp" width="56" height="56" alt="">${content}</div></main>`}</body></html>`, "text/html", status, {
     "x-robots-tag": "noindex, nofollow",
     "content-security-policy": `default-src 'self'; connect-src ${connect}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'${returnsTo && " " + returnsTo}`,
@@ -214,8 +216,6 @@ ${toggle("registration_open", "לפתוח הרשמה", "טופס ההרשמה י
 <div class="form-end"><button class="btn primary" type="submit">שמירה</button></div></form>`);
 }
 
-const confirmForm = (action, question, button, style = "") => `<form class="confirm" method="post" action="${action}">
-<label><input type="checkbox" name="confirm" value="yes" required> ${question}</label><button class="btn small danger${style}">${button}</button></form>`;
 
 // admin.js shrinks the chosen image and sends it. A background is a JPEG, and a logo is a PNG that stays transparent.
 const imageSizes = { background: { type: "image/jpeg", side: 1920 }, logo: { type: "image/png", side: 600 } };
@@ -374,6 +374,14 @@ async function uploadImage(request, env, user, id, kind) {
   return json({ message: "" });
 }
 
+async function uploadPageImage(request, env, user) {
+  if (!env.IMAGES) return json({ message: "שמירת תמונות אינה מוגדרת בסביבה הזו." }, 503);
+  const bytes = await readBytes(request, maxImageBytes);
+  const image = bytes && readImage(bytes);
+  if (!image) return json({ message: "התמונה לא נשמרה. אפשר לשמור תמונת JPG או PNG עד 600KB." }, 400);
+  return json({ url: await saveUpload(env, user, bytes, image) });
+}
+
 // An app asks to connect. Only an approved admin gets here, and nothing happens before the button.
 function connectPage(env, user, asked) {
   if (!asked) return message(env, "אי אפשר לחבר", "הבקשה אינה מאפליקציה מוכרת, או שחסרים בה פרטים. אפשר להתחיל שוב מתוך האפליקציה, או להשתמש במפתח אישי מעמוד ״אפליקציות AI״.", 400, user);
@@ -425,9 +433,16 @@ ${tiles("לא זמין כרגע", "המגבלה היא של האפליקציה �
 async function change(request, env, user, route) {
   const upload = route.match(/^\/admin\/events\/([0-9]{1,9})\/images\/(background|logo)$/);
   if (upload) return uploadImage(request, env, user, upload[1], upload[2]);
+  if (route === pagesPath + "/images" && pagesOn(env)) return uploadPageImage(request, env, user);
   if (!request.headers.get("Content-Type")?.startsWith("application/x-www-form-urlencoded")) return message(env, "הבקשה לא התקבלה", "יש לשלוח את הטופס מתוך האתר.", 403, user);
   const data = await readForm(request, 512 * 1024); // Hebrew takes six bytes a letter in a form.
   if (!data) return message(env, "הבקשה לא התקבלה", "הטופס ריק או ארוך מדי.", 400, user);
+
+  if (pagesOn(env) && (route + "/").startsWith(pagesPath + "/")) {
+    const answer = await pagesChange(env, user, route, data);
+    if (!answer) return message(env, "לא נמצא", "העמוד לא נמצא.", 404, user);
+    return answer.location ? redirect(answer.location) : page(env, answer.title, answer.content, { user, route: pagesPath, status: answer.status });
+  }
 
   if (route === "/admin/events") {
     const { values, error } = await checkEvent(env, data);
@@ -501,6 +516,11 @@ async function view(env, user, url) {
   const route = url.pathname;
   if (route === "/admin") return dashboard(env, user);
   if (route === "/admin/events/new") return newEventPage(env, user);
+  if (pagesOn(env) && (route + "/").startsWith(pagesPath + "/")) {
+    const answer = await pagesView(env, url);
+    if (!answer) return message(env, "לא נמצא", "העמוד לא נמצא.", 404, user);
+    return answer.html ? respond(answer.html, "text/html", 200, { "x-robots-tag": "noindex, nofollow" }) : page(env, answer.title, answer.content, { user, route: pagesPath, status: answer.status });
+  }
   if (route === connectPath) return connectPage(env, user, readConnection(url.searchParams, url.origin));
   if (route === "/admin/connections") return connectionsPage(env, user, url.origin);
   if (route === "/admin/locations") return locationsPage(env, user);

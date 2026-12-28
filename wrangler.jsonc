@@ -46,10 +46,14 @@
       "name": "school-landing-dev",
       "workers_dev": true,
       "preview_urls": false,
+      // static/ and static-dev/ together, put there by the build.
+      "assets": { "directory": "dist/static-dev", "html_handling": "none" },
       // No PUBLIC_SITE_ORIGIN: dev pages are always served with noindex.
       "vars": {
         "AUTH_URL": "https://auth-dev.buildingis.art",
-        "AUTH_PROJECT_ID": "democratic_school_dev"
+        "AUTH_PROJECT_ID": "democratic_school_dev",
+        // The pages of the elementary school (/school). Dev only: production has no such line until the owner asks for it.
+        "SCHOOL_PAGES": "on"
       },
       "d1_databases": [{
         "binding": "DB",

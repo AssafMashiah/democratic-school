@@ -317,3 +317,19 @@ summary { color: var(--muted); font-size: 13px; cursor: pointer; }
   .copy { flex-direction: column; align-items: stretch; padding: .75rem; }
   .copy > span { justify-content: center; min-height: 40px; }
 }
+
+/* The form of a page: its parts, and the photos of each part. */
+.fields + .pictures { margin-top: 1rem; }
+.tall { min-height: 14rem; }
+.part-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.part-actions .danger { margin-inline-start: auto; }
+.parts > .btn { margin-block: 1rem; }
+.picture-list { display: grid; gap: .5rem; margin-block: .5rem; }
+.picture-list div { display: flex; align-items: center; gap: .5rem; }
+.picture-list img { flex: none; width: 72px; height: 48px; border: 1px solid var(--border); border-radius: 6px; object-fit: cover; }
+.picture-list input { flex: 1; min-width: 0; margin: 0; }
+.pictures .btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pictures .btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pictures [role=status] { margin-top: .5rem; color: var(--muted); }
+.writing { display: grid; gap: .5rem; margin: 0; padding-inline-start: 1.1rem; }
+.writing code { padding: .1rem .3rem; border-radius: 4px; background: var(--fg-soft); }
