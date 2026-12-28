@@ -1,5 +1,6 @@
 // The admin pages. People sign in with the auth service (AUTH_URL, AUTH_PROJECT_ID). Its accounts are open to
 // anyone and carry no roles, so only the account ids in the ADMIN_USERS secret get in.
+import { audienceOf, audiences, brochureUrl, removeBrochures } from "./brochure.mjs";
 import { audit, isAdmin } from "./admins.mjs";
 import { community, isOver, mapUrl } from "./community.mjs";
 import { allEvents, checkEvent, eventById, maxQuestions, recapOf, saveEvent } from "./events.mjs";
@@ -172,6 +173,14 @@ const groupChoice = (event, groups) => {
 <div class="fields wide" id="new-group">${groupFields(event.new_group, "group_")}</div>`;
 };
 
+// The colour of the brochure follows it. A new event starts without a choice, so that nobody skips it.
+const audienceChoice = event => {
+  const chosen = event.audience || (event.id ? audienceOf(event) : "");
+  return `<label class="field wide">למי המפגש?<select name="audience" required>${chosen ? "" : '<option value="">בחירה…</option>'}${
+    Object.entries(audiences).map(([value, { choice }]) => `<option value="${value}"${value === chosen ? " selected" : ""}>${choice}</option>`).join("")}</select>
+<small>לפי הבחירה נקבע צבע העלון: ירוק עד כיתה ו׳, כחול מכיתה ז׳.</small></label>`;
+};
+
 const questionPair = ({ question = "", answer = "" } = {}, prefix = "") => `<div class="pair">
 <label class="field">שאלה<input name="${prefix}question" maxlength="200" value="${escapeHtml(question)}"></label>
 <label class="field">תשובה<textarea name="${prefix}answer" maxlength="2000">${escapeHtml(answer)}</textarea></label>
@@ -199,6 +208,7 @@ ${error ? `<p class="notice error" role="alert">${escapeHtml(error)}</p>` : ""}
 <div class="fields"><label class="field wide">שם המפגש<input name="title" maxlength="120" required value="${value("title")}"></label>
 <label class="field">תאריך<input type="date" name="event_date" required value="${value("event_date")}"></label>
 <label class="field">שעה (רשות)<input type="time" name="event_time" value="${value("event_time")}"></label>
+${audienceChoice(event)}
 ${savedPlaces(locations)}
 <div class="fields wide" id="other-place"><label class="field wide">שם וכתובת<input name="location" maxlength="200" required value="${value("location")}"><small>כך המקום מופיע באתר</small></label>
 ${googleFields(value)}</div>
@@ -341,7 +351,7 @@ async function eventPage(env, user, url, event, { error, values, saved } = {}) {
   }</tbody></table>` : emptyState("parents", "עדיין אין הרשמות", event.registration_open ? "" : "ההרשמה למפגש הזה סגורה.");
   return page(env, event.title, `${pageHeader(escapeHtml(event.title), {
     badges: publishedBadge(event) + openBadge(event), description: when(event) + " · " + escapeHtml(event.location),
-    actions: event.published ? `<a class="btn" href="${escapeHtml(event.url)}">${icon("site")}לעמוד באתר</a>` : "",
+    actions: event.published ? `${isOver(event) ? "" : `<a class="btn" href="${escapeHtml(brochureUrl(event))}" target="_blank" rel="noopener">${icon("download")}עלון PDF</a>`}<a class="btn" href="${escapeHtml(event.url)}">${icon("site")}לעמוד באתר</a>` : "",
   })}
 ${saved ? '<p class="notice" role="status">השינויים נשמרו.</p>' : ""}
 <div class="split">${eventForm(values || event, "/admin/events/" + event.id, options, error)}
@@ -486,6 +496,7 @@ async function change(request, env, user, route) {
     ]);
     if (!deleted.meta.changes) return message(env, "המפגש לא נמחק", "יש למפגש הרשמות. אפשר להסיר אותו מהאתר במקום למחוק.", 409, user);
     await removeUnusedImages(env, pictured);
+    await removeBrochures(env, event.id);
     return redirect("/admin");
   }
   const kind = rest.match(/^\/images\/(background|logo)\/delete$/)?.[1];

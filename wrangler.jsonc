@@ -33,6 +33,8 @@
   }],
   // Event images. The bucket is private: visitors get images through the Worker and Cloudflare's cache.
   "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "democratic-school-images-eu", "jurisdiction": "eu" }],
+  // Prints the PDF brochures of the events (src/brochure.mjs).
+  "browser": { "binding": "BROWSER" },
   "ratelimits": [{
     "name": "PUBLIC_RATE",
     "namespace_id": "1001",
@@ -62,6 +64,7 @@
         "migrations_dir": "migrations"
       }],
       "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "democratic-school-images-dev" }],
+      "browser": { "binding": "BROWSER" },
       "ratelimits": [{
         "name": "PUBLIC_RATE",
         "namespace_id": "1002",

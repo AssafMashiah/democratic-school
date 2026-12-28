@@ -43,6 +43,12 @@ export function withLinks(value, escape) {
   return html + escape(value.slice(from));
 }
 
+// A line that starts with an hour, as its hour and what happens then.
+export function scheduleLine(line) {
+  const [, hour, what] = line.match(/^(\d{1,2}:\d{2})\s*[·•:–—-]\s*(\S.*)$/u) || [];
+  return hour ? { hour, what } : null;
+}
+
 function lonely(line, escape) {
   const link = /^https?:\/\/\S+$/i.test(line) && target(line);
   const name = link && named.find(([host]) => host.test(link.host))?.[1];
@@ -53,7 +59,7 @@ export function richText(value, escape) {
   const blocks = [];
   for (const line of value.split("\n").map(line => line.trim())) {
     const last = blocks.at(-1);
-    const [, hour, what] = line.match(/^(\d{1,2}:\d{2})\s*[·•:–—-]\s*(\S.*)$/u) || [];
+    const { hour, what } = scheduleLine(line) || {};
     const button = lonely(line, escape);
     if (!line) blocks.push({});
     else if (button) blocks.push({ html: button });
