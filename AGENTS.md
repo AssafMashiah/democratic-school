@@ -141,6 +141,7 @@ The pages of the earlier site, www.democratic-herzliya.com, are under `/school` 
 - `0011_pages.sql` only fills in the first text. After that each database holds its own: an edit at `/admin/pages` on dev does not reach production.
 - **The חטיבה comes first.** Its pages, addresses and menu order stay as they are. These pages add one item after them, a second row in the footer (both through `pageLinks`) and a small menu of their own.
 - Text is plain, with a few marks that `src/pages.mjs` turns into HTML: `- פריט`, `כותרת | תוכן` and `[טקסט](כתובת)`. Everything is escaped, and links go to `https`, a page of this site or an email address only.
+- **Team switch:** `/faculty` (חטיבה, blue) and `/school/team` (יסודי, green) have a switch between them, `teamSwitch` in `src/pages.mjs`. The colours are those of the brochures, with a darker green so that white text on it is readable. The switch shows only while the page with the address `team` is published.
 - Uploaded photos are in the `IMAGES` bucket under `pages/`, served from `/page-images/`. A photo that no page shows any more is deleted.
 - `/<page>.html` leads to `/school/<page>`, for the day the earlier domain points here.
 
