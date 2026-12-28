@@ -10,6 +10,7 @@ import { discovery, registerApp, token } from "./mcp-auth.mjs";
 import { countCompleted, countOpened, isLabel } from "./measure.mjs";
 import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
+import { applyTeacher, teacherForm } from "./teachers.mjs";
 import { withLinks } from "./rich-text.mjs";
 import { facultyTeam, fill, menuPages, pageLinks, pagePath, servePage } from "./pages.mjs";
 import assets, { versions } from "./assets.mjs";
@@ -26,6 +27,7 @@ const types = {
   "/admin.css": "text/css",
   "/parents": "text/html",
   "/faculty": "text/html",
+  "/teachers": "text/html",
   "/calendar": "text/html",
   "/analytics.js": "text/javascript",
   "/google-tag.js": "text/javascript",
@@ -122,6 +124,7 @@ async function submit(request, url, env) {
     return json({ message: "יש להזין טלפון או דוא״ל ולוודא שכל הפרטים שהוזנו תקינים." }, 400);
   }
   if (url.pathname === "/api/event-registration") return register(env, data, { phone, email });
+  if (url.pathname === "/api/teachers") return applyTeacher(env, data, { phone, email });
   if (url.pathname === "/api/parents") {
     const parent = text(data.get("parent"));
     const selected = new Set(data.getAll("committee"));
@@ -203,7 +206,7 @@ export default {
     if (route === "/oauth/token") return token(request, env);
     if (route === "/oauth/register") return registerApp(request, env);
     if (isAdminRoute(route)) return handleAdmin(request, url, env);
-    if (["/api/interest", "/api/parents", "/api/event-registration"].includes(route)) {
+    if (["/api/interest", "/api/parents", "/api/teachers", "/api/event-registration"].includes(route)) {
       const answer = await submit(request, url, env);
       if (answer.status === 200 || answer.status === 303) countCompleted(request, url, context);
       return answer;
@@ -244,7 +247,7 @@ export default {
     }
     const notFound = async () => respond(request.method === "HEAD" ? null
       : fill(assets["/not-found"], pageLinks(await menuPages(env), route)), "text/html", 404, headers);
-    const schoolPage = await servePage(request, env, route, { origin, live, headers });
+    const schoolPage = await servePage(request, env, route, { origin, live, headers, accepting });
     if (schoolPage) return schoolPage;
     const brochurePage = route.match(brochureRoute)?.[1];
     if (brochurePage) {
@@ -311,6 +314,7 @@ export default {
       COMMITTEES: route === "/parents" ? committees.map(([id, name, description]) =>
         '<label><input type="checkbox" name="committee" value="' + escapeHtml(id) +
         '"><span><strong>' + escapeHtml(name) + '</strong>' + escapeHtml(description) + '</span></label>').join("") : "",
+      TEACHER_FORM: route === "/teachers" ? teacherForm(accepting) : route === "/faculty" ? teacherForm(accepting, "middle") : "",
       ORIGIN: escapeHtml(origin),
       ROBOTS: live ? "index, follow" : "noindex, nofollow",
       PREVIEW_HIDDEN: accepting ? "hidden" : "",
@@ -329,12 +333,12 @@ export default {
     }
     if (route === "/sitemap.xml" && live) {
       const sitemap = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + escapeHtml(origin) + '/</loc></url><url><loc>' + escapeHtml(origin) + '/pedagogy</loc></url>' +
-        ["/slides", "/parents", "/calendar", "/faculty", ...listed.map(e => escapeHtml(e.url)), ...pages.map(e => pagePath(e.slug))].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
+        ["/slides", "/parents", "/calendar", "/faculty", "/teachers", ...listed.map(e => escapeHtml(e.url)), ...pages.map(e => pagePath(e.slug))].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
       return respond(request.method === "HEAD" ? null : sitemap, "application/xml", 200);
     }
     if (!event && !Object.hasOwn(types, route)) return notFound();
     // A recap has no form, so reading it is not counted.
-    if ((event && !summary) || ["/interest", "/parents"].includes(route)) countOpened(request, url, context);
+    if ((event && !summary) || ["/interest", "/parents", "/teachers"].includes(route)) countOpened(request, url, context);
     const source = fill(withBackground(assets[page], event), replacements);
     const tag = googleTag(route, env, versions["/google-tag.js"]);
     if (tag) Object.assign(headers, tag.headers);

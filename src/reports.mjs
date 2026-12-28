@@ -1,9 +1,10 @@
 // Read-only admin reports, one for each of the site's forms: expressions of interest, proposed corrections, the parents
-// group, and the registration for each event. A new event gets its report as soon as its registration opens.
+// group, teachers who want to join, and the registration for each event. A new event gets its report as soon as its registration opens.
 // National IDs are masked everywhere, downloads included.
 import { badge, card, downloadLink, emptyState, pageHeader } from "./admin-ui.mjs";
 import { allEvents, eventById } from "./events.mjs";
 import { escapeHtml, respond, text } from "./http.mjs";
+import { schools } from "./teachers.mjs";
 
 const pageSize = 100;
 const stamp = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" });
@@ -49,6 +50,12 @@ const reports = {
     columns: [["הורה", row => row.parent], ...contact, ["ועדות ועזרה", row => row.help, "lines"], sentAt],
     from: "FROM parent_group", select: "parent, phone, email, help, submitted_at", order: "id DESC",
   },
+  "/admin/teachers": {
+    unit: "מורים", title: "הצטרפות לצוות", icon: "teachers", file: "teachers", action: "teachers.export", table: "teacher_applications",
+    columns: [["שם", row => row.name], ...contact, ["איפה", row => schools[row.school]], ["מה ללמד", row => row.subjects], ["על עצמם", row => row.about, "lines"], sentAt],
+    from: "FROM teacher_applications", select: "name, phone, email, school, subjects, about, submitted_at", order: "id DESC",
+    breakdown: { title: "איפה רוצים ללמד", column: "school", names: schools },
+  },
 };
 
 export const reportLinks = [[reportsPath, "דוחות", "reports"]];
@@ -66,14 +73,21 @@ const eventRoute = event => `${reportsPath}/events/${event.id}`;
 // An event has a form once its registration opened. After it closes, the registrations keep the report.
 const hasForm = event => event.registration_open || event.registered > 0;
 
+// A report with a `table` waits until the migration that adds the table has run.
+async function fixedReports(env) {
+  const tables = (await all(env, "SELECT name FROM sqlite_master WHERE type = 'table'")).map(row => row.name);
+  return Object.entries(reports).filter(([, { table }]) => !table || tables.includes(table));
+}
+
 // Every form with its report: the fixed ones, then the events, the newest first.
 async function allReports(env) {
-  const events = (await allEvents(env)).filter(hasForm).reverse();
-  return [...Object.entries(reports), ...events.map(event => [eventRoute(event), eventReport(event)])];
+  const [fixed, saved] = await Promise.all([fixedReports(env), allEvents(env)]);
+  const events = saved.filter(hasForm).reverse();
+  return [...fixed, ...events.map(event => [eventRoute(event), eventReport(event)])];
 }
 
 async function findReport(env, route) {
-  if (Object.hasOwn(reports, route)) return reports[route];
+  if (Object.hasOwn(reports, route)) return (await fixedReports(env)).find(([path]) => path === route)?.[1] ?? null;
   const id = route.match(/^\/admin\/reports\/events\/([0-9]{1,9})$/)?.[1];
   const event = id && await eventById(env, +id);
   return event ? eventReport(event) : null;
@@ -186,15 +200,17 @@ ${forms.total ? `${figures([...commonFigures(forms, unit), [forms.none, "בלי 
 ${timeChart(forms.hours)}<div class="breakdown">${bars("פרטי קשר", forms.states, by("contact"))}${bars("לפי כיתה", grades, by("grade"))}${bars("לפי יישוב", cities, by("city"))}</div>` : ""}`;
 }
 
-async function summary(env, { from, bound = [], unit, event }) {
-  const [forms, sizes] = await Promise.all([
+async function summary(env, { from, bound = [], unit, event, breakdown }) {
+  const [forms, sizes, groups] = await Promise.all([
     readForms(env, from, bound),
     event ? all(env, `SELECT guests AS value, COUNT(*) AS n ${from} GROUP BY guests ORDER BY guests`, ...bound) : [],
+    breakdown ? all(env, `SELECT ${breakdown.column} AS value, COUNT(*) AS n ${from} GROUP BY 1 ORDER BY n DESC, 1`, ...bound) : [],
   ]);
   if (!forms.total) return "";
   const guests = event ? [[event.registered + (event.capacity === null ? "" : " מתוך " + event.capacity), "משתתפים"]] : [];
   return `${figures([...guests, ...commonFigures(forms, unit)])}
-${timeChart(forms.hours)}<div class="breakdown">${bars("פרטי קשר", forms.states)}${event ? bars("משתתפים בכל הרשמה", sizes) : ""}</div>`;
+${timeChart(forms.hours)}<div class="breakdown">${bars("פרטי קשר", forms.states)}${event ? bars("משתתפים בכל הרשמה", sizes) : ""}${
+    breakdown ? bars(breakdown.title, groups.map(row => ({ ...row, label: breakdown.names[row.value] }))) : ""}</div>`;
 }
 
 const formName = ({ title, event }) => escapeHtml(title) + (event ? ` <small>${shortDay.format(new Date(event.event_date))}</small>` : "");

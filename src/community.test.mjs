@@ -17,7 +17,7 @@ const env = {
     batch: statements => statements.map(s=>s.run())
   }
 };
-for (const path of ['/', '/parents','/faculty','/calendar','/interest','/sitemap.xml','/llms.txt']) {
+for (const path of ['/', '/parents','/teachers','/faculty','/calendar','/interest','/sitemap.xml','/llms.txt']) {
   const res = await worker.fetch(new Request(origin+path), env);
   assert.equal(res.status,200);
   assert.doesNotMatch(await res.text(), /{{[A-Z_]+}}/);
@@ -110,6 +110,14 @@ assert.equal(db.prepare("SELECT help FROM parent_group WHERE parent='Volunteer'"
   'ועדת מערכות ותהליכים ארגוניים\nועדת הוראה והערכה בעידן ה-AI\nTest');
 volunteer.append('committee','invalid');
 assert.equal((await sendVolunteer()).status,400);
+// A teacher who wants to join leaves details, with the same checks as the other forms.
+const teacher = {name:'Teacher',email:'t@example.org',school:'middle',subjects:'Math',about:'One\r\nTwo'};
+for (const change of [{name:''},{email:''},{email:'bad'},{school:'toString'},{school:''},{subjects:''},{subjects:'x'.repeat(201)},{about:'x'.repeat(1001)},{consent:'no'},{website:'bot'}])
+  assert.equal((await submit('teachers',{...teacher,...change})).status,400,JSON.stringify(change));
+assert.equal(total('teacher_applications'),0);
+assert.equal((await submit('teachers',teacher)).status,200);
+assert.deepEqual({...db.prepare('SELECT name, phone, email, school, subjects, about, notice_version FROM teacher_applications').get()},
+  {name:'Teacher',phone:null,email:'t@example.org',school:'middle',subjects:'Math',about:'One\nTwo',notice_version:'teacher-contact-v1'});
 for (const path of ['/slides','/deck/','/deck/meeting/','/deck/p01.webp','/deck/p10.webp']) {
   const response = await worker.fetch(new Request(origin+path),env);
   assert.equal(response.status,200,path);
@@ -140,7 +148,7 @@ for (const path of ['/slides']) {
 }
 
 // Every page names the site icons, and the icon files exist in static/.
-for (const path of ['/','/pedagogy','/interest','/thanks','/parents','/faculty','/calendar','/slides','/events/2026-12-27?view=summary','/deck/','/admin']) {
+for (const path of ['/','/pedagogy','/interest','/thanks','/parents','/teachers','/faculty','/calendar','/slides','/events/2026-12-27?view=summary','/deck/','/admin']) {
   const page = await (await worker.fetch(new Request(origin+path),env)).text();
   const icons = [...page.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)].map(match=>match[1]);
   assert.ok(icons.includes('/favicon.ico'),path);
@@ -175,7 +183,7 @@ assert.equal(planned, '<p>Come<br>early</p><ol class="schedule"><li><time>20:00<
 assert.equal(withoutLinks('Join: https://a.example/b.'), 'Join: .');
 
 // Every page has a title and a description for search and sharing, and every image it names is in static/.
-const pages = ['/','/pedagogy','/interest','/parents','/faculty','/calendar','/slides','/events/2026-12-27?view=summary'];
+const pages = ['/','/pedagogy','/interest','/parents','/teachers','/faculty','/calendar','/slides','/events/2026-12-27?view=summary'];
 const live = path => worker.fetch(new Request(origin+path),env);
 for (const path of pages) {
   const page = await (await live(path)).text();
@@ -216,7 +224,7 @@ assert.equal(missing.status, 404);
 assert.match(await missing.text(), /<title>העמוד לא נמצא/);
 
 // The footer of every page links to all inner pages, and the word the school chose not to use stays out.
-const inner = ['/pedagogy','/faculty','/parents','/calendar','/slides','/interest'];
+const inner = ['/pedagogy','/faculty','/teachers','/parents','/calendar','/slides','/interest'];
 for (const path of [...pages,'/thanks','/missing']) {
   const page = await (await live(path)).text();
   const footer = page.slice(page.indexOf('<footer'), page.indexOf('</footer>'));
