@@ -36,3 +36,8 @@
  .page-section .shell:not(.beside) dl div { grid-template-columns:minmax(0,1fr) }
  .gallery .page-images { grid-template-columns:1fr 1fr }
 }
+/* The team on /faculty, inside the page's own width. */
+.faculty-team .page-section { padding-block:clamp(1.5rem,3vw,2.5rem) 0; background:none }
+.faculty-team .shell { width:auto; max-width:none; padding:0 }
+.faculty-team img { display:block; width:100%; height:auto; aspect-ratio:3/2; object-fit:cover; border-radius:1.2rem }
+.faculty-team .page-cards article { padding:.6rem .6rem 1rem; border:1px solid #25493320 }

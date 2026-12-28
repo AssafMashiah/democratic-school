@@ -624,3 +624,15 @@ textarea { display:block; width:100%; min-height:7rem; margin-top:.25rem; paddin
  .mast nav:has([href="/school"]) { gap:.9rem; font-size:.9rem; white-space:nowrap }
  .mast nav:has([href="/school"]) .button { padding-inline:.9rem; font-size:.9rem }
 }
+
+/* The switch between the team of the חטיבה (blue) and of the יסודי (green), and the colours of the page below it. */
+.team-switch { display:flex; width:fit-content; margin:0 auto 1.75rem; padding:.3rem; gap:.25rem; border-radius:99px; background:var(--part-tint) }
+.team-switch a { display:grid; place-items:center; min-width:7.5rem; min-height:46px; padding-inline:1.25rem; border-radius:99px; color:var(--green); font-size:1.1rem; font-weight:700; text-decoration:none }
+.team-switch a:hover { background:#fff }
+.team-switch a[aria-current] { background:var(--clay); color:#fff }
+.school-page .team-switch { margin-block:clamp(1.25rem,2.2vw,2rem) 0 }
+main:has(> .team-switch.middle) { --green:#173a94; --clay:#2360ef; --clay-dark:#173a94; --part-tint:#e6ecfd }
+main:has(> .team-switch.elementary) { --green:#0d402f; --clay:#0e8543; --clay-dark:#0d402f; --part-tint:#e3f3e6 }
+main:has(> .team-switch) h1::after { background:var(--clay) }
+main:has(> .team-switch) .page-cards article { background:var(--part-tint) }
+main:has(> .team-switch) .page-cards p { color:var(--ink) }

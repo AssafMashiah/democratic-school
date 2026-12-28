@@ -11,7 +11,7 @@ import { countCompleted, countOpened, isLabel } from "./measure.mjs";
 import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
 import { withLinks } from "./rich-text.mjs";
-import { fill, menuPages, pageLinks, pagePath, servePage } from "./pages.mjs";
+import { facultyTeam, fill, menuPages, pageLinks, pagePath, servePage } from "./pages.mjs";
 import assets, { versions } from "./assets.mjs";
 
 const dataset = "9ad3862c-8391-4b2f-84a4-2d4c68625f4b";
@@ -292,6 +292,7 @@ export default {
     const pages = isPage || route === "/sitemap.xml" ? await menuPages(env) : [];
     const replacements = {
       ...pageLinks(pages, route),
+      ...(route === "/faculty" ? await facultyTeam(env, pages) : {}),
       ...content,
       ...(event ? {
         EVENT_TABS: `<nav class="event-tabs" aria-label="תצוגת המפגש">
