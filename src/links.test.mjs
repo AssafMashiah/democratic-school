@@ -40,7 +40,7 @@ assert.match(first, /data-copy="https:\/\/hertzel\.co\.il\/interest\?utm_source=
 for (const id of ["interest", "parents", "event-1", "event-2", "event-3"]) assert.ok(first.includes(`<option value="${id}"`), id);
 assert.doesNotMatch(first, /event-4|<b>/, "no past events, and titles are escaped");
 assert.match(await page("?form=event-1&label=" + label), new RegExp(`/events/2026-12-27\\?utm_source=${label}"`));
-assert.match(await page("?form=event-2&label=Flyer"), /\/events\/2\?utm_source=flyer"/);
+assert.match(await page("?form=event-2&label=Flyer"), /\/events\/2099-01-12\?utm_source=flyer"/);
 assert.match(await page("?form=event-3"), /טיוטה/);
 assert.doesNotMatch(await page("?form=event-2"), /notice warn/);
 assert.doesNotMatch(await page("?form=event-1"), /notice warn/, "an event without registration has its link too");
@@ -51,13 +51,35 @@ assert.doesNotMatch(await refused.text(), /"><script>/);
 
 // An event's own admin page shows its code, with registration open or closed. A past event has none.
 const eventPage = async id => (await visit("/admin/events/" + id, { headers: admin })).text();
-for (const [id, path] of [[1, "/events/2026-12-27"], [2, "/events/2"], [3, "/events/3"]]) {
+for (const [id, path] of [[1, "/events/2026-12-27"], [2, "/events/2099-01-12"], [3, "/events/2099-01-13"]]) {
   const html = await eventPage(id);
   assert.ok(html.includes(`data-copy="${origin}${path}?utm_source=qr"`), path);
   assert.ok(html.includes(`src="/admin/links/qr.png?form=event-${id}&amp;label=qr"`), path);
   assert.ok(html.includes(`href="/admin/links?form=event-${id}"`), path);
 }
 assert.match(await eventPage(3), /טיוטה\. הקישור/);
+
+// The address holds the event's date. Links from before that, and links to an event that moved, keep leading somewhere useful.
+const target = async path => (await visit(path)).headers.get("location");
+assert.equal((await visit("/events/2099-01-12?utm_source=qr")).status, 200);
+assert.equal(await target("/events/2?utm_source=qr"), "/events/2099-01-12?utm_source=qr", "a code printed with the number keeps its label");
+assert.equal(await target("/events/2099-01-12-2"), "/events/2099-01-12");
+assert.equal(await target("/events/2099-01-13"), "/calendar", "a draft does not show");
+assert.equal((await visit("/events/2099-01-12-3")).status, 404);
+for (const path of ["/events/99", "/events/3", "/events/x", "/events/undefined"]) assert.equal((await visit(path)).status, 404, path);
+db.exec("UPDATE events SET event_date = '2099-01-12', published = 1 WHERE id = 3");
+assert.equal((await visit("/events/2099-01-12")).status, 200);
+assert.match(await (await visit("/events/2099-01-12")).text(), /Open &quot;/, "the first event of the day keeps the short address");
+assert.equal((await visit("/events/2099-01-12-3")).status, 200);
+assert.equal(await target("/events/3"), "/events/2099-01-12-3");
+assert.ok((await eventPage(3)).includes(`data-copy="${origin}/events/2099-01-12-3?utm_source=qr"`));
+db.exec("UPDATE events SET event_date = '2099-01-20' WHERE id = 2");
+assert.equal(await target("/events/2"), "/events/2099-01-20");
+assert.equal(await target("/events/2099-01-12-3"), "/events/2099-01-12", "an event that is now alone on its day");
+db.exec("UPDATE events SET event_date = '2026-12-27' WHERE id = 3");
+assert.equal(await target("/events/3"), "/events/2026-12-27-3", "the fixed page keeps its address");
+assert.equal(await target("/events/2099-01-12"), "/calendar");
+db.exec("UPDATE events SET event_date = '2099-01-12' WHERE id = 2; UPDATE events SET event_date = '2099-01-13', published = 0 WHERE id = 3");
 assert.doesNotMatch(await eventPage(4), /qr\.png/);
 const image = await visit(`/admin/links/qr.png?form=interest&label=${label}`, { headers: admin });
 assert.equal(image.headers.get("content-type"), "image/png");
