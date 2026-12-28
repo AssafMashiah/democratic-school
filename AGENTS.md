@@ -22,7 +22,7 @@ The site collects **real family data** (parent names, national IDs, addresses, p
 
 ```sh
 npm ci                 # install the pinned wrangler
-npm test               # build + community, security, admin, MCP, link, calendar and page tests + migration safety check
+npm test               # build + community, security, admin, MCP, link, calendar, page and brochure tests + migration safety check
 npm run preview        # http://127.0.0.1:8788 (never stores submissions)
 ```
 
@@ -119,6 +119,9 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 - Text of an event goes through `src/rich-text.mjs`, which escapes it, turns addresses into links (`https` only) and lines that start with an hour into a schedule. Never put event text into a page another way.
 - The title, description and `og:` tags of every event page come from the event, including the fixed page `public/families.html`. Do not write event facts into the templates.
 - **Links and QR codes** (`/admin/links`, `src/links.mjs`): a link with a label and its QR code for every form and every event, with or without registration. An event's own admin page shows its code too, with the label `qr`. A link is only the page's address with `?utm_source=<label>`, and nothing is stored. Codes are printed and shown on slides, so never change these addresses or the rule for labels. A new form needs a line in `forms()` in `src/links.mjs`, and its path in `formPage` in `src/measure.mjs` and in the `countOpened` call in `src/worker.mjs`. `src/qr.mjs` draws the codes without a package.
+- **Brochures** (`src/brochure.mjs`): every published event that is not over has a PDF of two A4 pages at its address with `/brochure.pdf` after it, and a small icon at the top left of its page leads there. It is made from the event's public fields, so there is nothing to upload. `events.faq` holds the choice "למי המפגש?" as `audience`: `elementary` (kindergarten to sixth grade) is green, and `middle` (seventh grade and above) is blue with the line on the approval of משרד החינוך. An event saved without a choice gets a guess from its title. The design, fonts and default photo are in `brochure/`, and the build puts them in the Worker. The photo shows real people: never alter them.
+  - Cloudflare's Browser Run (binding `BROWSER`) prints a brochure on the first request, and the file stays in the `IMAGES` bucket under `brochures/` until the event or the design changes. The Workers Free plan allows one print every 10 seconds and 10 minutes a day, so keep the rate limit and the saved file.
+  - Never put a registration, a seat count or anything else that is not on the public page into a brochure.
 - `event_registrations` holds personal data. Treat it like `interest`: no public read, no copies in issues, logs or fixtures.
 - **Reports** (`/admin/reports`, `src/reports.mjs`): one report with a CSV download for each form: `interest`, `interest_updates`, `parent_group`, and the registration for each event (`/admin/reports/events/<number>`). An event joins the list by itself once its registration opens. A new kind of form needs an entry in `reports` there. Keep these reports read-only and national IDs masked, in the downloads too.
 

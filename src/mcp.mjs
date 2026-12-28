@@ -3,6 +3,7 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { isOver } from "./community.mjs";
+import { audienceOf, audiences } from "./brochure.mjs";
 import { allEvents, checkEvent, eventById, saveEvent } from "./events.mjs";
 import { allGroups } from "./groups.mjs";
 import { json, readBytes, securityHeaders } from "./http.mjs";
@@ -32,6 +33,7 @@ const eventInput = {
   details: z.string().describe("Plain text with line breaks, up to 2000 characters"),
   questions: z.array(z.strictObject({ question: z.string(), answer: z.string() }))
     .describe("Optional questions and answers on the page of the event, up to 20. Replaces the whole list. An empty list removes the section."),
+  audience: z.enum(Object.keys(audiences)).describe("Who the event is for: elementary is kindergarten to sixth grade, middle is seventh grade and above. Sets the colour of its PDF brochure. Always send it for a new event."),
   capacity: z.int().nullable().describe("The number of places, or null for no limit"),
   whatsapp_group_id: id.nullable().describe("The WhatsApp group that the page of the event leads to, from list_whatsapp_groups. Null for the main group of the site."),
 };
@@ -44,7 +46,7 @@ const shortEvent = event => ({
 });
 const fullEvent = event => ({
   ...shortEvent(event), google_address: event.google_address, map_url: event.map_url, details: event.details,
-  capacity: event.capacity, questions: event.questions,
+  audience: audienceOf(event), capacity: event.capacity, questions: event.questions,
   whatsapp_group_id: event.whatsapp_group_id ?? null,
 });
 const answer = data => ({ content: [{ type: "text", text: JSON.stringify(data) }] });
@@ -123,7 +125,7 @@ function buildServer(env, user) {
     const event = await eventById(env, id);
     if (!event) return refuse("There is no event with this id");
     const { id: _, page, ...current } = fullEvent(event);
-    return storeEvent(env, user, { ...current, id }, values, event.recap);
+    return storeEvent(env, user, { ...current, audience: event.audience, id }, values, event.recap);
   });
 
   tool("list_places", "List saved places", "Places that events can use.", {}, reads, async () => answer(await allLocations(env)));

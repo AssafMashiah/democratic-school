@@ -2,6 +2,7 @@ import { community, isOver, renderCommunity } from "./community.mjs";
 import { calendarFeed, calendarPage, feedPath } from "./calendar.mjs";
 import { committees } from "./committees.mjs";
 import { findEvent, hasRecap, loadEvents, recapOf, recapsOf, register, registrationForm, validMaterial } from "./events.mjs";
+import { brochureLink, brochureRoute, brochureUrl, serveBrochure } from "./brochure.mjs";
 import { serveImage, withBackground } from "./event-images.mjs";
 import { handleAdmin, isAdminRoute } from "./admin.mjs";
 import { handleMcp } from "./mcp.mjs";
@@ -245,6 +246,15 @@ export default {
       : fill(assets["/not-found"], pageLinks(await menuPages(env), route)), "text/html", 404, headers);
     const schoolPage = await servePage(request, env, route, { origin, live, headers });
     if (schoolPage) return schoolPage;
+    const brochurePage = route.match(brochureRoute)?.[1];
+    if (brochurePage) {
+      const found = await findEvent(env, brochurePage);
+      if (!found?.id) return notFound();
+      // After the event its brochure has nothing to announce, so the link leads to the page.
+      const target = isOver(found) ? found.url : brochureUrl(found);
+      if (target !== route) return respond(null, "text/plain", 302, { ...headers, location: target, "cache-control": "no-store" });
+      return serveBrochure(request, env, context, found, origin, headers);
+    }
     let page = route;
     let event;
     if (route.startsWith("/events/")) {
@@ -288,6 +298,7 @@ export default {
           <a href="?view=event"${summary ? "" : ' aria-current="page"'}>פרטי המפגש</a>
           ${recapped ? `<a href="?view=summary"${summary ? ' aria-current="page"' : ""}>סיכום המפגש</a>` : '<span aria-disabled="true">סיכום המפגש</span>'}
         </nav>`,
+        EVENT_BROCHURE: event.id && !isOver(event, now) ? brochureLink(event) : "",
         EVENT_HEADING: content.EVENT_TITLE,
         EVENT_INTRO: summary && recap.intro ? '<p class="recap-text">' + withLinks(recap.intro, escapeHtml) + '</p>' : "",
         EVENT_BUTTONS: eventButtons(recap, recapped, summary, route, content.WHATSAPP),

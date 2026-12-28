@@ -1,0 +1,60 @@
+@page { size:210mm 297mm; margin:0 }
+* { box-sizing:border-box; margin:0 }
+/* Kindergarten to sixth grade. */
+.elementary { --color:#12a151; --dark:#0d402f; --tint:#e3f3e6; --word:#0d402f; --radius:7mm }
+/* Seventh grade and above. */
+.middle { --color:#2360ef; --dark:#173a94; --tint:#e6ecfd; --word:#000; --radius:0mm }
+body { font-family:Rubik,sans-serif; color:#1d2b25; -webkit-print-color-adjust:exact }
+a { color:inherit; text-decoration:none }
+.page { width:210mm; height:297mm; display:flex; flex-direction:column; background:#fff9eb; overflow:hidden; overflow-wrap:anywhere }
+.page + .page { break-before:page }
+
+header { display:flex; flex:none; justify-content:space-between; align-items:center; height:52mm; padding:0 14mm }
+header img { width:34mm }
+.word { font-weight:800; font-size:58pt; line-height:1; color:var(--word) }
+.word i { font-style:normal; color:var(--color) }
+.level { margin-top:3mm; font-weight:600; font-size:27pt; line-height:1; color:var(--color) }
+.small { height:30mm }
+.small img { width:20mm }
+.small .word { font-size:30pt }
+.small .level { margin-top:1.5mm; font-size:15pt }
+
+.picture { display:block; flex:none; width:100%; height:100mm; object-fit:cover; object-position:50% 30% }
+.panel { position:relative; display:flex; flex:1; flex-direction:column; min-height:0; padding:11mm 14mm; background:var(--color); color:white }
+.elementary .panel { margin-top:-12mm; padding-top:13mm; border-radius:12mm 12mm 0 0 }
+.save { font-size:17pt; font-weight:500 }
+h1 { margin:3mm 0 4mm; font-size:41pt; font-weight:800; line-height:1.12; text-wrap:balance }
+h1.short { margin-top:6mm; font-size:52pt }
+h1.long { font-size:32pt }
+h1.longest { font-size:26pt }
+.intro { font-size:19pt; font-weight:500; line-height:1.35; text-wrap:balance }
+.facts { display:flex; justify-content:space-between; align-items:flex-end; gap:10mm; margin-top:auto; padding-top:4mm }
+.when { font-size:22pt; font-weight:800; line-height:1.3 }
+.where { margin-top:2mm; font-size:14pt; font-weight:500; line-height:1.4 }
+.note { margin-top:3mm; font-size:11.5pt; font-weight:500 }
+.qr { flex:none; width:33mm; font-size:11pt; font-weight:600; text-align:center }
+.qr svg { display:block; width:33mm; height:33mm; margin-bottom:1.5mm; border-radius:calc(var(--radius) / 2); background:white }
+
+/* What does not fit moves to a second column, which is outside the page. So a part shows whole or not at all. */
+.body { display:flex; flex:1; flex-flow:column wrap; align-content:flex-start; min-height:0; margin-bottom:5mm; padding:0 14mm; border-top:1.5mm solid var(--color); overflow:hidden }
+.body > * { width:182mm; margin-left:28mm }
+h2 { padding:6mm 0 3.5mm; font-size:24pt; font-weight:800; color:var(--dark) }
+.text { padding-bottom:2mm; font-size:15pt; line-height:1.5; text-wrap:pretty }
+.schedule { display:grid; grid-template-columns:1fr 1fr; gap:4mm; padding:0 0 2mm; list-style:none }
+.schedule li { display:flex; align-items:center; gap:5mm; padding:5mm 6mm; border-radius:var(--radius); background:var(--tint); font-size:15pt; font-weight:500; line-height:1.3 }
+.schedule time { flex:none; white-space:nowrap; font-size:23pt; font-weight:800; color:var(--dark) }
+.many { gap:2.5mm 4mm }
+.many li { padding:2.5mm 5mm; font-size:13pt }
+.many time { font-size:16pt }
+.question { padding-bottom:4.6mm }
+.question + .question h3 { padding-top:4.6mm; border-top:.35mm solid color-mix(in srgb, var(--dark) 20%, transparent) }
+h3 { margin-bottom:1.2mm; font-size:17pt; font-weight:700; color:var(--dark) }
+.question p { font-size:15pt; line-height:1.5; text-wrap:pretty }
+
+.call { display:flex; flex:none; justify-content:space-between; align-items:center; gap:10mm; padding:9mm 14mm; background:var(--color); color:white }
+.elementary .call { border-radius:12mm 12mm 0 0 }
+.call h2 { padding:0; margin-bottom:1.5mm; font-size:27pt; color:white }
+.call p { font-size:15pt; font-weight:500 }
+.buttons { display:flex; gap:4mm; margin-top:5mm }
+.buttons a { padding:3mm 6mm; border-radius:var(--radius); background:white; font-size:14pt; font-weight:700; color:var(--dark) }
+.buttons a + a { background:none; box-shadow:inset 0 0 0 .5mm white; color:white }
