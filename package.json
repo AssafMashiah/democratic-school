@@ -12,7 +12,7 @@
     "@modelcontextprotocol/client": "2.6.0",
     "@slidev/cli": "53.5.2",
     "@slidev/theme-default": "0.25.0",
-    "wrangler": "4.176.1"
+    "wrangler": "4.177.0"
   },
   "engines": {
     "node": ">=22.13"
