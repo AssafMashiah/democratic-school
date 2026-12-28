@@ -167,16 +167,16 @@ details p { margin: .4rem 0; overflow-wrap: anywhere; }
   .columns { grid-template-columns:minmax(0,1fr); }
 }
 
-/* The picture behind the top of every page, except the homepage and the interest form, which have their own.
+/* The picture behind the top of every page. The interest form covers it with its own.
    A layer of paper colour lies over it and it fades out below, so that text on it stays easy to read. */
-body:not(.welcome)::before { content:""; position:absolute; z-index:-1; inset:0 0 auto; height:clamp(24rem,42vw,36rem); background:linear-gradient(#fffbf3a8,#fffbf3a8),url("/images/page-top.webp") 70% 100%/cover; mask-image:linear-gradient(#000 55%,transparent); }
-@media(max-width:740px) { body:not(.welcome)::before { background-image:linear-gradient(#fffbf3c4,#fffbf3c4),url("/images/page-top.webp") } }
+body::before { content:""; position:absolute; z-index:-1; inset:0 0 auto; height:clamp(24rem,42vw,36rem); background:linear-gradient(#fffbf3a8,#fffbf3a8),url("/images/page-top.webp") 70% 100%/cover; mask-image:linear-gradient(#000 55%,transparent); }
+@media(max-width:740px) { body::before { background-image:linear-gradient(#fffbf3c4,#fffbf3c4),url("/images/page-top.webp") } }
 .hero-band { background:none }
 .form-page { padding-top:clamp(1.25rem,2.2vw,2rem) }
 .form-page:not(.interest-form-page) { background:none }
 
 /* Illustrated welcome */
-.welcome .site-header,.welcome .hero-band { background:#fff9ed; border:none }
+.welcome .site-header { background:#fff9ed; border:none }
 .expanded nav a { text-decoration:none; font-weight:700 }
 .expanded nav a:not(.button):hover { text-decoration:underline; color:var(--clay) }
 .welcome .hero { gap:5%; grid-template-columns:1fr 1fr; padding-block:clamp(1.25rem,2.2vw,2rem) clamp(2rem,4vw,3.5rem) }
@@ -228,7 +228,6 @@ body .site-header { position:sticky; top:0; z-index:10; background:#fffbf3; bord
 .mast nav a:not(.button) { padding:.55rem 0; color:var(--green) }
 .mast nav a:not(.button):is(:hover,[aria-current]) { color:var(--clay); box-shadow:inset 0 -2px var(--clay) }
 .menu-toggle { display:none }
-.welcome .hero-band { background:linear-gradient(155deg,#fffbf3 43%,#f6eedb) }
 .welcome .next-event { padding:.85rem 1rem; background:#e5efdf; border:none; border-radius:1.15rem; text-decoration:none }
 .welcome .next-event:hover { background:#d8e9d2 }
 .welcome .next-event svg { color:var(--green); width:30px }
