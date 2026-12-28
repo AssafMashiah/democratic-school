@@ -47,7 +47,7 @@ const save = async (fields, id) => {
   return saveEvent(env, user, values, id);
 };
 const meeting = { title: "מפגש <b>", event_date: "2099-01-12", event_time: "18:00", audience: "elementary",
-  details: "Hello & welcome\n18:00 - Start\nhttps://example.com/x" };
+  details: "Hello & welcome\n18:00 - Start\n18:20 Games\nhttps://example.com/x" };
 const id = await save(meeting);
 const address = "/events/2099-01-12/brochure.pdf";
 
@@ -70,6 +70,7 @@ assert.equal(printed[0].setJavaScriptEnabled, false);
 assert.match(printed[0].html, /<body class="elementary">/);
 assert.match(printed[0].html, /מפגש &lt;b&gt;/);
 assert.match(printed[0].html, /<time>18:00<\/time><span>Start/);
+assert.match(printed[0].html, /<time>18:20<\/time><span>Games/);
 assert.doesNotMatch(printed[0].html, /{{|<b>|<script|example\.com|https?:\/\/(?!example\.org\/events\/2099-01-12\?utm_source=brochure")/i, "nothing is loaded from elsewhere");
 assert.doesNotMatch(printed[0].html, /משרד החינוך/);
 
