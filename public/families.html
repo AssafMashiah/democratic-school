@@ -21,20 +21,21 @@
 </head><body>
 <!--navigation-->
 <main class="shell invitation event-page" id="main">
-  <a class="back" href="/calendar">→ לכל המפגשים</a>
+  <a class="back" href="/calendar">לכל המפגשים</a>
+  {{EVENT_TABS}}
   <section class="{{EVENT_TOP}}">
     <div>
       {{EVENT_LOGO}}
       <p class="eyebrow">מפגש חשיפה למשפחות בהרצליה</p>
       <h1>בואו להכיר את<br><span>החטיבה הדמוקרטית</span></h1>
       <p class="lead">איך יכול להיראות יום בחטיבה שבה תלמידות ותלמידים בוחרים חלק ממה שילמדו? בואו לשמוע על היוזמה לכיתות ז׳–ט׳ ולספר מה חשוב למשפחה שלכם.</p>
-      <div class="actions">{{EVENT_JOIN}}<a class="button" href="/interest">להבעת עניין בחטיבה ←</a><span class="secondary">{{WHATSAPP}}</span></div>
+      <div class="actions">{{EVENT_JOIN}}{{EVENT_BUTTONS}}</div>
     </div>
     <img class="scene" fetchpriority="high" src="/images/families.webp" width="1200" height="800" sizes="(min-width: 1144px) 540px, (min-width: 741px) 48vw, 94vw" alt="איור של משפחות במפגש בחצר בית הספר">
   </section>
   <div class="event-facts">
     <section class="event-card"><h2>מתי</h2><div class="fact">{{EVENT_LEAF}}{{EVENT_WHEN}}</div></section>
-    <section class="event-card"><h2>איפה</h2><div class="fact"><p>{{EVENT_LOCATION}}</p></div><a class="secondary" href="{{EVENT_MAP}}">ניווט במפות Google ↗</a></section>
+    <section class="event-card"><h2>איפה</h2><div class="fact"><p>{{EVENT_LOCATION}}</p></div><a class="secondary" href="{{EVENT_MAP}}">ניווט במפות Google</a></section>
   </div>
   <div class="event-columns">
   {{EVENT_NOTE}}
@@ -47,7 +48,7 @@
       <li>אילו החלטות יוכלו התלמידים לקבל יחד?</li>
       <li>מה עוד דרוש לפתיחת החטיבה ואיך משפחות יכולות לעזור?</li>
     </ul>
-    <p><a href="/slides">לצפייה במצגת החטיבה ←</a></p>
+    {{EVENT_SLIDES}}
     <p>פתיחת החטיבה כפופה לאישור משרד החינוך.</p>
   </section>
   </div>

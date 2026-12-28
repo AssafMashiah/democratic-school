@@ -97,7 +97,7 @@ console.log("Security checks passed");
     assert.match(policy, /googletagmanager/);
     assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/);
   }
-  for (const path of ["/interest", "/parents", "/events/2026-12-27", "/admin"]) {
+  for (const path of ["/interest", "/parents", "/events/2026-12-27?view=summary", "/admin"]) {
     const { html, policy } = await load(path, tagged);
     assert.doesNotMatch(html, /google-tag/, path);
     assert.doesNotMatch(policy, /google/, path);

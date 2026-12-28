@@ -521,3 +521,12 @@ textarea { display:block; width:100%; min-height:7rem; margin-top:.25rem; paddin
 @media(max-width:600px) {
  .event-hero .actions > * , .event-hero .secondary a, .event-page .event-card a.secondary { width:100% }
 }
+
+.event-tabs { display:flex; width:fit-content; max-width:100%; margin:0 auto 1rem; padding:.25rem; border-radius:2rem; background:#e6efdf }
+.event-tabs > * { display:grid; place-items:center; min-height:44px; padding:.5rem clamp(.75rem,4vw,1.5rem); border-radius:2rem; color:var(--green); font-weight:700; text-decoration:none }
+.event-tabs [aria-current] { background:var(--green); color:white }
+.event-tabs a:hover { text-decoration:underline }
+.event-tabs span { color:#536457 }
+.event-hero .recap-text { white-space:pre-line; margin-bottom:1.25rem }
+.button.pdf-button { background:var(--green); color:white; border-color:white }
+.button.pdf-button:hover { background:#15372e }

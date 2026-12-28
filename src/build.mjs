@@ -30,14 +30,17 @@ for (const [route, source] of Object.entries(assets)) {
     .replace(/<img[^>]* src="\/images\/([\w-]+)\.webp" width="(\d+)"[^>]* sizes=[^>]*>/g, withSmallerCopies);
 }
 // Build the local Slidev app and include only its browser assets.
-execFileSync("../node_modules/.bin/slidev", ["build", "--base", "/deck/"], {
-  cwd: new URL("../deck/", import.meta.url), stdio: "inherit",
-});
-const output = new URL("../deck/dist/", import.meta.url);
-for (const name of await readdir(output, { recursive: true })) {
-  if (name !== "index.html" && !/\.(css|js|webp)$/.test(name)) continue;
-  const content = await readFile(new URL(name, output));
-  assets[name === "index.html" ? "/deck/" : "/deck/" + name] =
-    content.toString(name.endsWith(".webp") ? "base64" : "utf8");
+for (const [entry, base] of [["slides.md", "/deck/"], ["meeting.md", "/deck/meeting/"]]) {
+  execFileSync("../node_modules/.bin/slidev", ["build", entry, "--base", base], {
+    cwd: new URL("../deck/", import.meta.url), stdio: "inherit",
+  });
+  const output = new URL("../deck/dist/", import.meta.url);
+  for (const name of await readdir(output, { recursive: true })) {
+    if (name !== "index.html" && !/\.(css|js|webp)$/.test(name)) continue;
+    if (entry === "meeting.md" && name.endsWith(".webp")) continue; // Served from static/deck/meeting/.
+    const content = await readFile(new URL(name, output));
+    assets[name === "index.html" ? base : base + name] =
+      content.toString(name.endsWith(".webp") ? "base64" : "utf8");
+  }
 }
 await writeFile(new URL("./assets.mjs", import.meta.url), "export const versions = " + JSON.stringify(versions) + ";\nexport default " + JSON.stringify(assets) + ";\n");

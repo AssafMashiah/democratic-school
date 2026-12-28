@@ -1,11 +1,11 @@
-import { community, renderCommunity } from "./community.mjs";
+import { community, isOver, renderCommunity } from "./community.mjs";
 import { committees } from "./committees.mjs";
-import { findEvent, loadEvents, register, registrationForm } from "./events.mjs";
+import { findEvent, loadEvents, recapOf, register, registrationForm, validMaterial } from "./events.mjs";
 import { serveImage, withBackground } from "./event-images.mjs";
 import { handleAdmin, isAdminRoute } from "./admin.mjs";
 import { handleMcp } from "./mcp.mjs";
 import { discovery, registerApp, token } from "./mcp-auth.mjs";
-import { countCompleted, countOpened } from "./measure.mjs";
+import { countCompleted, countOpened, isLabel } from "./measure.mjs";
 import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
 import { templateCard } from "./template-card.mjs";
@@ -176,6 +176,16 @@ async function submit(request, url, env) {
   }
 }
 
+function eventButtons(recap, past, summary, route, whatsapp) {
+  const watch = validMaterial(recap.watch);
+  const pdf = validMaterial(recap.pdf);
+  if (summary) return (watch ? `<a class="button" data-presentation="watch" href="${escapeHtml(recap.watch)}">לצפייה במצגת</a>` : "") +
+    (pdf ? `<a class="button pdf-button" data-presentation="pdf" href="${escapeHtml(recap.pdf)}" download>להורדת PDF</a>` : "");
+  if (past) return `<a class="button" href="?view=summary">לסיכום המפגש${watch || pdf ? " ולמצגת" : ""}</a>`;
+  return (route === "/events/2026-12-27" ? '<a class="button" href="/interest">להבעת עניין בחטיבה</a>' : "") +
+    '<span class="secondary">' + whatsapp + '</span>';
+}
+
 export default {
   async fetch(request, env, context) {
     const url = new URL(request.url);
@@ -200,7 +210,7 @@ export default {
     if (connecting) return connecting;
     if (route.startsWith("/deck/") && Object.hasOwn(assets, route) && !route.endsWith(".webp")) {
       const body = request.method === "HEAD" ? null : assets[route];
-      if (route === "/deck/") {
+      if (route === "/deck/" || route === "/deck/meeting/") {
         return respond(body, "text/html", 200, {
           "x-frame-options": "SAMEORIGIN",
           "x-robots-tag": "noindex",
@@ -232,14 +242,45 @@ export default {
     if (route.startsWith("/events/")) {
       event = await findEvent(env, route);
       if (!event) return notFound();
-      if (event.url !== route) return respond(null, "text/plain", 302, { ...headers, location: event.url });
       if (!Object.hasOwn(types, route)) page = "/event-template";
     }
-    const registration = event ? registrationForm(event, accepting, controller, accepting ? escapeHtml(env.SCHOOL_CONTACT) : "") : "";
+    const now = Date.now();
+    const past = event && isOver(event, now);
+    const view = url.searchParams.get("view");
+    const summary = past && view !== "event";
+    if (event && (event.url !== route || (summary && view !== "summary"))) {
+      const query = new URLSearchParams();
+      if (summary) query.set("view", "summary");
+      else if (view === "event") query.set("view", "event");
+      const label = url.searchParams.get("utm_source")?.toLowerCase();
+      if (label && isLabel(label)) query.set("utm_source", label);
+      return respond(null, "text/plain", 302, {
+        ...headers, location: event.url + (query.size ? "?" + query : ""), "cache-control": "no-store",
+      });
+    }
+    const recap = event && recapOf(event);
+    if (summary) {
+      page = "/event-template";
+      event = { ...event, title: recap.title || "סיכום המפגש · " + event.title, note: recap.intro || "",
+        questions: recap.questions?.length ? recap.questions : event.questions, url: event.url + "?view=summary" };
+    }
+    const registration = event && !summary ? registrationForm(event, accepting, controller, accepting ? escapeHtml(env.SCHOOL_CONTACT) : "") : "";
     const isPage = page === "/event-template" || types[route] === "text/html";
+    const content = isPage ? renderCommunity(escapeHtml, { ...community, events: event ? [event] : listed ?? community.events }, now, event, origin) : {};
     const replacements = {
-      ...(isPage ? renderCommunity(escapeHtml, { ...community, events: event ? [event] : listed ?? community.events }, Date.now(), event, origin) : {}),
-      ...(event ? { REGISTRATION: registration, EVENT_JOIN: registration.includes('id="event-form"') ? '<a class="button" href="#event-form">להרשמה למפגש ↓</a>' : "" } : {}),
+      ...content,
+      ...(event ? {
+        EVENT_TABS: `<nav class="event-tabs" aria-label="תצוגת המפגש">
+          <a href="?view=event"${summary ? "" : ' aria-current="page"'}>פרטי המפגש</a>
+          ${past ? `<a href="?view=summary"${summary ? ' aria-current="page"' : ""}>סיכום המפגש</a>` : '<span aria-disabled="true">סיכום המפגש</span>'}
+        </nav>`,
+        EVENT_HEADING: content.EVENT_TITLE,
+        EVENT_INTRO: summary && recap.intro ? '<p class="recap-text">' + escapeHtml(recap.intro) + '</p>' : "",
+        EVENT_BUTTONS: eventButtons(recap, past, summary, route, content.WHATSAPP),
+        EVENT_SLIDES: past ? "" : '<p><a href="/slides">לצפייה במצגת החטיבה</a></p>',
+        ...(summary ? { EVENT_NOTE: "" } : {}),
+        REGISTRATION: registration,
+        EVENT_JOIN: registration.includes('id="event-form"') ? '<a class="button" href="#event-form">להרשמה למפגש</a>' : "" } : {}),
       COMMITTEES: route === "/parents" ? committees.map(([id, name, description]) =>
         '<label><input type="checkbox" name="committee" value="' + escapeHtml(id) +
         '"><span><strong>' + escapeHtml(name) + '</strong>' + escapeHtml(description) + '</span></label>').join("") : "",
