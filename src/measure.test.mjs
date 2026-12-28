@@ -38,7 +38,7 @@ const person = { "Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate" };
 const label = "meeting-2026-12-27";
 
 // Opening a form is counted once, with its label. This address is printed on slides, so it must keep working.
-for (const path of ["/interest", "/parents", "/events/2099-01-12", "/events/2026-12-27"]) {
+for (const path of ["/interest", "/parents", "/teachers", "/events/2099-01-12", "/events/2026-12-27"]) {
   const response = await visit(`${path}?${path === "/events/2026-12-27" ? "view=event&" : ""}utm_source=${label}&email=a@example.org`, { headers: { ...person, "CF-Connecting-IP": "192.0.2.1", "User-Agent": "Phone" } });
   assert.equal(response.status, 200, path);
   assert.equal(sent.length, 1, path);
@@ -66,11 +66,11 @@ for (const [path, options] of [["/interest", {}], ["/interest", { method: "HEAD"
 }
 
 // A saved form is counted with the label of its page, and nothing that the family wrote is sent.
-const family = { parent: "Secret", email: "secret@example.org", phone: "0500000001", student: "Secret", grade: "ז׳", city: "Secret", street: "Secret",
+const family = { parent: "Secret", name: "Secret", school: "any", subjects: "Secret", about: "Secret", email: "secret@example.org", phone: "0500000001", student: "Secret", grade: "ז׳", city: "Secret", street: "Secret",
   house: "1", parent_id: "123456789", event: "2", guests: "1", consent: "yes" };
 const submit = (api, page, body = family, headers = {}) => visit(api, { method: "POST", body: new URLSearchParams(body),
   headers: { Origin: origin, Referer: `${origin}${page}?utm_source=${label}`, ...headers } });
-for (const [api, page] of [["/api/interest", "/interest"], ["/api/parents", "/parents"], ["/api/event-registration", "/events/2099-01-12"]]) {
+for (const [api, page] of [["/api/interest", "/interest"], ["/api/parents", "/parents"], ["/api/teachers", "/teachers"], ["/api/event-registration", "/events/2099-01-12"]]) {
   assert.equal((await submit(api, page)).status, 200, api);
   assert.deepEqual(sent.map(({ event, properties }) => [event, properties.$pathname, properties.utm_source]), [["form_completed", page, label]]);
   assert.doesNotMatch(JSON.stringify(sent), /secret|0500000001|123456789/i);

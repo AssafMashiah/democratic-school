@@ -21,6 +21,7 @@ async function forms(env) {
   return [
     { id: "interest", name: "טופס הבעת עניין", path: "/interest" },
     { id: "parents", name: "קבוצת ההורים", path: "/parents" },
+    { id: "teachers", name: "הצטרפות לצוות", path: "/teachers" },
     ...events.map(event => ({ id: "event-" + event.id, name: "מפגש: " + event.title, path: event.url, note: eventNote(event) })),
   ];
 }

@@ -57,7 +57,7 @@ assert.equal(db.prepare("SELECT parent FROM parent_group").get().parent, "x'); D
 assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE name='interest'").get());
 
 // No endpoint reads back or exports submissions.
-for (const path of ["/api/interest", "/api/parents", "/api/export", "/admin", "/.env", "/wrangler.jsonc"]) {
+for (const path of ["/api/interest", "/api/parents", "/api/teachers", "/api/export", "/admin", "/.env", "/wrangler.jsonc"]) {
   const res = await worker.fetch(new Request(origin + path), env);
   assert.ok(res.status >= 400, `${path} must not be readable`);
 }
@@ -68,7 +68,7 @@ assert.deepEqual(await streets.json(), { streets: [] });
 
 // Analytics stays off the interest form and the admin, and loads no third-party script.
 for (const [path, counted] of [["/", true], ["/pedagogy", true], ["/slides", true], ["/parents", true], ["/faculty", true],
-  ["/calendar", true], ["/thanks", true], ["/interest", false], ["/admin", false]]) {
+  ["/calendar", true], ["/thanks", true], ["/interest", false], ["/teachers", false], ["/admin", false]]) {
   const page = await (await worker.fetch(new Request(origin + path), env)).text();
   assert.equal(page.includes("/analytics.js"), counted, `analytics on ${path}`);
   assert.doesNotMatch(page, /<script[^>]+src="(?!\/(?!\/))/, `third-party script on ${path}`);
@@ -97,7 +97,7 @@ console.log("Security checks passed");
     assert.match(policy, /googletagmanager/);
     assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/);
   }
-  for (const path of ["/interest", "/parents", "/events/2026-12-27?view=summary", "/admin"]) {
+  for (const path of ["/interest", "/parents", "/teachers", "/events/2026-12-27?view=summary", "/admin"]) {
     const { html, policy } = await load(path, tagged);
     assert.doesNotMatch(html, /google-tag/, path);
     assert.doesNotMatch(policy, /google/, path);

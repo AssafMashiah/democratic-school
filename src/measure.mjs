@@ -3,7 +3,7 @@
 // utm_source label are sent. Never pass anything from the form, the visitor's address or browser, or an id that links
 // one count to another.
 const hosts = ["hertzel.co.il", "www.hertzel.co.il", "school.buildingis.art"];
-const formPage = /^\/(?:interest|parents|events\/[0-9-]{1,20})$/;
+const formPage = /^\/(?:interest|parents|teachers|events\/[0-9-]{1,20})$/;
 
 // The same rule as in public/analytics.js, so that a label works on every page. Emails, phones and free text do not fit.
 export const isLabel = value => /^[a-z][a-z0-9_-]{0,39}$/.test(value);

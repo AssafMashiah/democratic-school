@@ -626,6 +626,7 @@ textarea { display:block; width:100%; min-height:7rem; margin-top:.25rem; paddin
 }
 
 /* The switch between the team of the חטיבה (blue) and of the יסודי (green), and the colours of the page below it. */
+.join-team { margin-top:2rem; text-align:center }
 .team-switch { display:flex; width:fit-content; margin:0 auto 1.75rem; padding:.3rem; gap:.25rem; border-radius:99px; background:var(--part-tint) }
 .team-switch a { display:grid; place-items:center; min-width:7.5rem; min-height:46px; padding-inline:1.25rem; border-radius:99px; color:var(--green); font-size:1.1rem; font-weight:700; text-decoration:none }
 .team-switch a:hover { background:#fff }
