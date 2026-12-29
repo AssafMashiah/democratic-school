@@ -67,7 +67,7 @@ const streets = await worker.fetch(new Request(origin + "/api/streets?city=" + e
 assert.deepEqual(await streets.json(), { streets: [] });
 
 // Analytics stays off the interest form and the admin, and loads no third-party script.
-for (const [path, counted] of [["/", true], ["/pedagogy", true], ["/slides", true], ["/parents", true], ["/faculty", true],
+for (const [path, counted] of [["/", true], ["/pedagogy", true], ["/slides", true], ["/community", true], ["/faculty", true],
   ["/calendar", true], ["/thanks", true], ["/interest", false], ["/teachers", false], ["/admin", false]]) {
   const page = await (await worker.fetch(new Request(origin + path), env)).text();
   assert.equal(page.includes("/analytics.js"), counted, `analytics on ${path}`);
@@ -97,7 +97,7 @@ console.log("Security checks passed");
     assert.match(policy, /googletagmanager/);
     assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/);
   }
-  for (const path of ["/interest", "/parents", "/teachers", "/faculty", "/events/2026-12-27?view=summary", "/admin"]) {
+  for (const path of ["/interest", "/community", "/teachers", "/faculty", "/events/2026-12-27?view=summary", "/admin"]) {
     const { html, policy } = await load(path, tagged);
     assert.doesNotMatch(html, /google-tag/, path);
     assert.doesNotMatch(policy, /google/, path);

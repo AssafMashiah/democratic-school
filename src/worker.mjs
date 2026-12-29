@@ -12,7 +12,8 @@ import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
 import { applyTeacher, teacherForm } from "./teachers.mjs";
 import { withLinks } from "./rich-text.mjs";
-import { facultyTeam, fill, menuPages, pageLinks, pagePath, servePage } from "./pages.mjs";
+import { teamPage } from "./team.mjs";
+import { communityPage, fill, menuPages, pageLinks, pagePath, servePage } from "./pages.mjs";
 import assets, { versions } from "./assets.mjs";
 
 const dataset = "9ad3862c-8391-4b2f-84a4-2d4c68625f4b";
@@ -25,7 +26,8 @@ const types = {
   "/menu.js": "text/javascript",
   "/admin.js": "text/javascript",
   "/admin.css": "text/css",
-  "/parents": "text/html",
+  "/community": "text/html",
+  "/team.js": "text/javascript",
   "/faculty": "text/html",
   "/teachers": "text/html",
   "/calendar": "text/html",
@@ -50,6 +52,13 @@ const types = {
 
 // Images moved from the Worker to static/images/. Shared links and older pages still ask for these addresses.
 const movedImages = /^\/(?:presentation|sapling|families|lab|mentor|neighbors|meadow|school-garden|school-round-table|learning-icons|og-school)\.(?:webp|jpg)$/;
+
+// Pages that joined another page. Their addresses are shared and printed, so they keep leading to the same content.
+const movedPages = {
+  "/parents": ["/community", "#join"],
+  "/school/community": ["/community"], "/community.html": ["/community"],
+  "/school/team": ["/faculty", "#pre"], "/team.html": ["/faculty", "#pre"],
+};
 
 function identity(value) {
   return text(value).toLowerCase().replace(/[\p{P}\p{M}\s]/gu, "");
@@ -247,7 +256,12 @@ export default {
     }
     const notFound = async () => respond(request.method === "HEAD" ? null
       : fill(assets["/not-found"], pageLinks(await menuPages(env), route)), "text/html", 404, headers);
-    const schoolPage = await servePage(request, env, route, { origin, live, headers, accepting });
+    const moved = route.replace(/\/$/, "");
+    if (Object.hasOwn(movedPages, moved)) {
+      const [page, hash = ""] = movedPages[moved];
+      return respond(null, "text/plain", 301, { ...headers, location: page + url.search + hash, "cache-control": "public, max-age=300" });
+    }
+    const schoolPage = await servePage(request, env, route, { origin, live, headers });
     if (schoolPage) return schoolPage;
     const brochurePage = route.match(brochureRoute)?.[1];
     if (brochurePage) {
@@ -293,9 +307,11 @@ export default {
     const isPage = page === "/event-template" || types[route] === "text/html";
     const content = isPage ? renderCommunity(escapeHtml, { ...community, whatsapp: event?.whatsapp || community.whatsapp, events: event ? [event] : listed ?? community.events, recaps: listed && recapsOf(listed, now) }, now, event, origin) : {};
     const pages = isPage || route === "/sitemap.xml" ? await menuPages(env) : [];
+    const team = route === "/faculty" ? await teamPage(env, pages) : undefined;
     const replacements = {
       ...pageLinks(pages, route),
-      ...(route === "/faculty" ? await facultyTeam(env, pages) : {}),
+      ...team,
+      ...(route === "/community" ? await communityPage(env, pages) : {}),
       ...content,
       ...(event ? {
         EVENT_TABS: `<nav class="event-tabs" aria-label="תצוגת המפגש">
@@ -311,10 +327,10 @@ export default {
         REGISTRATION: registration,
         EVENT_JOIN: registration.includes('id="event-form"') ? '<a class="button" href="#event-form">להרשמה למפגש</a>' : "" } : {}),
       CALENDAR: route === "/calendar" ? calendarPage({ events: listed, url, origin, now, content }) : "",
-      COMMITTEES: route === "/parents" ? committees.map(([id, name, description]) =>
+      COMMITTEES: route === "/community" ? committees.map(([id, name, description]) =>
         '<label><input type="checkbox" name="committee" value="' + escapeHtml(id) +
         '"><span><strong>' + escapeHtml(name) + '</strong>' + escapeHtml(description) + '</span></label>').join("") : "",
-      TEACHER_FORM: route === "/teachers" ? teacherForm(accepting) : route === "/faculty" ? teacherForm(accepting, "middle") : "",
+      TEACHER_FORM: route === "/teachers" ? teacherForm(accepting) : team ? teacherForm(accepting, team.shown) : "",
       ORIGIN: escapeHtml(origin),
       ROBOTS: live ? "index, follow" : "noindex, nofollow",
       PREVIEW_HIDDEN: accepting ? "hidden" : "",
@@ -333,12 +349,12 @@ export default {
     }
     if (route === "/sitemap.xml" && live) {
       const sitemap = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + escapeHtml(origin) + '/</loc></url><url><loc>' + escapeHtml(origin) + '/pedagogy</loc></url>' +
-        ["/slides", "/parents", "/calendar", "/faculty", "/teachers", ...listed.map(e => escapeHtml(e.url)), ...pages.map(e => pagePath(e.slug))].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
+        ["/slides", "/community", "/calendar", "/faculty", "/teachers", ...listed.map(e => escapeHtml(e.url)), ...pages.map(e => pagePath(e.slug)).filter(path => path !== "/community")].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
       return respond(request.method === "HEAD" ? null : sitemap, "application/xml", 200);
     }
     if (!event && !Object.hasOwn(types, route)) return notFound();
     // A recap has no form, so reading it is not counted.
-    if ((event && !summary) || ["/interest", "/parents", "/teachers"].includes(route)) countOpened(request, url, context);
+    if ((event && !summary) || ["/interest", "/community", "/teachers"].includes(route)) countOpened(request, url, context);
     const source = fill(withBackground(assets[page], event), replacements);
     const tag = googleTag(route, env, versions["/google-tag.js"]);
     if (tag) Object.assign(headers, tag.headers);
