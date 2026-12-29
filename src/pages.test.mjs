@@ -44,7 +44,7 @@ assert.equal((await post("/admin/pages", { title: "x", menu: "x", slug: "x" }, {
 // On: every page of the earlier site opens, with its photos, and the earlier addresses lead to it.
 const pages = db.prepare("SELECT slug, menu FROM pages ORDER BY position").all();
 assert.equal(pages.length, 8);
-for (const { slug } of pages) {
+for (const { slug } of pages.filter(({ slug }) => !["team", "community"].includes(slug))) {
   const path = slug ? "/school/" + slug : "/school";
   const response = await get(path);
   assert.equal(response.status, 200, path);
@@ -52,7 +52,10 @@ for (const { slug } of pages) {
   assert.doesNotMatch(body, /\{\{[A-Z_]+\}\}|ליבה|wixstatic|\]\(/, path);
   for (const tag of ["<title>", 'name="description"', 'property="og:title"', 'property="og:description"', 'property="og:url"']) assert.ok(body.includes(tag), path + tag);
   for (const [, file] of body.matchAll(/src="\/images\/([^"]+)"/g)) assert.ok(existsSync("static/images/" + file), file);
-  for (const [, to] of body.matchAll(/href="(\/school[^"?.#]*)"/g)) assert.equal((await get(to)).status, 200, to);
+  for (const [, to] of body.matchAll(/href="(\/school[^"?.#]*)"/g)) assert.equal((await get(to)).status, to === "/school/community" ? 301 : 200, to);
+  // No menu of their own: the footer leads to all of them, and not to the two that joined other pages.
+  assert.doesNotMatch(body, /page-menu|\/school\/team|href="\/community">הקהילה הדמוקרטית/, path);
+  assert.ok(body.slice(body.indexOf("footer-school")).includes('href="/school/faq"'), path);
   assert.equal((await get(`/${slug || "index"}.html`)).headers.get("location"), path);
 }
 assert.equal((await get("/school/day/")).headers.get("location"), "/school/day");
@@ -63,27 +66,34 @@ assert.match(home, /footer-school/);
 assert.match(await html("/missing"), /href="\/school"/);
 assert.match(await html("/sitemap.xml"), /\/school\/day</);
 
-// The two team pages lead to each other, and nothing shows when one of them is missing.
-for (const [path, part] of [["/faculty", "middle"], ["/school/team", "elementary"]]) {
-  const team = await html(path);
-  assert.match(team, new RegExp(`team-switch ${part}"`));
-  assert.ok(team.includes(`<a href="${path}" aria-current="page">`));
-  assert.match(team, /<h3>ארי נירון<\/h3>/);
-  assert.ok(team.indexOf(">חטיבה</a>") < team.indexOf(">יסודי</a>"));
-}
+// One team page: everybody is in it once, marked with the part of the switch that shows them.
+const faculty = await html("/faculty");
+assert.match(faculty, /<a id="middle" href="#middle">חטיבה<\/a><a id="pre" href="#pre">יסודי<\/a>/);
+assert.match(faculty, /<article data-part="both"><img[^>]+><h3>ארי נירון<\/h3><p>מנהל בית הספר<\/p>/);
+assert.match(faculty, /<script src="\/team\.js\?v=\w+"><\/script>/);
+assert.equal(faculty.split('id="teachers-form"').length, 2);
+for (const part of ["middle", "elementary"]) assert.match(faculty, new RegExp(`<span data-part="${part}">רוצים ללמד`));
 assert.doesNotMatch(await html("/school/day"), /team-switch|TEAM_SWITCH|teachers-form|TEACHER_FORM/);
-// Each side has the form for teachers, set to its own part of the school.
-for (const [path, part] of [["/faculty", "middle"], ["/school/team", "elementary"]]) {
-  const page = await html(path);
-  assert.equal(page.split('id="teachers-form"').length, 2, path);
-  assert.ok(page.includes(`<input type="hidden" name="school" value="${part}">`), path);
-  assert.doesNotMatch(page, /<select name="school"/, path);
-}
-assert.match(await html("/teachers"), /<select name="school" required>/);
-db.exec("UPDATE pages SET published = 0 WHERE slug = 'team'");
-assert.doesNotMatch(await html("/faculty"), /team-switch|TEAM|ארי נירון/);
-assert.match(await html("/faculty"), /הרכב הצוות עדיין לא נקבע/);
-db.exec("UPDATE pages SET published = 1 WHERE slug = 'team'");
+// While the pages of the יסודי are off, only the team of the חטיבה shows.
+db.exec("INSERT INTO team_members (name, part, published) VALUES ('Pre', 'elementary', 1), ('Hidden', 'both', 0)");
+assert.match(await html("/faculty"), /<article data-part="elementary"><h3>Pre<\/h3><\/article>/);
+assert.doesNotMatch(await html("/faculty"), /Hidden/);
+assert.doesNotMatch(await html("/faculty", "", blind), /<h3>Pre|data-part="elementary"/);
+assert.match(await html("/faculty", "", blind), /ארי נירון/);
+db.exec("DELETE FROM team_members WHERE name IN ('Pre', 'Hidden')");
+// Before the migration has run the page works without the people.
+const early = { ...env, DB: { ...env.DB, prepare: sql => { if (/team_members/.test(sql)) throw new Error("no such table: team_members"); return statement(sql); } } };
+assert.match(await html("/faculty", "", early), /הרכב הצוות עדיין לא נקבע/);
+
+// The community page: the text from the admin, then the form for parents, which stays when the text is a draft.
+const community = await html("/community");
+assert.ok(community.indexOf("שלושה שותפים, קהילה אחת") < community.indexOf("החוקה שלנו") && community.indexOf("החוקה שלנו") < community.indexOf('id="parents-form"'));
+assert.equal(community.split("<h1").length, 2);
+db.exec("UPDATE pages SET published = 0 WHERE slug = 'community'");
+assert.doesNotMatch(await html("/community"), /שלושה שותפים|\{\{/);
+assert.match(await html("/community"), /<h1>הקהילה<\/h1>[^]*id="parents-form"/);
+db.exec("UPDATE pages SET published = 1 WHERE slug = 'community'");
+assert.equal((await html("/sitemap.xml")).split("/community<").length, 2);
 
 // A database without the table leaves the rest of the site working.
 const old = { ...env, DB: { ...env.DB, prepare: sql => { if (/\bpages\b/.test(sql)) throw new Error("no such table: pages"); return statement(sql); } } };
@@ -152,6 +162,48 @@ assert.equal((await post("/admin/pages/9/delete", {})).status, 400);
 await post("/admin/pages/9/delete", { confirm: "yes" });
 assert.equal((await get("/school/new-page")).status, 404);
 assert.equal((await get(url)).status, 404);
+// The community page keeps its address, and the earlier team page is no longer in the admin.
+const [{ id: communityId }, { id: teamId }] = ["community", "team"].map(slug => db.prepare("SELECT id FROM pages WHERE slug = ?").get(slug));
+await post(`/admin/pages/${communityId}`, { title: "כותרת חדשה", menu: "הקהילה", slug: "moved", intro: "", images: "", published: "1" });
+assert.match(await html("/community"), /<h1>כותרת חדשה<\/h1>/);
+assert.equal((await get(`/admin/pages/${teamId}`, "good")).status, 404);
+assert.doesNotMatch(await html("/admin/pages", "good"), /school\/team/);
+
+// The team in the admin: only an admin, only from the site, and what is wrong comes back.
+for (const path of ["/admin/team", "/admin/team/new", "/admin/team/1"]) {
+  assert.equal((await get(path)).status, 401);
+  assert.equal((await get(path, "stranger")).status, 403);
+  assert.equal((await get(path, "good")).status, 200, path);
+}
+const photo = (await (await post("/admin/team/images", png, { type: "image/png" })).json()).url;
+const person = { name: "נועה <b>", role: "מורה", about: "שורה\n[רע](javascript:alert(1))", part: "elementary", images: photo + " | נועה", published: "1" };
+assert.equal((await post("/admin/team", person, { name: "stranger" })).status, 403);
+assert.equal((await post("/admin/team", person, { from: "https://evil.example" })).status, 403);
+for (const wrong of [{ name: "" }, { part: "" }, { part: "other" }, { role: "x".repeat(121) }, { about: "x".repeat(601) }, { images: "https://evil.example/a.jpg" }]) {
+  const answer = await post("/admin/team", { ...person, ...wrong });
+  assert.equal(answer.status, 400, JSON.stringify(wrong).slice(0, 60));
+  assert.match(await answer.text(), /role="alert"/);
+}
+const member = (await post("/admin/team", person)).headers.get("location").split("?")[0];
+assert.match(member, /^\/admin\/team\/\d+$/);
+const withPerson = await html("/faculty");
+assert.ok(withPerson.includes(`<article data-part="elementary"><img src="${photo}" alt="נועה"`));
+assert.match(withPerson, /<h3>נועה &lt;b&gt;<\/h3><p>מורה<\/p>/);
+assert.doesNotMatch(withPerson, /href="javascript/);
+await post(member + "/move", { step: "-1" });
+assert.deepEqual(db.prepare("SELECT name FROM team_members ORDER BY position").all().map(row => row.name), ["נועה <b>", "ארי נירון"]);
+// A photo that a page shows too stays until neither shows it.
+await post(`/admin/pages/${communityId}`, { title: "כותרת", menu: "הקהילה", images: photo + " | x", published: "1" });
+await post(member, { ...person, images: "", published: "" });
+assert.doesNotMatch(await html("/faculty"), /נועה/);
+assert.equal((await get(photo)).status, 200);
+await post(member, person);
+await post(`/admin/pages/${communityId}`, { title: "כותרת", menu: "הקהילה", images: "", published: "1" });
+assert.equal((await get(photo)).status, 200);
+assert.equal((await post(member + "/delete", {})).status, 400);
+await post(member + "/delete", { confirm: "yes" });
+assert.equal((await get(photo)).status, 404);
+assert.equal((await get(member, "good")).status, 404);
 assert.deepEqual(db.prepare("SELECT DISTINCT action FROM admin_audit ORDER BY action").all().map(row => row.action),
-  ["page.create", "page.delete", "page.image", "page.move", "page.update"]);
+  ["page.create", "page.delete", "page.image", "page.move", "page.update", "team.create", "team.delete", "team.image", "team.move", "team.update"]);
 console.log("Page checks passed");

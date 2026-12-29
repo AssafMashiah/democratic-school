@@ -17,7 +17,7 @@ const env = {
     batch: statements => statements.map(s=>s.run())
   }
 };
-for (const path of ['/', '/parents','/teachers','/faculty','/calendar','/interest','/sitemap.xml','/llms.txt']) {
+for (const path of ['/', '/community','/teachers','/faculty','/calendar','/interest','/sitemap.xml','/llms.txt']) {
   const res = await worker.fetch(new Request(origin+path), env);
   assert.equal(res.status,200);
   assert.doesNotMatch(await res.text(), /{{[A-Z_]+}}/);
@@ -148,7 +148,7 @@ for (const path of ['/slides']) {
 }
 
 // Every page names the site icons, and the icon files exist in static/.
-for (const path of ['/','/pedagogy','/interest','/thanks','/parents','/teachers','/faculty','/calendar','/slides','/events/2026-12-27?view=summary','/deck/','/admin']) {
+for (const path of ['/','/pedagogy','/interest','/thanks','/community','/teachers','/faculty','/calendar','/slides','/events/2026-12-27?view=summary','/deck/','/admin']) {
   const page = await (await worker.fetch(new Request(origin+path),env)).text();
   const icons = [...page.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)].map(match=>match[1]);
   assert.ok(icons.includes('/favicon.ico'),path);
@@ -183,7 +183,7 @@ assert.equal(planned, '<p>Come<br>early</p><ol class="schedule"><li><time>20:00<
 assert.equal(withoutLinks('Join: https://a.example/b.'), 'Join: .');
 
 // Every page has a title and a description for search and sharing, and every image it names is in static/.
-const pages = ['/','/pedagogy','/interest','/parents','/teachers','/faculty','/calendar','/slides','/events/2026-12-27?view=summary'];
+const pages = ['/','/pedagogy','/interest','/community','/teachers','/faculty','/calendar','/slides','/events/2026-12-27?view=summary'];
 const live = path => worker.fetch(new Request(origin+path),env);
 for (const path of pages) {
   const page = await (await live(path)).text();
@@ -217,6 +217,13 @@ const goesTo = async (address, status, location) => {
 };
 await goesTo('http://example.org/interest?a=1', 301, 'https://example.org/interest?a=1');
 await goesTo(origin+'/calendar/', 301, '/calendar');
+// The parents' page and the two pages that joined others keep their addresses, with the label of a printed code.
+await goesTo(origin+'/parents', 301, '/community#join');
+await goesTo(origin+'/parents/?utm_source=qr', 301, '/community?utm_source=qr#join');
+await goesTo(origin+'/school/community', 301, '/community');
+await goesTo(origin+'/community.html', 301, '/community');
+await goesTo(origin+'/school/team?utm_source=qr', 301, '/faculty?utm_source=qr#pre');
+await goesTo(origin+'/team.html', 301, '/faculty#pre');
 await goesTo(origin+'/meadow.webp', 301, '/images/meadow.webp');
 await goesTo(origin+'//example.com/', 404, null);
 const missing = await live('/missing');
@@ -224,7 +231,7 @@ assert.equal(missing.status, 404);
 assert.match(await missing.text(), /<title>העמוד לא נמצא/);
 
 // The footer of every page links to all inner pages, and the word the school chose not to use stays out.
-const inner = ['/pedagogy','/faculty','/teachers','/parents','/calendar','/slides','/interest'];
+const inner = ['/pedagogy','/faculty','/teachers','/community','/calendar','/slides','/interest'];
 for (const path of [...pages,'/thanks','/missing']) {
   const page = await (await live(path)).text();
   const footer = page.slice(page.indexOf('<footer'), page.indexOf('</footer>'));

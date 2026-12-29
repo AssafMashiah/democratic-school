@@ -45,6 +45,10 @@ export const copyButton = (value, label) => `<button class="btn" type="button" d
 
 export const downloadLink = href => `<a class="btn" href="${href}">${icon("download")}הורדה (CSV)</a>`;
 
+// Moves a row of a list one step. `name` says which row, for screen readers.
+export const moveForm = (action, name, first, last) => `<form method="post" action="${action}">${[[-1, "למעלה", "up", first], [1, "למטה", "open", last]].map(([step, label, symbol, disabled]) =>
+  `<button class="btn ghost square" name="step" value="${step}" aria-label="${label}: ${name}" title="${label}"${disabled ? " disabled" : ""}>${icon(symbol)}</button>`).join("")}</form>`;
+
 // Deleting needs a ticked box.
 export const confirmForm = (action, question, button, style = "") => `<form class="confirm" method="post" action="${action}">
 <label><input type="checkbox" name="confirm" value="yes" required> ${question}</label><button class="btn small danger${style}">${button}</button></form>`;

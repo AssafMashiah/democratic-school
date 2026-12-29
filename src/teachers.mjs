@@ -1,5 +1,5 @@
-// The form for teachers who want to join the team. Each side of the team switch has it for its own grades:
-// /faculty (חטיבה) and /school/team (יסודי). /teachers has one for both, with a choice, to share as one link.
+// The form for teachers who want to join the team. /teachers has it alone, to share as one link. /faculty has it below
+// the team, where its heading and the chosen part of the school follow the team switch (public/team.js).
 import { escapeHtml, json, text } from "./http.mjs";
 
 // Saved with each form: which consent text the person agreed to. Raise it when that text changes.
@@ -9,13 +9,10 @@ export const schools = { middle: "חטיבה (ז׳–ט׳)", elementary: "יסו
 const headings = { middle: "רוצים ללמד בחטיבה?", elementary: "רוצים ללמד ביסודי?" };
 const notes = { middle: "לכיתות ז׳–ט׳. השאירו פרטים וניצור איתכם קשר. פתיחת החטיבה כפופה לאישור משרד החינוך.", elementary: "לכיתות א׳–ו׳. השאירו פרטים וניצור איתכם קשר." };
 
-// `school` sets the part of the school. Without it the teacher chooses.
-export function teacherForm(accepting, school = "") {
-  const heading = headings[school] || "השארת פרטים";
-  const note = school ? `\n<p>${notes[school]}</p>` : "";
-  const choice = school ? `<input type="hidden" name="school" value="${school}">`
-    : `<label class="wide">איפה תרצו ללמד?<select name="school" required><option value="">בחירה</option>${
-      Object.entries(schools).map(([id, name]) => `<option value="${id}">${escapeHtml(name)}</option>`).join("")}</select></label>`;
+// `sides` are the parts of the school that the page shows: ["middle", "elementary"], or none on /teachers.
+export function teacherForm(accepting, sides = []) {
+  const heading = sides.map(side => `<span data-part="${side}">${headings[side]}</span>`).join(" ") || "השארת פרטים";
+  const note = sides.map(side => `\n<p data-part="${side}">${notes[side]}</p>`).join("");
   return `<form class="form-card" id="teachers-form" method="post" action="/api/teachers">
 <h2>${heading}</h2>${note}
 ${accepting ? "" : "<p>תצוגה מקדימה בלבד. השליחה אינה פעילה.</p>"}
@@ -24,7 +21,8 @@ ${accepting ? "" : "<p>תצוגה מקדימה בלבד. השליחה אינה �
 <strong class="wide">איך נוכל ליצור איתכם קשר? יש למלא לפחות אחד מהשדות.</strong>
 <label>טלפון<input type="tel" name="phone" dir="ltr" maxlength="24" autocomplete="tel"></label>
 <label>דוא״ל<input type="email" name="email" dir="ltr" maxlength="254" autocomplete="email"></label>
-${choice}
+<label class="wide">איפה תרצו ללמד?<select name="school" required><option value="">בחירה</option>${
+  Object.entries(schools).map(([id, name]) => `<option value="${id}">${escapeHtml(name)}</option>`).join("")}</select></label>
 <label class="wide">מה תרצו ללמד?<input name="subjects" maxlength="200" required></label>
 <label class="wide">כמה מילים עליכם ועל הניסיון שלכם (רשות)<textarea name="about" maxlength="1000" rows="4"></textarea></label></div>
 <label class="consent"><input type="checkbox" name="consent" value="yes" required><span>אני מסכים/ה שהנהגת ההורים תשמור את הפרטים שמילאתי ותפנה אליי בנוגע להצטרפות לצוות.</span></label>

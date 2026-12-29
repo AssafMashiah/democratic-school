@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>קהילת ההורים | חטיבה דמוקרטית בהרצליה</title>
-<meta name="description" content="הצטרפות להורים שפועלים לפתיחת חטיבה דמוקרטית לכיתות ז׳–ט׳ בהרצליה: ועדות, קבוצת עדכונים ויצירת קשר.">
+<title>הקהילה | בית החינוך הדמוקרטי בהרצליה</title>
+<meta name="description" content="הצוות, ההורים והילדים של בית החינוך הדמוקרטי בהרצליה, והצטרפות להורים שפועלים לפתיחת חטיבה דמוקרטית לכיתות ז׳–ט׳.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="he_IL">
-<meta property="og:title" content="קהילת ההורים | חטיבה דמוקרטית בהרצליה">
-<meta property="og:description" content="הצטרפות להורים שפועלים לפתיחת חטיבה דמוקרטית לכיתות ז׳–ט׳ בהרצליה: ועדות, קבוצת עדכונים ויצירת קשר.">
-<meta property="og:url" content="{{ORIGIN}}/parents">
+<meta property="og:title" content="הקהילה | בית החינוך הדמוקרטי בהרצליה">
+<meta property="og:description" content="הצוות, ההורים והילדים של בית החינוך הדמוקרטי בהרצליה, והצטרפות להורים שפועלים לפתיחת חטיבה דמוקרטית לכיתות ז׳–ט׳.">
+<meta property="og:url" content="{{ORIGIN}}/community">
 <meta property="og:site_name" content="בית החינוך הדמוקרטי ע״ש יאנוש קורצ׳אק, הרצליה">
 <meta property="og:image" content="{{ORIGIN}}/images/og-school.jpg">
 <meta property="og:image:type" content="image/jpeg">
@@ -18,19 +18,22 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="לוגו בית החינוך הדמוקרטי בהרצליה לצד תמונת גינה">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="{{ORIGIN}}/parents">
+<link rel="canonical" href="{{ORIGIN}}/community">
 <meta name="robots" content="{{ROBOTS}}">
 <link rel="stylesheet" href="/school-style-v15.css">
+<link rel="stylesheet" href="/school-pages.css">
 <script type="module" src="/analytics.js"></script>
-</head><body>
+</head><body class="school-page">
 <!--navigation-->
-<main class="shell community" id="main">
-<h1>קהילת ההורים</h1><div class="columns"><section><img class="scene" fetchpriority="high" src="/images/neighbors.webp" width="960" height="640" sizes="(min-width: 1144px) 540px, (min-width: 741px) 48vw, 94vw" alt=""><h2>אסף משיח</h2>
+<main id="main">
+{{COMMUNITY_TOP}}
+{{COMMUNITY_SECTIONS}}
+<div class="shell community" id="join"><h2 class="join-title">קהילת ההורים</h2><div class="columns"><section><img class="scene" loading="lazy" src="/images/neighbors.webp" width="960" height="640" sizes="(min-width: 1144px) 540px, (min-width: 741px) 48vw, 94vw" alt=""><h3>אסף משיח</h3>
 <p class="lead">אני פועל כהורה פרטי לקידום פתיחת החטיבה. רוצים לעזור בארגון מפגש, להפיץ את היוזמה או להציע רעיון?</p>
 <p>השאירו פרטים כדי להצטרף לקבוצת ההורים הפעילים. אצור איתכם קשר כדי לתאם את ההצטרפות ולעדכן מה עדיין חסר ואיפה אפשר לעזור.</p>
 <p>{{WHATSAPP}}</p><a href="/interest">לטופס הבעת עניין בחטיבה ←</a></section>
 <form class="form-card" id="parents-form" method="post" action="/api/parents">
-<h2>הצטרפות לקבוצה</h2>
+<h3>הצטרפות לקבוצה</h3>
 <fieldset class="committees">
   <legend>באילו ועדות תרצו לקחת חלק?</legend>
   <p>אפשר לבחור כמה ועדות או להשאיר את הבחירה להמשך.</p>
@@ -45,7 +48,7 @@
 <label class="consent"><input type="checkbox" name="consent" value="yes" required><span>אני מסכים/ה שאסף משיח ישמור את פרטיי ויפנה אליי לצורך הצטרפות לקבוצה ותיאום פעילות ההורים.</span></label>
 <p {{CONTACT_HIDDEN}}>לתיקון או למחיקת פרטים: <a href="mailto:{{CONTACT}}">{{CONTACT}}</a></p>
 <button class="button" {{SUBMIT_DISABLED}}>שליחת בקשה ←</button>
-<p id="form-result" role="status" tabindex="-1"></p></form></div>
+<p id="form-result" role="status" tabindex="-1"></p></form></div></div>
 <script type="module" src="/interest-form-v4.js"></script>
 </main>
 <!--footer-->
