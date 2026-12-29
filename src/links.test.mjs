@@ -37,7 +37,7 @@ for (const path of ["/admin/links", "/admin/links/qr.png"]) assert.equal((await 
 const page = async query => (await visit("/admin/links" + query, { headers: admin })).text();
 const first = await page("");
 assert.match(first, /data-copy="https:\/\/hertzel\.co\.il\/interest\?utm_source=qr"/);
-for (const id of ["interest", "parents", "event-1", "event-2", "event-3"]) assert.ok(first.includes(`<option value="${id}"`), id);
+for (const id of ["interest", "parents", "teachers", "event-1", "event-2", "event-3"]) assert.ok(first.includes(`<option value="${id}"`), id);
 assert.doesNotMatch(first, /event-4|<b>/, "no past events, and titles are escaped");
 assert.match(await page("?form=event-1&label=" + label), new RegExp(`/events/2026-12-27\\?utm_source=${label}"`));
 assert.match(await page("?form=event-2&label=Flyer"), /\/events\/2099-01-12\?utm_source=flyer"/);

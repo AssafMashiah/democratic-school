@@ -1,6 +1,6 @@
 // Google's script can read form fields, so only pages without a form are listed.
 // Every other page keeps a CSP that blocks Google.
-const pages = new Set(["/", "/pedagogy", "/slides", "/faculty", "/calendar", "/thanks"]);
+const pages = new Set(["/", "/pedagogy", "/slides", "/calendar", "/thanks"]);
 
 export function googleTag(route, env, version) {
   const id = env.GOOGLE_TAG_ID;

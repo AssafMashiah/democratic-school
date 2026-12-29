@@ -63,7 +63,7 @@ assert.equal(israelStart("2030-01-12", null), "2030-01-12");
 // Nobody gets in without an approved account, and nothing is read or written on the way.
 const meeting = { title: "מפגש <b>", event_date: "2099-01-12", event_time: "18:00", location: "Here", details: "One\nTwo", published: "1", registration_open: "1", capacity: "3" };
 const guarded = ["/admin", "/admin/events/new", "/admin/events/1", "/admin/reports", "/admin/reports/events/1", "/admin/reports/events/1.csv",
-  "/admin/interest", "/admin/interest.csv", "/admin/updates", "/admin/updates.csv", "/admin/parents", "/admin/parents.csv"];
+  "/admin/interest", "/admin/interest.csv", "/admin/updates", "/admin/updates.csv", "/admin/parents", "/admin/parents.csv", "/admin/teachers", "/admin/teachers.csv"];
 for (const path of guarded) {
   assert.equal((await get(path, {})).status, 401, path);
   assert.equal((await get(path, signedIn("forged"))).status, 401, path);
@@ -225,7 +225,7 @@ assert.equal(db.prepare("SELECT target_id FROM admin_audit WHERE action = 'regis
 
 // Every form has a report: an event joins once its registration opens, and keeps to its own registrations.
 const overview = await (await get("/admin/reports")).text();
-for (const path of ["/admin/interest", "/admin/updates", "/admin/parents", "/admin/reports/events/2"]) assert.ok(overview.includes(`href="${path}"`), path);
+for (const path of ["/admin/interest", "/admin/updates", "/admin/parents", "/admin/teachers", "/admin/reports/events/2"]) assert.ok(overview.includes(`href="${path}"`), path);
 assert.doesNotMatch(overview, /reports\/events\/1"/, "registration for the first event never opened");
 assert.doesNotMatch(overview, /<b>|0500000001/);
 const eventReport = await (await get("/admin/reports/events/2")).text();
@@ -358,6 +358,25 @@ const totals = await (await get("/admin/reports")).text();
 for (const [path, n] of [["interest", 103], ["updates", 1], ["parents", 1]]) assert.match(totals, new RegExp(`href="/admin/${path}">[^<]+</a></td><td>${n}</td>`));
 assert.match(await (await get("/admin/interest?" + new URLSearchParams({ grade: "ט׳" }))).text(), /Sister.*•••••6789/s);
 assert.match(await (await get("/admin/parents")).text(), /Helper/);
+// Teachers who want to join: their report, with the part of the school they chose.
+for (const [name, school] of [["<i>Dana", "middle"], ["=Noa", "middle"], ["Gil", "elementary"]])
+  await post("/api/teachers", { name, school, subjects: "Math", about: "One\nTwo", phone: "0500000008", consent: "yes" }, {});
+const teachers = await (await get("/admin/teachers")).text();
+assert.match(teachers, /<strong>3<\/strong> מורים/);
+assert.match(teachers, /<th scope="row">חטיבה[^<]*<\/th>[^]*?<td>2 <small>\(67%\)/);
+assert.match(teachers, /&lt;i&gt;Dana/);
+assert.doesNotMatch(teachers, /<i>/);
+assert.match(await (await get("/admin/teachers.csv")).text(), /"'=Noa"/);
+assert.equal(db.prepare("SELECT count(*) n FROM admin_audit WHERE action = 'teachers.export'").get().n, 1);
+assert.match(await (await get("/admin/reports")).text(), /href="\/admin\/teachers">[^<]+<\/a><\/td><td>3<\/td>/);
+// Until the migration has run there is no such report, and the others work.
+db.exec("ALTER TABLE teacher_applications RENAME TO later");
+assert.equal((await get("/admin/teachers")).status, 404);
+assert.equal((await get("/admin/teachers.csv")).status, 404);
+const without = await get("/admin/reports");
+assert.equal(without.status, 200);
+assert.doesNotMatch(await without.text(), /admin\/teachers/);
+db.exec("ALTER TABLE later RENAME TO teacher_applications");
 assert.equal((await post("/admin/interest", {})).status, 404);
 assert.equal(db.prepare("SELECT count(*) n FROM admin_audit WHERE action = 'interest.export'").get().n, 2);
 
