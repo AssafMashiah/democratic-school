@@ -36,12 +36,15 @@ export async function menuPages(env) {
 
 const link = (page, route) => `<a href="${pagePath(page.slug)}"${pagePath(page.slug) === route ? ' aria-current="page"' : ""}>${escapeHtml(page.menu)}</a>`;
 
-// What public/header.html and public/footer.html add for these pages. The pages of the חטיבה always come first, and /community has its own link there.
+// The links of the menu under /school and of the second row of the footer. /community is in the main menu instead.
+const schoolLinks = (pages, route) => pages.filter(page => page.slug !== "community").map(page => link(page, route)).join("");
+
+// What public/header.html and public/footer.html add for these pages. The pages of the חטיבה always come first.
 export function pageLinks(pages, route) {
   const home = pages.find(page => !page.slug);
   return {
     SCHOOL_NAV: home ? `\n      <a href="/school"${route === "/school" || route.startsWith("/school/") ? ' aria-current="true"' : ""}>${escapeHtml(home.menu)}</a>` : "",
-    SCHOOL_FOOTER: home ? `\n  <div class="shell footer-school"><nav aria-label="עמודי בית הספר היסודי">${pages.filter(page => page.slug !== "community").map(page => link(page, route)).join("")}</nav></div>` : "",
+    SCHOOL_FOOTER: home ? `\n  <div class="shell footer-school"><nav aria-label="עמודי בית הספר היסודי">${schoolLinks(pages, route)}</nav></div>` : "",
   };
 }
 
@@ -123,6 +126,7 @@ export function renderPage(page, pages, { origin, robots }) {
     ORIGIN: escapeHtml(origin), ROBOTS: robots, PATH: route,
     PAGE_NAME: escapeHtml(name),
     PAGE_ABOUT: escapeHtml(page.intro || page.title),
+    PAGE_MENU: pages.length > 1 ? `<nav class="page-menu" aria-label="עמודי בית הספר היסודי"><div class="shell">${schoolLinks(pages, route)}</div></nav>` : "",
     PAGE_TOP: pageTop(page),
     PAGE_SECTIONS: page.sections.map(section).join("\n"),
   });

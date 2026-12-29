@@ -16,7 +16,7 @@ async function list(env) {
 <td class="nowrap"><bdi class="mono" dir="ltr">${pagePath(page.slug)}</bdi></td><td>${state(page)}</td>
 <td class="nowrap">${at < 0 ? "ראשון תמיד" : moveForm(`${pagesPath}/${page.id}/move`, escapeHtml(page.menu), at === 0, at === movable.length - 1)}</td></tr>`;
   }).join("");
-  return { title: "עמודים", content: `${pageHeader("עמודים", { description: "עמודי בית הספר היסודי. הסדר כאן הוא הסדר בתחתית האתר.",
+  return { title: "עמודים", content: `${pageHeader("עמודים", { description: "עמודי בית הספר היסודי. הסדר כאן הוא הסדר בתפריט.",
     actions: `<a class="btn primary" href="${pagesPath}/new">${icon("plus")}עמוד חדש</a>` })}
 ${card("", pages.length ? `<table><thead><tr><th>עמוד</th><th>כתובת</th><th>באתר</th><th>סדר</th></tr></thead><tbody>${rows}</tbody></table>` : emptyState("pages", "אין עמודים"), { flush: true })}` };
 }

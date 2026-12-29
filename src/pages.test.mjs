@@ -53,8 +53,11 @@ for (const { slug } of pages.filter(({ slug }) => !["team", "community"].include
   for (const tag of ["<title>", 'name="description"', 'property="og:title"', 'property="og:description"', 'property="og:url"']) assert.ok(body.includes(tag), path + tag);
   for (const [, file] of body.matchAll(/src="\/images\/([^"]+)"/g)) assert.ok(existsSync("static/images/" + file), file);
   for (const [, to] of body.matchAll(/href="(\/school[^"?.#]*)"/g)) assert.equal((await get(to)).status, to === "/school/community" ? 301 : 200, to);
-  // No menu of their own: the footer leads to all of them, and not to the two that joined other pages.
-  assert.doesNotMatch(body, /page-menu|\/school\/team|href="\/community">הקהילה הדמוקרטית/, path);
+  // Their menu and the footer lead to all of them, and not to the two that joined other pages.
+  assert.doesNotMatch(body, /\/school\/team|href="\/community">הקהילה הדמוקרטית/, path);
+  const menu = body.match(/<nav class="page-menu"[^]*?<\/nav>/)[0];
+  assert.deepEqual([...menu.matchAll(/href="([^"]+)"/g)].map(match => match[1]),
+    ["/school", "/school/democratic-education", "/school/day", "/school/faq", "/school/join", "/school/contact"]);
   assert.ok(body.slice(body.indexOf("footer-school")).includes('href="/school/faq"'), path);
   assert.equal((await get(`/${slug || "index"}.html`)).headers.get("location"), path);
 }
