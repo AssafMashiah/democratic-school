@@ -21,7 +21,7 @@ The site collects **real family data** (parent names, national IDs, addresses, p
 
 ```sh
 npm ci                 # install the pinned wrangler
-npm test               # build + community, security, admin, MCP, link, calendar, page and brochure tests + migration safety check
+npm test               # build + community, security, admin, MCP, member, link, calendar, page and brochure tests + migration safety check
 npm run preview        # http://127.0.0.1:8788 (never stores submissions)
 ```
 
@@ -84,7 +84,7 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 
 ## Security requirements
 
-- Secrets (`ACCEPT_SUBMISSIONS`, `ADMIN_USERS`, `DATA_CONTROLLER`, `SCHOOL_CONTACT`, `SITE_ORIGIN`) live only in Cloudflare (`wrangler secret put`, per environment). `keep_vars: true` keeps dashboard values across deploys. Never commit `.dev.vars`, `.env` or tokens.
+- Secrets (`ACCEPT_SUBMISSIONS`, `ADMIN_USERS`, `AUTH_ADMIN_TOKEN`, `DATA_CONTROLLER`, `SCHOOL_CONTACT`, `SITE_ORIGIN`) live only in Cloudflare (`wrangler secret put`, per environment). `keep_vars: true` keeps dashboard values across deploys. Never commit `.dev.vars`, `.env` or tokens.
 - Submissions are accepted only when the request `Origin` matches a configured site origin, the content type is form-encoded, the body is ≤ 8 KB, the honeypot is empty, the rate limit allows it, and all production switches are set. Keep every one of these checks. `src/security.test.mjs` covers them.
 - Always use D1 prepared statements with `.bind()`. Never build SQL from strings.
 - HTML-escape every dynamic value (`escapeHtml`). Community links must be `https://` or site-relative.
@@ -102,7 +102,11 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 `/admin` manages events and their registrations (`src/admin.mjs`). `src/events.mjs` shows events on the site and takes registrations.
 
 - **Sign-in** uses the owner's auth service, chosen by the owner in place of Cloudflare Access: project `democratic_school` on `auth.buildingis.art` for production and `democratic_school_dev` on `auth-dev.buildingis.art` for dev. `AUTH_URL` and `AUTH_PROJECT_ID` are in `wrangler.jsonc`.
-- **Anyone can create an account at the service, so an account is not access.** Only the account ids in the `ADMIN_USERS` secret (comma-separated, per environment) get in. Match by id and never by email address. An empty secret lets nobody in.
+- **Anyone can create an account at the service, so an account is not access.** Two kinds get in: owners, whose account ids are in the `ADMIN_USERS` secret (comma-separated, per environment), and members, whose ids are in the table `admin_members`. Match by id and never by email address. With an empty secret and an empty table nobody gets in.
+- **Members** (`/admin/members`, `src/members.mjs`): owners invite people, give access and take it away. Members use the rest of the admin but cannot open this page, and an owner cannot be removed on it.
+  - The Worker calls the admin API of the auth service (`/api/admin/projects/<project>/users`) with the secret `AUTH_ADMIN_TOKEN`. Never send that token, or an answer of that API as it is, to the browser.
+  - An invitation gives access only to an account that it created. Anyone can register an address of somebody else, so an account that was there before gets access only after the owner ticks that they checked with the person. Keep it so.
+  - The Worker sets a random password that nobody sees, and the service sends its password email. Taking access away also deletes the person's rows in `mcp_connections`. The account itself stays at the service.
 - The Worker asks the service who the token belongs to on every request. Passwords go from the browser to the service and never through the Worker.
 - Every POST under `/admin` checks the `Origin`. Every change and every CSV export writes a row to `admin_audit`. Deleting needs a ticked confirmation.
 - **Look:** the admin follows the admin of the auth service (repo `AssafMashiah/auth`), in Hebrew. `public/admin.css` holds its design tokens and is separate from the site's `style.css`; `src/admin-ui.mjs` holds the building blocks (header, card, badge, icon). Use the tokens, and no other colours.
@@ -125,14 +129,21 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 - **Teachers** (`src/teachers.mjs`): the form for teachers who want to join. `/teachers` has it alone, to share as one link. `/faculty` has it below the team, where its heading and the chosen part of the school follow the team switch. Of `/faculty` only completed forms are counted (`src/measure.mjs`). `teacher_applications` holds personal data; treat it like `interest`. The consent text names הנהגת ההורים and `support@buildingis.art`, written in `src/teachers.mjs`. Raise `noticeVersion` in `src/teachers.mjs` when it changes. The form needs `0012_teacher_applications.sql`: without it nothing is saved, and the report stays hidden.
 - **Reports** (`/admin/reports`, `src/reports.mjs`): one report with a CSV download for each form: `interest`, `interest_updates`, `parent_group`, `teacher_applications`, and the registration for each event (`/admin/reports/events/<number>`). An event joins the list by itself once its registration opens. A new kind of form needs an entry in `reports` there. Keep these reports read-only and national IDs masked, in the downloads too.
 
-The admin has no sign-up form, on the owner's request. The service itself still accepts registrations for the project, so the `ADMIN_USERS` check above stays the real lock.
+The admin has no sign-up form, on the owner's request. The service itself still accepts registrations for the project, so `isAdmin` in `src/admins.mjs` stays the real lock.
 
-To add an admin, the owner creates the account with `authctl users create --project democratic_school --email <address>` (dev: `democratic_school_dev` on the dev service). The person sets a password with "שכחתי סיסמה". Then the owner puts all ids in the secret, which replaces the earlier value:
+To set up `/admin/members`, the owner makes a token for one project and saves it. It ends after a year at most, and the page says when the service refuses it:
 
 ```sh
-npx wrangler secret put ADMIN_USERS --env dev   # dev
-npx wrangler secret put ADMIN_USERS --env=""    # production
+authctl tokens create --name school-admin --project democratic_school_dev --days 365 --env dev
+npx wrangler secret put AUTH_ADMIN_TOKEN --env dev
+
+authctl tokens create --name school-admin --project democratic_school --days 365 --env production
+npx wrangler secret put AUTH_ADMIN_TOKEN --env=""
 ```
+
+The page also needs `0014_admin_members.sql`. Without either, it says what is missing and the owners still get in.
+
+To add an owner, put all owner ids in the `ADMIN_USERS` secret, which replaces the earlier value (`npx wrangler secret put ADMIN_USERS`, with the same `--env`).
 
 ## Pages of the elementary school
 
@@ -157,5 +168,5 @@ The pages of the earlier site, www.democratic-herzliya.com, are under `/school` 
 - **Sign-in** is OAuth 2.1 with PKCE. An admin approves on `/admin/connect`, behind the admin sign-in. Only the apps in `src/mcp-apps.mjs` may connect, and only to their own redirect addresses. An app is named by its address, never by the name it sends. `/oauth/register` stores nothing: it answers with the id of the known app or refuses. The Worker must not fetch a client id that a visitor sends. Before adding an app, check its documentation for the exact redirect address, and never accept an address on a host that strangers can use.
 - **Personal keys** are for apps without a sign-in, such as MiniMax. An admin creates one on `/admin/connections`. It is shown once, stored as a hash in `mcp_connections` (`client_id` is `key:` and its name), and lasts a year.
 - Tokens are kept only as SHA-256 hashes in `mcp_connections`. An access token lasts an hour, and a refresh token 30 days and one use (Google asks that Gemini keeps the same one). They open `/mcp` only.
-- `ADMIN_USERS` is checked on every call, so removing an id there ends the access at once. An account that is only suspended at the auth service keeps its connection: also remove the id, or disconnect it in the admin.
+- `isAdmin` is checked on every call, so removing an owner's id or a member ends the access at once. An account that is only suspended at the auth service keeps its connection: also remove the id, or disconnect it in the admin.
 - The server speaks the current MCP protocol and the one before it. `src/mcp.test.mjs` runs both with the real client.

@@ -294,6 +294,8 @@ summary { color: var(--muted); font-size: 13px; cursor: pointer; }
 .app-list { margin: 0; padding: 0; list-style: none; }
 .app-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .875rem 1.25rem; border-top: 1px solid var(--border); }
 .app-list .app-name { flex-basis: 12rem; }
+.members .person { flex: 1 1 15rem; min-width: 0; overflow-wrap: anywhere; }
+.members .state { display: flex; flex: 1 1 13rem; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
 .key-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
 .key-form .field { flex: 1 1 14rem; }
 .key-form .notice { flex-basis: 100%; }
