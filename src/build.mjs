@@ -30,13 +30,13 @@ for (const [route, source] of Object.entries(assets)) {
     .replace(/<img[^>]* src="\/images\/([\w-]+)\.webp" width="(\d+)"[^>]* sizes=[^>]*>/g, withSmallerCopies);
 }
 // The brochure of an event (src/brochure.mjs) holds its fonts and images inside, so that printing it loads nothing.
-const brochureFile = async (name, type) => `data:${type};base64,` + (await readFile(new URL("../brochure/" + name, import.meta.url))).toString("base64");
-const face = async (script, range = "") => `@font-face{font-family:Rubik;font-weight:300 900;src:url(${await brochureFile(`rubik-${script}-wght-normal.woff2`, "font/woff2")})${range}}\n`;
+const brochureFile = async (name, type) => `data:${type};base64,` + (await readFile(new URL("../" + name, import.meta.url))).toString("base64");
+const face = async (script, range = "") => `@font-face{font-family:Rubik;font-weight:300 900;src:url(${await brochureFile(`static/fonts/rubik-${script}-wght-normal.woff2`, "font/woff2")})${range}}\n`;
 const brochure = {
   style: await face("latin") + await face("hebrew", ";unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F") +
     await readFile(new URL("../brochure/brochure.css", import.meta.url), "utf8"),
-  logo: await brochureFile("logo.webp", "image/webp"),
-  picture: await brochureFile("parents.jpg", "image/jpeg"),
+  logo: await brochureFile("brochure/logo.webp", "image/webp"),
+  picture: await brochureFile("brochure/parents.jpg", "image/jpeg"),
 };
 // A changed design prints every brochure again.
 brochure.version = createHash("sha256").update(JSON.stringify(brochure)).digest("hex").slice(0, 10);

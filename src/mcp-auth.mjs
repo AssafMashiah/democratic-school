@@ -147,7 +147,7 @@ async function exchangeCode(env, data) {
     return refused();
   }
   if (row.code_expires < now() || data.get("client_id") !== row.client_id || data.get("redirect_uri") !== row.redirect_uri ||
-      await sha256(data.get("code_verifier") ?? "") !== row.challenge || !isAdmin(adminOf(row), env)) return refused();
+      await sha256(data.get("code_verifier") ?? "") !== row.challenge || !await isAdmin(adminOf(row), env)) return refused();
   return issue(env, row, "access_hash IS NULL AND code_hash = ?", hash);
 }
 
@@ -162,7 +162,7 @@ async function refresh(env, data) {
     if (row.refreshed_at < now() - 60) await drop(env, row);
     return refused();
   }
-  if (row.refresh_expires < now() || !isAdmin(adminOf(row), env)) return refused();
+  if (row.refresh_expires < now() || !await isAdmin(adminOf(row), env)) return refused();
   return issue(env, row, "refresh_hash = ?", hash, appOf(row.client_id)?.keepsRefresh ? token : undefined);
 }
 
@@ -189,7 +189,7 @@ export async function connectedAdmin(request, env) {
   const row = await env.DB.prepare("SELECT admin_id, admin_email FROM mcp_connections WHERE access_hash = ? AND access_expires > ?")
     .bind(await sha256(value), now()).first();
   const user = row && adminOf(row);
-  return user && isAdmin(user, env) ? user : null;
+  return user && await isAdmin(user, env) ? user : null;
 }
 
 export const challenge = origin => json({ error: "invalid_token" }, 401, {

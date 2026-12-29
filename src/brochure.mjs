@@ -24,6 +24,14 @@ export function audienceOf({ audience, title = "" }) {
   return /יסודי|(?:גן|גני)\s+ה?(?:ילדים|חובה)|ילדי\s+ה?גן|כית(?:ה|ות)\s+[א-ו](?!\p{L})/u.test(title) ? "elementary" : "middle";
 }
 
+// "יום ו׳ ה-8.1.2027 • 12:00", as on the brochure that the owner designed. The page of the event shows it too.
+export function shortDate({ start, event_time }) {
+  const date = new Date(start);
+  const format = options => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", ...options }).format(date);
+  const day = new Date(start.slice(0, 10)).getUTCDay() === 6 ? "שבת" : format({ weekday: "narrow" });
+  return `יום ${day} ה-${format({ day: "numeric", month: "numeric", year: "numeric" })}` + (start.length > 10 ? " • " + event_time : "");
+}
+
 // Here an hour also starts a line of the schedule when only a space follows it: "12:00 התכנסות".
 const hourLine = line => scheduleLine(line.replace(/^(\d{1,2}:\d{2})\s+(?=\p{L})/u, "$1 - "));
 const shorten = (value, limit) => value.length <= limit ? value : value.slice(0, limit - 1).replace(/[\s.,:;!?-]+\S*$/u, "") + "…";
@@ -41,11 +49,9 @@ export function brochureHtml(event, origin) {
   const audience = audienceOf(event);
   const { level, note } = audiences[audience];
   const link = escapeHtml(origin + event.url + "?utm_source=brochure");
-  const code = `<a class="qr" href="${link}">${qrSvg(origin + event.url + "?utm_source=brochure")}סרקו לפרטים</a>`;
+  const code = `<a class="qr" href="${link}">${qrSvg(origin + event.url + "?utm_source=brochure")}</a>`;
   const header = small => `<header class="${small}"><div><div class="word">הדמוקרטי<i>.</i></div><div class="level">${level}</div></div><img src="{{LOGO}}" alt=""></header>`;
   const smallPrint = note && `<div class="note">${note}</div>`;
-  const time = event.start.length > 10 ? " • " + event.event_time : "";
-  const date = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "full" }).format(new Date(event.start));
   const [place, ...address] = event.location.split(",");
 
   const lines = (event.note || "").split("\n").map(line => line.trim()).filter(line => withoutLinks(line).trim());
@@ -72,10 +78,11 @@ export function brochureHtml(event, origin) {
   return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>${escapeHtml(event.title)}</title><style>{{STYLE}}</style></head>
 <body class="${audience}"><section class="page">${header("")}
 <img class="picture" src="{{PICTURE}}" alt="">
-<div class="panel"><div class="save">Save the date</div><h1 class="${titleSize(event.title.length)}">${escapeHtml(event.title)}</h1>
+<div class="panel"><h1 class="${titleSize(event.title.length)}">${escapeHtml(event.title)}</h1>
 <p class="intro">${escapeHtml(intro)}</p>
-<div class="facts"><div><div class="when">${escapeHtml(date + time)}</div><div class="where">${escapeHtml(place)}${
-    address.length ? "<br>" + escapeHtml(address.join(",").trim()) : ""}</div>${smallPrint}</div>${code}</div></div></section>
+<div class="facts"><div><div class="when">${escapeHtml(shortDate(event))}</div><div class="where">${escapeHtml(place)}${
+    address.length ? "<br>" + escapeHtml(address.join(",").trim()) : ""}</div><a class="scan" href="${link}">${
+    event.registration_open ? "בהרשמה מראש" : "כל הפרטים"} בלינק המצורף / סרקו את הברקוד</a>${smallPrint}</div>${code}</div></div></section>
 ${body && `<section class="page">${header("small")}<div class="body">${body}</div>
 <div class="call"><div><h2>${call[0]}</h2><p>${call[1]}</p><div class="buttons"><a href="${link}">${call[2]}</a>${navigation}</div>${smallPrint}</div>${code}</div></section>`}</body></html>`;
 }

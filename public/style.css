@@ -429,31 +429,42 @@ dd { margin:0 }
 .details { white-space:pre-line; margin:0 }
 textarea { display:block; width:100%; min-height:7rem; margin-top:.25rem; padding:.6rem .65rem; border:1px solid #aebeb6; border-radius:.8rem; background:#fbfcfa; color:var(--ink); font:inherit; resize:vertical }
 
-/* The page of an event: a picture with the title, two cards for when and where, and the details. */
+/* The page of an event looks like its brochure (brochure/brochure.css): green for the elementary school, blue for the חטיבה.
+   The green is a little darker than in print, so that small white text on it is readable. */
+@font-face { font-family:Rubik; font-weight:300 900; font-display:swap; src:url(/fonts/rubik-latin-wght-normal.woff2) format("woff2") }
+@font-face { font-family:Rubik; font-weight:300 900; font-display:swap; src:url(/fonts/rubik-hebrew-wght-normal.woff2) format("woff2"); unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F }
+[data-audience] { --green:#0d402f; --clay:#0e8543; --clay-dark:#0d402f; --tint:#e3f3e6; --word:#0b2a22; --round:1.5rem; --corner:clamp(6rem,17vw,11rem); --pill:99px; --sans:Rubik,Arial,sans-serif; font-family:var(--sans) }
+[data-audience=middle] { --green:#173a94; --clay:#2360ef; --clay-dark:#173a94; --tint:#e6ecfd; --word:#000; --round:.3rem; --corner:0; --pill:.3rem }
+.event-page :is(.button,.secondary a,a.secondary,.event-tabs,.event-tabs > *) { border-radius:var(--pill) }
+.event-page .button:hover { background:var(--clay-dark) }
+.event-brand { display:flex; align-items:center; justify-content:space-between; gap:1rem }
+.event-brand p { margin:0; color:var(--word); font-size:clamp(2.4rem,5vw,3.4rem); font-weight:800; line-height:1 }
+.event-brand i { color:var(--clay); font-style:normal }
+.event-brand span { display:block; margin-top:.2em; color:var(--clay); font-size:.55em; font-weight:600 }
 .event-page { padding-block:.75rem 3.5rem }
 .event-nav { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.25rem 1rem }
 .event-page > * + * { margin-top:clamp(1rem,2vw,1.5rem) }
 .back { display:inline-flex; align-items:center; min-height:44px; color:var(--green); font-weight:bold; text-decoration:none }
 .back:hover { text-decoration:underline }
-.event-page > .event-hero { position:relative; display:grid; grid-template-columns:1.05fr 1fr; margin-top:.75rem; overflow:hidden; border-radius:1.75rem; background:#e6efdf }
-.event-hero > div { align-self:center; min-width:0; padding:clamp(1.5rem,4vw,3.5rem) }
-.event-hero h1 { margin-bottom:1rem; font-size:clamp(2.1rem,4.4vw,3.6rem); letter-spacing:-.045em; text-wrap:balance; overflow-wrap:anywhere }
+.event-page > .event-hero { display:grid; grid-template-columns:1fr 1fr; min-height:26rem; overflow:hidden; border-radius:var(--round); color:white }
+.event-hero > div { display:flex; flex-direction:column; justify-content:center; min-width:0; background:var(--clay); padding:clamp(1.5rem,4vw,3rem) }
+.event-hero h1 { margin-bottom:1rem; font-size:clamp(2.1rem,4vw,3.3rem); font-weight:800; line-height:1.12; letter-spacing:-.01em; text-wrap:balance; overflow-wrap:anywhere }
+.event-hero :is(h1,h1 span,.eyebrow,.lead) { color:white }
+.event-when { margin:1.25rem 0 0; line-height:1.45; overflow-wrap:anywhere }
+.event-when > strong:first-child { display:block; margin-bottom:.25rem; font-size:clamp(1.3rem,2.6vw,2rem); font-weight:800; line-height:1.25 }
+.event-when > strong + strong { display:block }
 .event-hero .actions { flex-wrap:wrap; gap:.75rem; text-align:center }
-.event-hero > .scene { height:100%; min-height:26rem; border-radius:0; object-fit:cover }
-.event-hero > .brochure { position:absolute; top:1rem; left:1rem; z-index:2; display:grid; place-items:center; width:2.75rem; height:2.75rem; border-radius:50%; background:#fff9eb; color:var(--green); box-shadow:0 2px 8px #0004 }
-.event-hero > .brochure:hover { background:white }
+.event-hero .button { background:white; color:var(--green) }
+.event-hero .button:hover { background:var(--tint) }
+.event-hero .secondary a { border-color:white; color:white }
+.event-hero .secondary a:hover { background:#ffffff26 }
+.event-hero > :is(.scene,.event-background) { width:100%; height:100%; min-height:0; border-radius:0; border-top-left-radius:var(--corner); object-fit:cover; object-position:50% 30% }
+.event-brand > .brochure { display:grid; flex:none; place-items:center; width:2.75rem; height:2.75rem; border-radius:50%; background:var(--clay); color:white }
+.event-brand > .brochure:hover { background:var(--clay-dark) }
 .brochure svg { width:1.4rem; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
 .event-logo { display:block; width:auto; height:auto; max-width:min(14rem,60%); max-height:7rem; margin-bottom:1rem }
-/* With its own image, the text sits at the bottom, on a gradient that is part of the text block, so it stays readable over any image. */
-.event-page > .event-top { position:relative; isolation:isolate; display:flex; flex-direction:column; justify-content:flex-end; min-height:clamp(26rem,46vw,34rem); background:var(--green); color:white }
-.event-background { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
-.event-top > div { position:relative; z-index:1; align-self:stretch; padding-top:8rem; background:linear-gradient(#10241800,#102418b8 6rem,#102418e6) }
-.event-top :is(h1,h1 span,.eyebrow) { color:white }
-.event-top .lead { max-width:60ch; color:white }
-.event-top .secondary a { border-color:white; color:white }
-.event-top .secondary a:hover { background:#ffffff26 }
 
-.event-card { min-width:0; padding:clamp(1.25rem,3vw,2rem); border:1px solid #25493320; border-radius:1.5rem; background:#fff; box-shadow:0 10px 32px #243d3010 }
+.event-card { min-width:0; padding:clamp(1.25rem,3vw,2rem); border:1px solid #25493320; border-radius:var(--round,1.5rem); background:#fff; box-shadow:0 10px 32px #243d3010 }
 .event-page h2 { margin-bottom:1rem; color:var(--green); font-size:1.5rem; line-height:1.25; letter-spacing:-.02em }
 .event-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(1rem,2vw,1.5rem) }
 .event-facts .event-card { display:flex; flex-wrap:wrap; align-content:start; align-items:center; gap:1rem 1.5rem }
@@ -464,7 +475,7 @@ textarea { display:block; width:100%; min-height:7rem; margin-top:.25rem; paddin
 .fact strong { color:var(--green); font-size:1.25rem; line-height:1.35 }
 .fact :is(time,p) > span { color:var(--muted) }
 .fact time > span { font-size:1.15rem }
-.leaf { flex:none; width:4.75rem; overflow:hidden; border-radius:1rem; background:#e6efdf; color:var(--green); text-align:center }
+.leaf { flex:none; width:4.75rem; overflow:hidden; border-radius:min(1rem,var(--round,1rem)); background:var(--tint,#e6efdf); color:var(--green); text-align:center }
 .leaf span:first-child { display:block; padding:.2rem .25rem; background:var(--clay); color:white; font-size:.85rem; font-weight:bold }
 .leaf span:last-child { display:block; padding:.35rem 0 .45rem; font-size:2.1rem; font-weight:bold; line-height:1 }
 .event-columns { display:grid; grid-template-columns:1fr 1fr; align-items:start; gap:clamp(1rem,2vw,1.5rem) }
@@ -483,9 +494,9 @@ textarea { display:block; width:100%; min-height:7rem; margin-top:.25rem; paddin
 .event-page .questions li { padding:.75rem 0 }
 .event-page .questions p { margin:.5rem 0 0 }
 
-.event-page > .registration { padding:clamp(1.25rem,3vw,2rem) }
+.event-page > .registration { border-radius:var(--round); padding:clamp(1.25rem,3vw,2rem) }
 .event-questions h2 { margin-top:1rem }
-.event-page .event-questions details { margin-top:.75rem; border:1px solid #25493320; border-radius:1.1rem; background:#fff }
+.event-page .event-questions details { margin-top:.75rem; border:1px solid #25493320; border-radius:min(1.1rem,var(--round)); background:#fff }
 .event-questions summary { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.25rem; list-style:none }
 .event-questions summary::-webkit-details-marker { display:none }
 .event-questions summary::after { content:""; flex:none; width:.55rem; height:.55rem; margin-inline-end:.2rem; border:solid var(--clay); border-width:0 2px 2px 0; transform:translateY(-.15rem) rotate(45deg) }
@@ -494,22 +505,21 @@ textarea { display:block; width:100%; min-height:7rem; margin-top:.25rem; paddin
 .event-questions .event-text p { max-width:70ch; margin-bottom:0 }
 #event-form { scroll-margin-top:1rem }
 @media(max-width:850px) {
- .event-page > .event-hero:not(.event-top) { grid-template-columns:minmax(0,1fr) }
- .event-hero > .scene { order:-1; height:auto; min-height:0; aspect-ratio:16/10 }
+ .event-page > .event-hero { grid-template-columns:minmax(0,1fr) }
+ .event-hero > :is(.scene,.event-background) { order:-1; height:auto; aspect-ratio:13/6 }
  .event-facts,.event-columns { grid-template-columns:minmax(0,1fr) }
 }
 @media(max-width:600px) {
  .event-hero .actions > * , .event-hero .secondary a, .event-page .event-card a.secondary { width:100% }
 }
 
-.event-tabs { display:flex; width:fit-content; max-width:100%; padding:.25rem; border-radius:2rem; background:#e6efdf }
+.event-tabs { display:flex; width:fit-content; max-width:100%; padding:.25rem; border-radius:2rem; background:var(--tint) }
 .event-tabs > * { display:grid; place-items:center; min-height:44px; padding:.5rem clamp(.75rem,4vw,1.5rem); border-radius:2rem; color:var(--green); font-weight:700; text-decoration:none }
 .event-tabs [aria-current] { background:var(--green); color:white }
 .event-tabs a:hover { text-decoration:underline }
 .event-tabs span { color:#536457 }
 .event-hero .recap-text { white-space:pre-line; margin-bottom:1.25rem }
-.button.pdf-button { background:var(--green); color:white; border-color:white }
-.button.pdf-button:hover { background:#15372e }
+.event-hero .pdf-button { background:var(--green); color:white; border-color:white }
 
 .recaps { margin-top:1.5rem }
 .recaps time { color:#536457 }

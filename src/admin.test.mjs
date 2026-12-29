@@ -296,7 +296,7 @@ assert.equal((await upload("background", jpeg)).status, 200);
 const pictured = await sharePage();
 assert.match(share(pictured), /^\/event-images\/2-background-[0-9a-f]{16}\.jpg$/);
 assert.match(pictured, /og:image:width" content="1200">\n<meta property="og:image:height" content="630"/);
-assert.match(pictured, /class="event-hero event-top"/);
+assert.match(pictured, /<img class="event-background"/);
 assert.match(pictured, /class="event-logo" src="\/event-images\/2-logo-/);
 assert.doesNotMatch(pictured, /class="scene"|{{[A-Z_]+}}/);
 const served = await get(share(pictured), {});

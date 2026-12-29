@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import worker from "./worker.mjs";
-import { audienceOf, brochureHtml, removeBrochures } from "./brochure.mjs";
+import { audienceOf, brochureHtml, removeBrochures, shortDate } from "./brochure.mjs";
 import { eventById, checkEvent, saveEvent } from "./events.mjs";
 
 for (const [title, audience] of [
@@ -11,6 +11,9 @@ for (const [title, audience] of [
   ["כיתות ז׳–ט׳ נפגשות", "middle"], ["מכיתה ו׳ אל החטיבה", "middle"], ["מפגש חשיפה למשפחות", "middle"], ["פיקניק בגן סאקר", "middle"],
 ]) assert.equal(audienceOf({ title }), audience, title);
 assert.equal(audienceOf({ title: "כיתה א׳", audience: "middle" }), "middle", "the choice of the admin comes first");
+
+assert.equal(shortDate({ start: "2027-01-08T12:00:00+02:00", event_time: "12:00" }), "יום ו׳ ה-8.1.2027 • 12:00");
+assert.equal(shortDate({ start: "2027-02-06" }), "יום שבת ה-6.2.2027");
 
 const db = new DatabaseSync(":memory:");
 for (const file of readdirSync("migrations").sort()) db.exec(readFileSync("migrations/" + file, "utf8"));
@@ -56,7 +59,11 @@ assert.equal((await eventById(env, id)).audience, "elementary");
 assert.ok((await checkEvent(env, new URLSearchParams({ ...meeting, location: "x", audience: "toString" }))).error);
 
 // The page of the event leads to its brochure.
-assert.ok((await (await get("/events/2099-01-12")).text()).includes(`href="${address}"`));
+const page = await (await get("/events/2099-01-12")).text();
+assert.ok(page.includes(`href="${address}"`));
+// The page has the colours of the brochure, and the first line of the text moves under the title.
+assert.match(page, /data-audience="elementary"/);
+assert.equal(page.match(/<p[^>]*>Hello &amp; welcome<\/p>/g).length, 1);
 
 // The first request prints it, and the next one gets the same file.
 const first = await get(address);

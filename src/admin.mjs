@@ -1,13 +1,14 @@
 // The admin pages. People sign in with the auth service (AUTH_URL, AUTH_PROJECT_ID). Its accounts are open to
-// anyone and carry no roles, so only the account ids in the ADMIN_USERS secret get in.
+// anyone and carry no roles, so only owners (the ids in the ADMIN_USERS secret) and the members they chose get in.
 import { audienceOf, audiences, brochureUrl, removeBrochures } from "./brochure.mjs";
-import { audit, isAdmin } from "./admins.mjs";
+import { audit, isAdmin, isOwner } from "./admins.mjs";
 import { community, isOver, mapUrl } from "./community.mjs";
 import { allEvents, checkEvent, eventById, maxQuestions, recapOf, saveEvent } from "./events.mjs";
 import { imageKinds, maxImageBytes, readImage, removeUnusedImages, saveImage, withImages } from "./event-images.mjs";
 import { templateCard } from "./template-card.mjs";
 import { badge, card, copyButton, confirmForm, copyText, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
 import { allGroups, deleteGroup, groupById, readGroup, saveGroup } from "./groups.mjs";
+import { membersChange, membersPath, membersView } from "./members.mjs";
 import { allLocations, locationById, readLocation, saveLocation } from "./locations.mjs";
 import { eventLink, linkImage, linksPage, linksPath } from "./links.mjs";
 import { guides, keySettings } from "./mcp-apps.mjs";
@@ -66,11 +67,12 @@ async function currentUser(request, env) {
   return { user, cookies: user ? signedIn(tokens) : signedOut() };
 }
 
-const sections = env => [["/admin", "מפגשים", "events"], ...(pagesOn(env) ? [[pagesPath, "עמודים", "pages"]] : []), [teamPath, "צוות", "teachers"], ["/admin/locations", "מקומות", "locations"], ["/admin/groups", "קבוצות", "groups"], ...reportLinks, [linksPath, "קישורים ו־QR", "links"], ["/admin/connections", "אפליקציות AI", "connections"]];
+const sections = (env, user) => [["/admin", "מפגשים", "events"], ...(pagesOn(env) ? [[pagesPath, "עמודים", "pages"]] : []), [teamPath, "צוות", "teachers"], ["/admin/locations", "מקומות", "locations"], ["/admin/groups", "קבוצות", "groups"], ...reportLinks, [linksPath, "קישורים ו־QR", "links"], ["/admin/connections", "אפליקציות AI", "connections"],
+  ...(isOwner(user, env) ? [[membersPath, "חברי ניהול", "parents"]] : [])];
 
 const frame = (env, user, route, content) => `<div class="app"><aside class="side">
 <a class="brand" href="/admin"><img src="/school-logo.webp" width="32" height="32" alt=""><span>ניהול האתר</span></a>
-<nav class="menu" aria-label="ניהול">${sections(env).map(([path, name, symbol]) =>
+<nav class="menu" aria-label="ניהול">${sections(env, user).map(([path, name, symbol]) =>
     `<a href="${path}"${path === route ? ' aria-current="page"' : ""}>${icon(symbol)}${name}</a>`).join("")}</nav>
 <div class="foot"><a class="to-site" href="/" aria-label="לאתר">${icon("site")}<span>לאתר</span></a>
 <form class="account" method="post" action="/admin/sign-out"><span class="avatar" aria-hidden="true">${escapeHtml(user.email.slice(0, 2).toUpperCase())}</span>
@@ -85,7 +87,7 @@ function page(env, title, content, { status = 200, user, route, returnsTo = "" }
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)} | ניהול האתר</title><meta name="robots" content="noindex, nofollow"><meta name="color-scheme" content="light dark">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/admin.css">
-<script type="module" src="/admin.js"></script></head><body>${user && isAdmin(user, env) ? frame(env, user, route, content)
+<script type="module" src="/admin.js"></script></head><body>${user?.approved ? frame(env, user, route, content)
     : `<main class="signed-out" id="main"><div><img class="logo" src="/school-logo.webp" width="56" height="56" alt="">${content}</div></main>`}</body></html>`, "text/html", status, {
     "x-robots-tag": "noindex, nofollow",
     "content-security-policy": `default-src 'self'; connect-src ${connect}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'${returnsTo && " " + returnsTo}`,
@@ -95,7 +97,7 @@ function page(env, title, content, { status = 200, user, route, returnsTo = "" }
 const redirect = location => respond(null, "text/plain", 303, { location });
 const message = (env, title, body, status, user) => {
   const back = '<a class="btn" href="/admin">חזרה לניהול</a>';
-  const content = user && isAdmin(user, env) ? pageHeader(escapeHtml(title), { description: escapeHtml(body) }) + back
+  const content = user?.approved ? pageHeader(escapeHtml(title), { description: escapeHtml(body) }) + back
     : `<h1>${escapeHtml(title)}</h1><p class="intro">${escapeHtml(body)}</p><p class="center">${back}</p>`;
   return page(env, title, content, { status, user });
 };
@@ -435,6 +437,8 @@ ${tiles("חיבור במפתח אישי", "לאפליקציה שאין בה כנ
 ${tiles("לא זמין כרגע", "המגבלה היא של האפליקציה עצמה.", ["away", "none"])}`, { user, route: "/admin/connections", status: error ? 400 : 200 });
 }
 
+const ownersOnly = (env, user) => message(env, "אין הרשאה", "רק אחראי האתר יכולים לנהל את רשימת החברים.", 403, user);
+
 async function change(request, env, user, route) {
   const upload = route.match(/^\/admin\/events\/([0-9]{1,9})\/images\/(background|logo)$/);
   if (upload) return uploadImage(request, env, user, upload[1], upload[2]);
@@ -454,6 +458,13 @@ async function change(request, env, user, route) {
     const answer = await teamChange(env, user, route, data);
     if (!answer) return message(env, "לא נמצא", "לא נמצא בצוות.", 404, user);
     return answer.location ? redirect(answer.location) : page(env, answer.title, answer.content, { user, route: teamPath, status: answer.status });
+  }
+
+  if ((route + "/").startsWith(membersPath + "/")) {
+    if (!isOwner(user, env)) return ownersOnly(env, user);
+    const answer = await membersChange(env, user, route, data);
+    if (!answer) return message(env, "לא נמצא", "החשבון לא נמצא.", 404, user);
+    return answer.location ? redirect(answer.location) : page(env, answer.title, answer.content, { user, route: membersPath, status: answer.status });
   }
 
   if (route === "/admin/events") {
@@ -538,6 +549,11 @@ async function view(env, user, url) {
     const answer = await teamView(env, url);
     return answer ? page(env, answer.title, answer.content, { user, route: teamPath }) : message(env, "לא נמצא", "לא נמצא בצוות.", 404, user);
   }
+  if ((route + "/").startsWith(membersPath + "/")) {
+    if (!isOwner(user, env)) return ownersOnly(env, user);
+    const answer = await membersView(env, url);
+    return answer ? page(env, answer.title, answer.content, { user, route: membersPath, status: answer.status }) : message(env, "לא נמצא", "העמוד לא נמצא.", 404, user);
+  }
   if (route === connectPath) return connectPage(env, user, readConnection(url.searchParams, url.origin));
   if (route === "/admin/connections") return connectionsPage(env, user, url.origin);
   if (route === "/admin/locations") return locationsPage(env, user);
@@ -605,7 +621,8 @@ async function answerAdmin(request, url, env) {
     }
     const { user, cookies } = await currentUser(request, env);
     if (!user) return withCookies(signInPage(env), cookies);
-    if (!isAdmin(user, env)) {
+    user.approved = await isAdmin(user, env);
+    if (!user.approved) {
       return withCookies(page(env, "אין הרשאה", `<h1>החשבון עדיין לא אושר לניהול</h1>
 <p class="intro">כדי לקבל גישה, שלחו לאחראי האתר את מזהה החשבון:</p><p class="account-id mono"><bdi dir="ltr">${escapeHtml(user.id)}</bdi></p>
 <div class="center"><form method="post" action="/admin/sign-out"><button class="btn ghost small">יציאה</button></form><a class="btn ghost small" href="/">לאתר</a></div>`, { status: 403, user }), cookies);

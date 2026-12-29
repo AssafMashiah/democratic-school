@@ -49,6 +49,13 @@ export function scheduleLine(line) {
   return hour ? { hour, what } : null;
 }
 
+// The first line of an event's text goes under its title, unless it is long, a link alone or part of the schedule.
+export function splitIntro(value = "") {
+  const [first, ...rest] = value.trim().split("\n").map(line => line.trim());
+  const plain = first && first.length <= 200 && withoutLinks(first).trim() && !/^\d{1,2}:\d{2}/.test(first);
+  return plain ? { intro: first, rest: rest.join("\n").trim() } : { intro: "", rest: value };
+}
+
 function lonely(line, escape) {
   const link = /^https?:\/\/\S+$/i.test(line) && target(line);
   const name = link && named.find(([host]) => host.test(link.host))?.[1];
