@@ -225,8 +225,8 @@ for (const box of document.querySelectorAll("[data-copy]")) {
   });
 }
 
-// The page form (/admin/pages): photos show as small pictures in place of the lines of text that hold them.
-for (const form of document.querySelectorAll("#page-form")) {
+// The forms of a page and of a team member (/admin/pages, /admin/team): photos show as small pictures in place of the lines of text that hold them.
+for (const form of document.querySelectorAll("#page-form, #member-form")) {
   let changed = false;
   const pictures = field => {
     const source = field.querySelector("textarea");
@@ -295,32 +295,34 @@ for (const form of document.querySelectorAll("#page-form")) {
   form.querySelectorAll(".pictures").forEach(pictures);
 
   const parts = form.querySelector(".parts");
-  const add = parts.querySelector("[data-add-part]");
-  const all = () => [...parts.querySelectorAll(":scope > .part")];
-  const sync = () => { add.hidden = all().length >= Number(parts.dataset.max); };
-  add.addEventListener("click", () => {
-    add.before(parts.querySelector("template").content.cloneNode(true));
-    const part = all().at(-1);
-    part.querySelectorAll(".pictures").forEach(pictures);
-    part.querySelector("input").focus();
-    changed = true;
+  if (parts) {
+    const add = parts.querySelector("[data-add-part]");
+    const all = () => [...parts.querySelectorAll(":scope > .part")];
+    const sync = () => { add.hidden = all().length >= Number(parts.dataset.max); };
+    add.addEventListener("click", () => {
+      add.before(parts.querySelector("template").content.cloneNode(true));
+      const part = all().at(-1);
+      part.querySelectorAll(".pictures").forEach(pictures);
+      part.querySelector("input").focus();
+      changed = true;
+      sync();
+    });
+    parts.addEventListener("click", event => {
+      const part = event.target.closest(".part");
+      if (!part) return;
+      if (event.target.closest("[data-up]") && part.previousElementSibling) part.previousElementSibling.before(part);
+      else if (event.target.closest("[data-down]") && part.nextElementSibling?.matches(".part")) part.nextElementSibling.after(part);
+      else if (event.target.closest("[data-drop]")) part.remove();
+      else return;
+      changed = true;
+      (part.isConnected ? event.target : add).focus();
+      sync();
+    });
+    parts.addEventListener("input", event => {
+      if (event.target.name === "section_title") event.target.closest(".part").querySelector("[data-name]").textContent = event.target.value || "ללא כותרת";
+    });
     sync();
-  });
-  parts.addEventListener("click", event => {
-    const part = event.target.closest(".part");
-    if (!part) return;
-    if (event.target.closest("[data-up]") && part.previousElementSibling) part.previousElementSibling.before(part);
-    else if (event.target.closest("[data-down]") && part.nextElementSibling?.matches(".part")) part.nextElementSibling.after(part);
-    else if (event.target.closest("[data-drop]")) part.remove();
-    else return;
-    changed = true;
-    (part.isConnected ? event.target : add).focus();
-    sync();
-  });
-  parts.addEventListener("input", event => {
-    if (event.target.name === "section_title") event.target.closest(".part").querySelector("[data-name]").textContent = event.target.value || "ללא כותרת";
-  });
-  sync();
+  }
   form.addEventListener("input", () => { changed = true; });
   form.addEventListener("submit", () => { changed = false; });
   addEventListener("beforeunload", event => { if (changed) event.preventDefault(); });

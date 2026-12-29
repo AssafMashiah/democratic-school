@@ -20,7 +20,7 @@ async function forms(env) {
   const events = (await allEvents(env)).filter(event => !isOver(event));
   return [
     { id: "interest", name: "טופס הבעת עניין", path: "/interest" },
-    { id: "parents", name: "קבוצת ההורים", path: "/parents" },
+    { id: "parents", name: "קבוצת ההורים", path: "/community", hash: "#join" },
     { id: "teachers", name: "הצטרפות לצוות", path: "/teachers" },
     ...events.map(event => ({ id: "event-" + event.id, name: "מפגש: " + event.title, path: event.url, note: eventNote(event) })),
   ];
@@ -30,7 +30,7 @@ async function chosen(env, url) {
   const all = await forms(env);
   const form = all.find(({ id }) => id === (url.searchParams.get("form") || "interest"));
   const label = (url.searchParams.get("label") || "qr").trim().toLowerCase();
-  return { all, form, label, address: form && isLabel(label) ? `${siteOrigin(env, url)}${form.path}?utm_source=${label}` : "" };
+  return { all, form, label, address: form && isLabel(label) ? `${siteOrigin(env, url)}${form.path}?utm_source=${label}${form.hash ?? ""}` : "" };
 }
 
 // The same code on the event's own admin page, with the label "qr".

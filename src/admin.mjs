@@ -14,6 +14,7 @@ import { guides, keySettings } from "./mcp-apps.mjs";
 import { answerConnection, connectPath, connections, createKey, disconnect, readConnection } from "./mcp-auth.mjs";
 import { pagesChange, pagesPath, pagesView } from "./pages-admin.mjs";
 import { pagesOn, saveUpload } from "./pages.mjs";
+import { teamChange, teamPath, teamView } from "./team-admin.mjs";
 import { allow, escapeHtml, json, readBytes, readForm, respond, text } from "./http.mjs";
 import { reportCsv, reportLinks, reportPage, reportsPath, submitted } from "./reports.mjs";
 
@@ -65,7 +66,7 @@ async function currentUser(request, env) {
   return { user, cookies: user ? signedIn(tokens) : signedOut() };
 }
 
-const sections = env => [["/admin", "מפגשים", "events"], ...(pagesOn(env) ? [[pagesPath, "עמודים", "pages"]] : []), ["/admin/locations", "מקומות", "locations"], ["/admin/groups", "קבוצות", "groups"], ...reportLinks, [linksPath, "קישורים ו־QR", "links"], ["/admin/connections", "אפליקציות AI", "connections"]];
+const sections = env => [["/admin", "מפגשים", "events"], ...(pagesOn(env) ? [[pagesPath, "עמודים", "pages"]] : []), [teamPath, "צוות", "teachers"], ["/admin/locations", "מקומות", "locations"], ["/admin/groups", "קבוצות", "groups"], ...reportLinks, [linksPath, "קישורים ו־QR", "links"], ["/admin/connections", "אפליקציות AI", "connections"]];
 
 const frame = (env, user, route, content) => `<div class="app"><aside class="side">
 <a class="brand" href="/admin"><img src="/school-logo.webp" width="32" height="32" alt=""><span>ניהול האתר</span></a>
@@ -378,12 +379,12 @@ async function uploadImage(request, env, user, id, kind) {
   return json({ message: "" });
 }
 
-async function uploadPageImage(request, env, user) {
+async function uploadPageImage(request, env, user, action) {
   if (!env.IMAGES) return json({ message: "שמירת תמונות אינה מוגדרת בסביבה הזו." }, 503);
   const bytes = await readBytes(request, maxImageBytes);
   const image = bytes && readImage(bytes);
   if (!image) return json({ message: "התמונה לא נשמרה. אפשר לשמור תמונת JPG או PNG עד 600KB." }, 400);
-  return json({ url: await saveUpload(env, user, bytes, image) });
+  return json({ url: await saveUpload(env, user, bytes, image, action) });
 }
 
 // An app asks to connect. Only an approved admin gets here, and nothing happens before the button.
@@ -437,7 +438,8 @@ ${tiles("לא זמין כרגע", "המגבלה היא של האפליקציה �
 async function change(request, env, user, route) {
   const upload = route.match(/^\/admin\/events\/([0-9]{1,9})\/images\/(background|logo)$/);
   if (upload) return uploadImage(request, env, user, upload[1], upload[2]);
-  if (route === pagesPath + "/images" && pagesOn(env)) return uploadPageImage(request, env, user);
+  if (route === pagesPath + "/images" && pagesOn(env)) return uploadPageImage(request, env, user, "page.image");
+  if (route === teamPath + "/images") return uploadPageImage(request, env, user, "team.image");
   if (!request.headers.get("Content-Type")?.startsWith("application/x-www-form-urlencoded")) return message(env, "הבקשה לא התקבלה", "יש לשלוח את הטופס מתוך האתר.", 403, user);
   const data = await readForm(request, 512 * 1024); // Hebrew takes six bytes a letter in a form.
   if (!data) return message(env, "הבקשה לא התקבלה", "הטופס ריק או ארוך מדי.", 400, user);
@@ -446,6 +448,12 @@ async function change(request, env, user, route) {
     const answer = await pagesChange(env, user, route, data);
     if (!answer) return message(env, "לא נמצא", "העמוד לא נמצא.", 404, user);
     return answer.location ? redirect(answer.location) : page(env, answer.title, answer.content, { user, route: pagesPath, status: answer.status });
+  }
+
+  if ((route + "/").startsWith(teamPath + "/")) {
+    const answer = await teamChange(env, user, route, data);
+    if (!answer) return message(env, "לא נמצא", "לא נמצא בצוות.", 404, user);
+    return answer.location ? redirect(answer.location) : page(env, answer.title, answer.content, { user, route: teamPath, status: answer.status });
   }
 
   if (route === "/admin/events") {
@@ -525,6 +533,10 @@ async function view(env, user, url) {
     const answer = await pagesView(env, url);
     if (!answer) return message(env, "לא נמצא", "העמוד לא נמצא.", 404, user);
     return answer.html ? respond(answer.html, "text/html", 200, { "x-robots-tag": "noindex, nofollow" }) : page(env, answer.title, answer.content, { user, route: pagesPath, status: answer.status });
+  }
+  if ((route + "/").startsWith(teamPath + "/")) {
+    const answer = await teamView(env, url);
+    return answer ? page(env, answer.title, answer.content, { user, route: teamPath }) : message(env, "לא נמצא", "לא נמצא בצוות.", 404, user);
   }
   if (route === connectPath) return connectPage(env, user, readConnection(url.searchParams, url.origin));
   if (route === "/admin/connections") return connectionsPage(env, user, url.origin);
