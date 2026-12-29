@@ -10,7 +10,7 @@ export const pagesOn = env => env.SCHOOL_PAGES === "on" && Boolean(env.DB);
 export const pagePath = slug => slug === "community" ? "/community" : slug ? "/school/" + slug : "/school";
 // The site needs these two at their own address, so the admin does not change it.
 export const hasFixedPath = page => ["", "community"].includes(page?.slug);
-export const kinds = { text: "טקסט ותמונה", cards: "כרטיסים", questions: "שאלות ותשובות", gallery: "גלריית תמונות" };
+export const kinds = { text: "טקסט ותמונה", cards: "כרטיסים", questions: "שאלות ותשובות", timeline: "ציר זמן", gallery: "גלריית תמונות" };
 export const maxSections = 30;
 const maxImages = 12;
 
@@ -36,14 +36,20 @@ export async function menuPages(env) {
 
 const link = (page, route) => `<a href="${pagePath(page.slug)}"${pagePath(page.slug) === route ? ' aria-current="page"' : ""}>${escapeHtml(page.menu)}</a>`;
 
-// The links of the menu under /school and of the second row of the footer. /community is in the main menu instead.
-const schoolLinks = (pages, route) => pages.filter(page => page.slug !== "community").map(page => link(page, route)).join("");
+// These pages have moved to the main menu, so they leave the menu under /school and the second row of the footer.
+// /community has its own item in public/header.html, and the others get theirs from `pageLinks`.
+const inMainMenu = ["democratic-education"];
+const schoolLinks = (pages, route) => pages.filter(page => ![...inMainMenu, "community"].includes(page.slug)).map(page => link(page, route)).join("");
 
 // What public/header.html and public/footer.html add for these pages. The pages of the חטיבה always come first.
 export function pageLinks(pages, route) {
   const home = pages.find(page => !page.slug);
+  const moved = pages.filter(page => inMainMenu.includes(page.slug));
+  const inSchool = (route === "/school" || route.startsWith("/school/")) && !moved.some(page => pagePath(page.slug) === route);
+  const main = moved.map(page => "\n      " + link(page, route)).join("");
   return {
-    SCHOOL_NAV: home ? `\n      <a href="/school"${route === "/school" || route.startsWith("/school/") ? ' aria-current="true"' : ""}>${escapeHtml(home.menu)}</a>` : "",
+    SCHOOL_NAV: main + (home ? `\n      <a href="/school"${inSchool ? ' aria-current="true"' : ""}>${escapeHtml(home.menu)}</a>` : ""),
+    SCHOOL_MAIN: main,
     SCHOOL_FOOTER: home ? `\n  <div class="shell footer-school"><nav aria-label="עמודי בית הספר היסודי">${schoolLinks(pages, route)}</nav></div>` : "",
   };
 }
@@ -92,6 +98,7 @@ function section({ title, kind, text: value, images }) {
   const body = groups(value).map(({ sort, items }) => {
     if (sort !== "pairs") return html[sort](items);
     if (kind === "questions") return `<div class="answers">${items.map(([question, answer]) => `<details><summary>${escapeHtml(question)}</summary><p>${inline(answer)}</p></details>`).join("")}</div>`;
+    if (kind === "timeline") return `<ol class="page-timeline">${items.map(([when, what]) => `<li><strong>${inline(when)}</strong><span>${inline(what)}</span></li>`).join("")}</ol>`;
     if (kind !== "cards") return html.pairs(items);
     return `<div class="page-cards">${items.map(([name, words]) => {
       const image = images[pairs++];
@@ -126,7 +133,7 @@ export function renderPage(page, pages, { origin, robots }) {
     ORIGIN: escapeHtml(origin), ROBOTS: robots, PATH: route,
     PAGE_NAME: escapeHtml(name),
     PAGE_ABOUT: escapeHtml(page.intro || page.title),
-    PAGE_MENU: pages.length > 1 ? `<nav class="page-menu" aria-label="עמודי בית הספר היסודי"><div class="shell">${schoolLinks(pages, route)}</div></nav>` : "",
+    PAGE_MENU: pages.length > 1 && !inMainMenu.includes(page.slug) ? `<nav class="page-menu" aria-label="עמודי בית הספר היסודי"><div class="shell">${schoolLinks(pages, route)}</div></nav>` : "",
     PAGE_TOP: pageTop(page),
     PAGE_SECTIONS: page.sections.map(section).join("\n"),
   });

@@ -55,9 +55,19 @@ for (const { slug } of pages.filter(({ slug }) => !["team", "community"].include
   for (const [, to] of body.matchAll(/href="(\/school[^"?.#]*)"/g)) assert.equal((await get(to)).status, to === "/school/community" ? 301 : 200, to);
   // Their menu and the footer lead to all of them, and not to the two that joined other pages.
   assert.doesNotMatch(body, /\/school\/team|href="\/community">הקהילה הדמוקרטית/, path);
+  // The page about democratic education is in the main menu, after the pages of the חטיבה, and not in this one.
+  const top = body.match(/<nav id="links"[^]*?<\/nav>/)[0];
+  assert.ok(top.indexOf('href="/slides"') < top.indexOf('href="/school/democratic-education"'), path);
+  assert.equal(top.split("aria-current").length, 2, path);
+  assert.equal(body.slice(body.indexOf("<footer")).split('href="/school/democratic-education"').length, 2, path);
+  if (slug === "democratic-education") {
+    assert.match(top, /href="\/school\/democratic-education" aria-current="page"/);
+    assert.doesNotMatch(body, /class="page-menu"/);
+    continue;
+  }
   const menu = body.match(/<nav class="page-menu"[^]*?<\/nav>/)[0];
   assert.deepEqual([...menu.matchAll(/href="([^"]+)"/g)].map(match => match[1]),
-    ["/school", "/school/democratic-education", "/school/day", "/school/faq", "/school/join", "/school/contact"]);
+    ["/school", "/school/day", "/school/faq", "/school/join", "/school/contact"]);
   assert.ok(body.slice(body.indexOf("footer-school")).includes('href="/school/faq"'), path);
   assert.equal((await get(`/${slug || "index"}.html`)).headers.get("location"), path);
 }
@@ -137,6 +147,9 @@ assert.match(preview, /<dt>שם<\/dt>/);
 assert.match(preview, /href="https:\/\/a\.example\/\?a=1&amp;b=2">טוב/);
 assert.match(preview, /class="button" href="\/school\/day"/);
 assert.doesNotMatch(preview, /href="(javascript|\/\/)/);
+const { renderPage } = await import("./pages.mjs");
+assert.match(renderPage({ slug: "x", menu: "x", title: "x", intro: "", images: [], sections: [{ title: "", kind: "timeline", text: "1921 | <b>", images: [] }] }, [], { origin, robots: "" }),
+  /<ol class="page-timeline"><li><strong>1921<\/strong><span>&lt;b&gt;<\/span><\/li><\/ol>/);
 assert.match(preview, /alt="&quot;תיאור&quot;"/);
 
 // What is wrong comes back with what was typed.
