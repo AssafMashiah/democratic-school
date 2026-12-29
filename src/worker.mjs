@@ -13,7 +13,7 @@ import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } fro
 import { applyTeacher, teacherForm } from "./teachers.mjs";
 import { withLinks } from "./rich-text.mjs";
 import { teamPage } from "./team.mjs";
-import { communityPage, fill, menuPages, pageLinks, pagePath, servePage } from "./pages.mjs";
+import { communityPage, educationPart, fill, menuPages, pageLinks, pagePath, servePage } from "./pages.mjs";
 import assets, { versions } from "./assets.mjs";
 
 const dataset = "9ad3862c-8391-4b2f-84a4-2d4c68625f4b";
@@ -57,6 +57,7 @@ const movedImages = /^\/(?:presentation|sapling|families|lab|mentor|neighbors|me
 const movedPages = {
   "/parents": ["/community", "#join"],
   "/school/community": ["/community"], "/community.html": ["/community"],
+  "/school/democratic-education": ["/pedagogy", "#democratic-education"], "/democratic-education.html": ["/pedagogy", "#democratic-education"],
   "/school/team": ["/faculty", "#pre"], "/team.html": ["/faculty", "#pre"],
 };
 
@@ -312,6 +313,7 @@ export default {
       ...pageLinks(pages, route),
       ...team,
       ...(route === "/community" ? await communityPage(env, pages) : {}),
+      ...(route === "/pedagogy" ? await educationPart(env, pages) : {}),
       ...content,
       ...(event ? {
         EVENT_TABS: `<nav class="event-tabs" aria-label="תצוגת המפגש">
@@ -349,7 +351,7 @@ export default {
     }
     if (route === "/sitemap.xml" && live) {
       const sitemap = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + escapeHtml(origin) + '/</loc></url><url><loc>' + escapeHtml(origin) + '/pedagogy</loc></url>' +
-        ["/slides", "/community", "/calendar", "/faculty", "/teachers", ...listed.map(e => escapeHtml(e.url)), ...pages.map(e => pagePath(e.slug)).filter(path => path !== "/community")].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
+        ["/slides", "/community", "/calendar", "/faculty", "/teachers", ...listed.map(e => escapeHtml(e.url)), ...pages.map(e => pagePath(e.slug)).filter(path => !["/community", "/pedagogy"].includes(path))].map(path => "<url><loc>" + escapeHtml(origin) + path + "</loc></url>").join("") + "</urlset>";
       return respond(request.method === "HEAD" ? null : sitemap, "application/xml", 200);
     }
     if (!event && !Object.hasOwn(types, route)) return notFound();
