@@ -20,10 +20,10 @@
 <script type="module" src="/analytics.js"></script>
 </head><body>
 <!--navigation-->
-<main class="shell invitation event-page" id="main">
+<main class="shell invitation event-page" data-audience="{{EVENT_AUDIENCE}}" id="main">
   <div class="event-nav"><a class="back" href="/calendar">לכל המפגשים</a>{{EVENT_TABS}}</div>
-  <section class="{{EVENT_TOP}}">
-    {{EVENT_BROCHURE}}
+  <div class="event-brand"><p>הדמוקרטי<i>.</i><span>{{EVENT_LEVEL}}</span></p>{{EVENT_BROCHURE}}</div>
+  <section class="event-hero">
     <div>
       {{EVENT_LOGO}}
       <p class="eyebrow">מפגש חשיפה למשפחות בהרצליה</p>

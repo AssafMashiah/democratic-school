@@ -97,7 +97,6 @@ export function renderCommunity(escape, data = community, now = Date.now(), curr
     EVENT_SHARE_TITLE: current ? escape(current.title + " | " + shortDay.format(new Date(current.start))) : "",
     EVENT_SUMMARY: current ? escape(summary(current, plainWhen(current))) : "",
     EVENT_SHARE: current ? shareTags(current, origin) : "",
-    EVENT_TOP: current?.background ? "event-hero event-top" : "event-hero",
     EVENT_LOGO: current ? logoTag(current) : "",
     EVENT_QUESTIONS: current ? questionList(current, escape) : "",
     EVENT_DATA: current ? eventData(current, origin) : "",
@@ -105,7 +104,7 @@ export function renderCommunity(escape, data = community, now = Date.now(), curr
     EVENT_WHEN: current ? '<time datetime="' + escape(current.start) + '"><strong>' + part(current, { weekday: "long", day: "numeric", month: "long" }) + '</strong><span>' +
       (dateOnly(current) ? part(current, { year: "numeric" }) : "בשעה " + part(current, { timeStyle: "short" })) + '</span></time>' : "",
     EVENT_LOCATION: current ? place(current, escape) : "",
-    EVENT_NOTE: details(current && !isOver(current, now) ? richText(current.note || "", escape) : "<p>המפגש עבר.</p>"),
+    EVENT_NOTE: details(current && !isOver(current, now) ? richText(current.rest ?? current.note ?? "", escape) : "<p>המפגש עבר.</p>"),
     EVENT_MAP: current ? escape(mapUrl(current)) : "",
     NEXT: events.length ? 'המפגש הבא · ' + escape(events[0].title) + '<br>' + when(events[0]) : recaps.length ? escape(recaps[0].title) + '<br>' + when(recaps[0]) : "ללוח המפגשים ←",
     EVENTS: events.map(e => '<article>' + when(e) + '<h3>' + escape(e.title) + '</h3>' + escape(e.location) +
