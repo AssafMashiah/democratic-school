@@ -27,12 +27,22 @@
 .school-page main .beside .page-images img + img, .school-page main .beside .page-images img:has(+ img) { aspect-ratio:3/4 }
 .gallery .page-images { grid-template-columns:repeat(auto-fit,minmax(min(100%,11.5rem),1fr)) }
 .page-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),20.5rem)); gap:1.25rem; margin-bottom:1rem }
+@media(min-width:741px) { .page-section .page-cards:has(> :nth-child(3):last-child) { grid-template-columns:repeat(3,minmax(0,1fr)) } }
 .page-cards article { padding:.6rem .6rem 1rem; border:1px solid #25493320; border-radius:1.6rem; background:#fff }
 .page-cards :is(h3,p) { margin:.75rem .75rem 0 }
 .page-cards h3 { font-size:1.4rem }
 .page-cards p { color:var(--muted) }
+/* A line with a point for each date: across the page on a computer, down the page on a phone. */
+.page-timeline { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); margin:2rem 0 0; padding:0; list-style:none }
+.page-section .page-timeline li { position:relative; padding:1.5rem 0 0; padding-inline-end:1.25rem; border-top:3px solid #21442e40 }
+.page-timeline li::before { content:""; position:absolute; top:-.6rem; inset-inline-start:0; width:1rem; height:1rem; border-radius:50%; background:var(--clay) }
+.page-timeline strong { display:block; margin-bottom:.35rem; color:var(--green); font-size:clamp(1.5rem,2.4vw,2.1rem); line-height:1.1 }
 .page-section .answers { max-width:52rem }
 @media(max-width:740px) {
+ .page-timeline { grid-auto-flow:row; margin-top:1.25rem; margin-inline-start:.5rem }
+ .page-section .page-timeline li { padding:0 1.5rem 1.5rem 0; border-top:none; border-inline-start:3px solid #21442e40 }
+ .page-section .page-timeline li:last-child { padding-bottom:0 }
+ .page-timeline li::before { top:.15rem; inset-inline-start:-.6rem }
  .school-page .beside { grid-template-columns:minmax(0,1fr) }
  .page-section .shell:not(.beside) dl div { grid-template-columns:minmax(0,1fr) }
  .gallery .page-images { grid-template-columns:1fr 1fr }

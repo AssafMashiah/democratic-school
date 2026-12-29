@@ -618,10 +618,15 @@ textarea { display:block; width:100%; min-height:7rem; margin-top:.25rem; paddin
 /* The second row of the footer: the pages of the elementary school. */
 .footer-school { margin-top:.6rem; padding-top:.6rem; border-top:1px solid #ffffff38 }
 
-/* The menu has one more item where these pages show. It stays in one line on narrow computers and tablets. */
+/* The menu has two more items where these pages show. It stays in one line on narrow computers and tablets. */
 @media(min-width:981px) and (max-width:1200px) {
  .mast nav:has([href="/school"]) { gap:.9rem; font-size:.9rem; white-space:nowrap }
  .mast nav:has([href="/school"]) .button { padding-inline:.9rem; font-size:.9rem }
+}
+@media(min-width:981px) and (max-width:1090px) {
+ .mast:has([href="/school"]) .brand { gap:.4rem; font-size:.95rem; white-space:nowrap }
+ .mast nav:has([href="/school"]) { gap:.65rem; font-size:.84rem }
+ .mast nav:has([href="/school"]) .button { padding-inline:.75rem; font-size:.84rem }
 }
 
 /* /faculty: the switch between the team of the חטיבה (blue) and of the יסודי (green), and the colours of the page below it.
