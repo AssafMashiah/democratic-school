@@ -7,5 +7,5 @@ if ("IntersectionObserver" in window) {
       else if (isIntersecting) { target.classList.add("playing"); observer.unobserve(target); }
     }
   }, { threshold: 0.35 });
-  document.querySelectorAll(".art, .model-map, .journey").forEach(block => observer.observe(block));
+  document.querySelectorAll(".art, .model-map").forEach(block => observer.observe(block));
 }

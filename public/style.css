@@ -349,14 +349,6 @@ dd { margin:0 }
 .model-map li strong { margin-top:.4rem; color:var(--green); font-size:1.15rem }
 .links { position:absolute; inset:0; width:100%; height:100% }
 .links path { fill:none; stroke:#edb33b; stroke-width:3; vector-effect:non-scaling-stroke; stroke-dasharray:100 }
-.unit-cards { display:grid; grid-template-columns:repeat(4,1fr); gap:1.15rem; margin-top:1.4rem }
-.unit-cards h3 { margin:.8rem 0 .25rem }
-.unit-cards p { margin:0; color:var(--muted); line-height:1.5 }
-.unit-cards .outcome { margin-top:.3rem; color:var(--ink); font-weight:700 }
-.journey-title { margin:1.8rem 0 .8rem; font-size:1.4rem }
-.journey { display:grid; grid-template-columns:repeat(3,1fr); gap:1.15rem }
-.journey img { display:block; width:100%; height:auto; aspect-ratio:2/1; object-fit:cover; border-radius:1.2rem }
-.journey strong { display:block; margin-top:.7rem; color:var(--clay-dark); font-size:1.15rem }
 .answers details ul { margin:0 0 1.2rem; padding-inline-start:1.3rem }
 .answers .button { margin-top:1.5rem }
 .standards { display:grid; grid-template-columns:repeat(4,1fr); gap:1.25rem 2rem; margin-top:1.4rem }
@@ -378,7 +370,7 @@ dd { margin:0 }
   .day-picker:has(#noa:checked) .path-noa,.day-picker:has(#itai:checked) .path-itai,.day-picker:has(#tamar:checked) .path-tamar { display:grid }
 }
 @media(max-width:900px) {
-  .unit-cards,.standards { grid-template-columns:1fr 1fr }
+  .standards { grid-template-columns:1fr 1fr }
   .path { grid-template-columns:1fr }
   .path li { padding:0 1.5rem 1rem 0; border-top:0; border-inline-start:3px solid #a9c39b }
   .path li::before { top:.25rem; inset-inline-start:-.6rem }
@@ -389,28 +381,12 @@ dd { margin:0 }
   .model-map { grid-template-columns:1fr 1fr; gap:.75rem }
   .model-map .core { grid-row:1 }
   .links { display:none }
-  .unit-cards { gap:1.2rem .9rem }
-  .unit-cards h3 { font-size:1.05rem }
-  .unit-cards p { font-size:.92rem }
-  .journey { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; margin-inline:-1rem; padding-inline:1rem; scroll-padding-inline:1rem }
-  .journey li { flex:0 0 78%; scroll-snap-align:start }
   .day-picker fieldset { gap:.5rem }
   .day-picker label { flex-direction:column; align-items:stretch; gap:.3rem; text-align:center; font-size:.82rem }
   .day-picker label svg { width:100% }
   .day-picker label span { padding:0 .2rem .5rem }
 }
 @media(prefers-reduced-motion:no-preference) {
-  .playing .window { animation:light 1.6s ease-in-out 3 alternate }
-  .playing .w1 { animation-delay:.25s } .playing .w2 { animation-delay:.5s } .playing .w3 { animation-delay:.75s } .playing .w4 { animation-delay:1s }
-  .playing .signal { animation:light .8s ease-in-out 6 alternate }
-  .playing .bus { animation:drive 4.8s ease-in-out }
-  .playing .bar { transform-box:fill-box; transform-origin:bottom; animation:beat .6s ease-in-out 8 alternate }
-  .playing .b1 { animation-delay:.12s } .playing .b2 { animation-delay:.3s } .playing .b3 { animation-delay:.2s } .playing .b4 { animation-delay:.4s }
-  .playing .string { transform-box:fill-box; transform-origin:center; animation:vibrate .3s ease-in-out 16 alternate }
-  .playing .note { animation:bob 1.2s ease-in-out 4 alternate }
-  .pulse path { stroke-dasharray:14 200; stroke-dashoffset:15 }
-  .playing .pulse path { animation:travel 1.6s linear 3 }
-  .playing .lens { animation:search 4.8s ease-in-out }
   .playing .trail,.playing .tick { stroke-dasharray:100; animation:draw 2s ease-out both }
   .playing .flag { transform-box:fill-box; transform-origin:bottom; animation:grow .5s ease-out both .7s }
   .playing .f1 { animation-delay:1.2s } .playing .f2 { animation-delay:1.8s }
@@ -419,17 +395,8 @@ dd { margin:0 }
   .playing .tick { animation-delay:1s; animation-duration:.6s }
   .playing .links path { animation:draw 1.2s ease-out both }
   .playing.model-map li { animation:arrive .5s ease-out both .5s }
-  .playing.journey li { animation:arrive .6s ease-out both }
-  .playing.journey li:nth-child(2) { animation-delay:.2s } .playing.journey li:nth-child(3) { animation-delay:.4s }
   .path li { animation:arrive .4s ease-out both }
   .path li:nth-child(2) { animation-delay:.08s } .path li:nth-child(3) { animation-delay:.16s } .path li:nth-child(4) { animation-delay:.24s } .path li:nth-child(5) { animation-delay:.32s } .path li:nth-child(6) { animation-delay:.4s }
-  @keyframes light { from { opacity:1 } to { opacity:.25 } }
-  @keyframes drive { from { transform:translateX(-210px) } to { transform:none } }
-  @keyframes beat { from { transform:none } to { transform:scaleY(.35) } }
-  @keyframes vibrate { from { transform:none } to { transform:scaleY(-1) } }
-  @keyframes bob { from { transform:none } to { transform:translateY(-9px) } }
-  @keyframes travel { from { stroke-dashoffset:14 } to { stroke-dashoffset:-100 } }
-  @keyframes search { 30% { transform:translate(66px,6px) } 65% { transform:translate(24px,44px) } }
   @keyframes draw { from { stroke-dashoffset:100 } to { stroke-dashoffset:0 } }
   @keyframes grow { from { transform:scale(0) } }
   @keyframes rise { from { transform:translateY(80px) } }
@@ -618,15 +585,10 @@ textarea { display:block; width:100%; min-height:7rem; margin-top:.25rem; paddin
 /* The second row of the footer: the pages of the elementary school. */
 .footer-school { margin-top:.6rem; padding-top:.6rem; border-top:1px solid #ffffff38 }
 
-/* The menu has two more items where these pages show. It stays in one line on narrow computers and tablets. */
+/* The menu has one more item where these pages show. It stays in one line on narrow computers and tablets. */
 @media(min-width:981px) and (max-width:1200px) {
  .mast nav:has([href="/school"]) { gap:.9rem; font-size:.9rem; white-space:nowrap }
  .mast nav:has([href="/school"]) .button { padding-inline:.9rem; font-size:.9rem }
-}
-@media(min-width:981px) and (max-width:1090px) {
- .mast:has([href="/school"]) .brand { gap:.4rem; font-size:.95rem; white-space:nowrap }
- .mast nav:has([href="/school"]) { gap:.65rem; font-size:.84rem }
- .mast nav:has([href="/school"]) .button { padding-inline:.75rem; font-size:.84rem }
 }
 
 /* /faculty: the switch between the team of the חטיבה (blue) and of the יסודי (green), and the colours of the page below it.

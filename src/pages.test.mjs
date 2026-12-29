@@ -44,7 +44,7 @@ assert.equal((await post("/admin/pages", { title: "x", menu: "x", slug: "x" }, {
 // On: every page of the earlier site opens, with its photos, and the earlier addresses lead to it.
 const pages = db.prepare("SELECT slug, menu FROM pages ORDER BY position").all();
 assert.equal(pages.length, 8);
-for (const { slug } of pages.filter(({ slug }) => !["team", "community"].includes(slug))) {
+for (const { slug } of pages.filter(({ slug }) => !["team", "community", "democratic-education"].includes(slug))) {
   const path = slug ? "/school/" + slug : "/school";
   const response = await get(path);
   assert.equal(response.status, 200, path);
@@ -52,19 +52,9 @@ for (const { slug } of pages.filter(({ slug }) => !["team", "community"].include
   assert.doesNotMatch(body, /\{\{[A-Z_]+\}\}|ליבה|wixstatic|\]\(/, path);
   for (const tag of ["<title>", 'name="description"', 'property="og:title"', 'property="og:description"', 'property="og:url"']) assert.ok(body.includes(tag), path + tag);
   for (const [, file] of body.matchAll(/src="\/images\/([^"]+)"/g)) assert.ok(existsSync("static/images/" + file), file);
-  for (const [, to] of body.matchAll(/href="(\/school[^"?.#]*)"/g)) assert.equal((await get(to)).status, to === "/school/community" ? 301 : 200, to);
+  for (const [, to] of body.matchAll(/href="(\/school[^"?.#]*)"/g)) assert.equal((await get(to)).status, ["/school/community", "/school/democratic-education"].includes(to) ? 301 : 200, to);
   // Their menu and the footer lead to all of them, and not to the two that joined other pages.
   assert.doesNotMatch(body, /\/school\/team|href="\/community">הקהילה הדמוקרטית/, path);
-  // The page about democratic education is in the main menu, after the pages of the חטיבה, and not in this one.
-  const top = body.match(/<nav id="links"[^]*?<\/nav>/)[0];
-  assert.ok(top.indexOf('href="/slides"') < top.indexOf('href="/school/democratic-education"'), path);
-  assert.equal(top.split("aria-current").length, 2, path);
-  assert.equal(body.slice(body.indexOf("<footer")).split('href="/school/democratic-education"').length, 2, path);
-  if (slug === "democratic-education") {
-    assert.match(top, /href="\/school\/democratic-education" aria-current="page"/);
-    assert.doesNotMatch(body, /class="page-menu"/);
-    continue;
-  }
   const menu = body.match(/<nav class="page-menu"[^]*?<\/nav>/)[0];
   assert.deepEqual([...menu.matchAll(/href="([^"]+)"/g)].map(match => match[1]),
     ["/school", "/school/day", "/school/faq", "/school/join", "/school/contact"]);
@@ -107,6 +97,21 @@ assert.doesNotMatch(await html("/community"), /שלושה שותפים|\{\{/);
 assert.match(await html("/community"), /<h1>הקהילה<\/h1>[^]*id="parents-form"/);
 db.exec("UPDATE pages SET published = 1 WHERE slug = 'community'");
 assert.equal((await html("/sitemap.xml")).split("/community<").length, 2);
+
+// The pedagogy page ends with the page about democratic education, whose questions join its own.
+assert.equal((await get("/school/democratic-education")).headers.get("location"), "/pedagogy#democratic-education");
+assert.equal((await get("/democratic-education.html")).headers.get("location"), "/pedagogy#democratic-education");
+db.prepare("UPDATE pages SET sections = ? WHERE slug = 'democratic-education'").run(JSON.stringify([
+  { title: "Line", kind: "timeline", text: "1921 | One", images: [] }, { title: "Asked", kind: "questions", text: "Why? | <b>", images: [] }]));
+const pedagogy = await html("/pedagogy");
+assert.ok(pedagogy.indexOf('id="school-day"') < pedagogy.indexOf('id="democratic-education"') && pedagogy.indexOf('class="page-timeline"') < pedagogy.indexOf("<summary>Why?</summary><p>&lt;b&gt;</p>"));
+assert.ok(pedagogy.indexOf("עוד שאלות") < pedagogy.indexOf("<summary>Why?"));
+assert.doesNotMatch(pedagogy, /יחידות לימוד|id="units"|\{\{|>Asked</);
+assert.equal(pedagogy.split("<h1").length, 2);
+assert.equal((await html("/sitemap.xml")).split("/pedagogy<").length, 2);
+const alone = await html("/pedagogy", "", blind);
+assert.doesNotMatch(alone, /from-school|\{\{/);
+assert.match(alone, /עוד שאלות/);
 
 // A database without the table leaves the rest of the site working.
 const old = { ...env, DB: { ...env.DB, prepare: sql => { if (/\bpages\b/.test(sql)) throw new Error("no such table: pages"); return statement(sql); } } };

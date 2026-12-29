@@ -1,5 +1,6 @@
 // Pages that are edited in the admin and shown under /school: the pages of the elementary school.
-// The page `community` is the exception: its text opens /community, above the form for parents (public/community.html).
+// Two pages are shown inside other pages: `community` opens /community, above the form for parents (public/community.html),
+// and `democratic-education` is the last part of /pedagogy, before the questions (public/pedagogy.html).
 // They show only where SCHOOL_PAGES is "on" (wrangler.jsonc). Everywhere else the site stays as if they did not exist.
 import { escapeHtml, respond, text } from "./http.mjs";
 import { withLinks } from "./rich-text.mjs";
@@ -7,9 +8,10 @@ import { audit } from "./admins.mjs";
 import assets from "./assets.mjs";
 
 export const pagesOn = env => env.SCHOOL_PAGES === "on" && Boolean(env.DB);
-export const pagePath = slug => slug === "community" ? "/community" : slug ? "/school/" + slug : "/school";
-// The site needs these two at their own address, so the admin does not change it.
-export const hasFixedPath = page => ["", "community"].includes(page?.slug);
+const elsewhere = { community: "/community", "democratic-education": "/pedagogy" };
+export const pagePath = slug => Object.hasOwn(elsewhere, slug) ? elsewhere[slug] : slug ? "/school/" + slug : "/school";
+// The site needs these at their own address, so the admin does not change it.
+export const hasFixedPath = page => page?.slug === "" || Object.hasOwn(elsewhere, page?.slug ?? "");
 export const kinds = { text: "טקסט ותמונה", cards: "כרטיסים", questions: "שאלות ותשובות", timeline: "ציר זמן", gallery: "גלריית תמונות" };
 export const maxSections = 30;
 const maxImages = 12;
@@ -36,20 +38,14 @@ export async function menuPages(env) {
 
 const link = (page, route) => `<a href="${pagePath(page.slug)}"${pagePath(page.slug) === route ? ' aria-current="page"' : ""}>${escapeHtml(page.menu)}</a>`;
 
-// These pages have moved to the main menu, so they leave the menu under /school and the second row of the footer.
-// /community has its own item in public/header.html, and the others get theirs from `pageLinks`.
-const inMainMenu = ["democratic-education"];
-const schoolLinks = (pages, route) => pages.filter(page => ![...inMainMenu, "community"].includes(page.slug)).map(page => link(page, route)).join("");
+// The links of the menu under /school and of the second row of the footer. The main menu leads to the pages in `elsewhere`.
+const schoolLinks = (pages, route) => pages.filter(page => !Object.hasOwn(elsewhere, page.slug)).map(page => link(page, route)).join("");
 
 // What public/header.html and public/footer.html add for these pages. The pages of the חטיבה always come first.
 export function pageLinks(pages, route) {
   const home = pages.find(page => !page.slug);
-  const moved = pages.filter(page => inMainMenu.includes(page.slug));
-  const inSchool = (route === "/school" || route.startsWith("/school/")) && !moved.some(page => pagePath(page.slug) === route);
-  const main = moved.map(page => "\n      " + link(page, route)).join("");
   return {
-    SCHOOL_NAV: main + (home ? `\n      <a href="/school"${inSchool ? ' aria-current="true"' : ""}>${escapeHtml(home.menu)}</a>` : ""),
-    SCHOOL_MAIN: main,
+    SCHOOL_NAV: home ? `\n      <a href="/school"${route === "/school" || route.startsWith("/school/") ? ' aria-current="true"' : ""}>${escapeHtml(home.menu)}</a>` : "",
     SCHOOL_FOOTER: home ? `\n  <div class="shell footer-school"><nav aria-label="עמודי בית הספר היסודי">${schoolLinks(pages, route)}</nav></div>` : "",
   };
 }
@@ -92,12 +88,14 @@ const html = {
 
 export const picture = (image, first = false) => `<img src="${escapeHtml(image.url)}" alt="${escapeHtml(image.alt)}" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
 
+const answers = items => items.map(([question, answer]) => `<details><summary>${escapeHtml(question)}</summary><p>${inline(answer)}</p></details>`).join("");
+
 function section({ title, kind, text: value, images }) {
   const heading = title ? `<h2>${escapeHtml(title)}</h2>` : "";
   let pairs = 0;
   const body = groups(value).map(({ sort, items }) => {
     if (sort !== "pairs") return html[sort](items);
-    if (kind === "questions") return `<div class="answers">${items.map(([question, answer]) => `<details><summary>${escapeHtml(question)}</summary><p>${inline(answer)}</p></details>`).join("")}</div>`;
+    if (kind === "questions") return `<div class="answers">${answers(items)}</div>`;
     if (kind === "timeline") return `<ol class="page-timeline">${items.map(([when, what]) => `<li><strong>${inline(when)}</strong><span>${inline(what)}</span></li>`).join("")}</ol>`;
     if (kind !== "cards") return html.pairs(items);
     return `<div class="page-cards">${items.map(([name, words]) => {
@@ -114,6 +112,20 @@ function section({ title, kind, text: value, images }) {
 
 const pageTop = ({ title, intro, images: [image] }, button = "") => `<div class="shell page-top${image ? " beside" : ""}"><div><h1>${escapeHtml(title)}</h1>${
   intro ? `<p class="lead">${inline(intro)}</p>` : ""}${button}</div>${image ? picture(image, true) : ""}</div>`;
+
+// The part of /pedagogy about democratic education. Its questions join the questions of that page.
+export async function educationPart(env, pages) {
+  const found = pages.find(page => page.slug === "democratic-education");
+  const page = found && await pageById(env, found.id).catch(() => null);
+  if (!page) return { EDUCATION: "", EDUCATION_QUESTIONS: "" };
+  const { title, intro, images: [image], sections } = page;
+  const asked = sections.filter(one => one.kind === "questions");
+  return {
+    EDUCATION: `<div class="from-school" id="democratic-education"><div class="shell page-top${image ? " beside" : ""}"><div><p class="eyebrow">בית הספר היסודי</p><h2>${escapeHtml(title)}</h2>${
+      intro ? `<p class="lead">${inline(intro)}</p>` : ""}</div>${image ? picture(image) : ""}</div>${sections.filter(one => !asked.includes(one)).map(section).join("\n")}</div>`,
+    EDUCATION_QUESTIONS: answers(asked.flatMap(one => groups(one.text)).filter(group => group.sort === "pairs").flatMap(group => group.items)),
+  };
+}
 
 // The first part of /community. Without the page, or while it is a draft, only the form for parents shows below it.
 export async function communityPage(env, pages) {
@@ -133,7 +145,7 @@ export function renderPage(page, pages, { origin, robots }) {
     ORIGIN: escapeHtml(origin), ROBOTS: robots, PATH: route,
     PAGE_NAME: escapeHtml(name),
     PAGE_ABOUT: escapeHtml(page.intro || page.title),
-    PAGE_MENU: pages.length > 1 && !inMainMenu.includes(page.slug) ? `<nav class="page-menu" aria-label="עמודי בית הספר היסודי"><div class="shell">${schoolLinks(pages, route)}</div></nav>` : "",
+    PAGE_MENU: pages.length > 1 ? `<nav class="page-menu" aria-label="עמודי בית הספר היסודי"><div class="shell">${schoolLinks(pages, route)}</div></nav>` : "",
     PAGE_TOP: pageTop(page),
     PAGE_SECTIONS: page.sections.map(section).join("\n"),
   });
