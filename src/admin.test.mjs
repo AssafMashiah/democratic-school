@@ -131,7 +131,9 @@ assert.equal((await get("/events/99", {})).status, 404);
 
 // Places: the navigation button uses the link, then the Google location, then the place itself.
 const mapOf = async route => (await (await get(route, {})).text()).match(/href="([^"]*)">ניווט/)[1];
-assert.equal(await mapOf("/events/2026-12-27?view=summary"), "https://www.google.com/maps/search/?api=1&amp;query=Jabotinski%20St%2029%2C%20Herzliya%2C%204680001%2C%20Israel");
+// The migration holds the earlier house number, and an applied migration is never edited.
+db.prepare("UPDATE events SET location = ? WHERE id = 1").run(community.events[0].location);
+assert.equal(await mapOf("/events/2026-12-27?view=summary"), "https://www.google.com/maps/search/?api=1&amp;query=Jabotinski%20St%2025%2C%20Herzliya%2C%204680001%2C%20Israel");
 assert.ok((await mapOf("/events/2099-01-12")).endsWith("query=" + encodeURIComponent(meeting.location)));
 await post("/admin/events/2", { ...meeting, google_address: "Town Hall" });
 assert.match(await mapOf("/events/2099-01-12"), /query=Town%20Hall$/);
