@@ -7,8 +7,8 @@ export const community = {
   // Shown only when the database cannot be read. Events are managed in /admin.
   events: [
     { title: "חשיפת החטיבה למשפחות בהרצליה", start: "2026-12-27", url: "/events/2026-12-27",
-      location: "בית החינוך הדמוקרטי ע״ש יאנוש קורצ׳אק, פארק הרצליה שלב ב׳, ז׳בוטינסקי 29, הרצליה 4680001",
-      google_address: "Jabotinski St 29, Herzliya, 4680001, Israel",
+      location: "בית החינוך הדמוקרטי ע״ש יאנוש קורצ׳אק, פארק הרצליה שלב ב׳, ז׳בוטינסקי 25, הרצליה 4680001",
+      google_address: "Jabotinski St 25, Herzliya, 4680001, Israel",
       note: "שעת המפגש תפורסם בהמשך." }
   ],
   materials: [
