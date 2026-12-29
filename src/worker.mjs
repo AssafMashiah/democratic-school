@@ -2,7 +2,7 @@ import { community, isOver, renderCommunity } from "./community.mjs";
 import { calendarFeed, calendarPage, feedPath } from "./calendar.mjs";
 import { committees } from "./committees.mjs";
 import { findEvent, hasRecap, loadEvents, recapOf, recapsOf, register, registrationForm, validMaterial } from "./events.mjs";
-import { brochureLink, brochureRoute, brochureUrl, serveBrochure } from "./brochure.mjs";
+import { audienceOf, audiences, brochureLink, brochureRoute, brochureUrl, serveBrochure, shortDate } from "./brochure.mjs";
 import { serveImage, withBackground } from "./event-images.mjs";
 import { handleAdmin, isAdminRoute } from "./admin.mjs";
 import { handleMcp } from "./mcp.mjs";
@@ -11,7 +11,7 @@ import { countCompleted, countOpened, isLabel } from "./measure.mjs";
 import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
 import { applyTeacher, teacherForm } from "./teachers.mjs";
-import { withLinks } from "./rich-text.mjs";
+import { splitIntro, withLinks } from "./rich-text.mjs";
 import { teamPage } from "./team.mjs";
 import { communityPage, educationPart, fill, menuPages, pageLinks, pagePath, servePage } from "./pages.mjs";
 import assets, { versions } from "./assets.mjs";
@@ -299,14 +299,17 @@ export default {
       });
     }
     const recap = event && recapOf(event);
+    const audience = event && audienceOf(event);
     if (summary) {
       page = "/event-template";
       event = { ...event, title: recap.title || "סיכום המפגש · " + event.title, note: recap.intro || "",
         questions: recap.questions?.length ? recap.questions : event.questions, url: event.url + "?view=summary" };
     }
+    // The fixed page public/families.html has an introduction of its own.
+    const { intro, rest } = page === "/event-template" ? splitIntro(event?.note) : {};
     const registration = event && !summary ? registrationForm(event, accepting) : "";
     const isPage = page === "/event-template" || types[route] === "text/html";
-    const content = isPage ? renderCommunity(escapeHtml, { ...community, whatsapp: event?.whatsapp || community.whatsapp, events: event ? [event] : listed ?? community.events, recaps: listed && recapsOf(listed, now) }, now, event, origin) : {};
+    const content = isPage ? renderCommunity(escapeHtml, { ...community, whatsapp: event?.whatsapp || community.whatsapp, events: event ? [event] : listed ?? community.events, recaps: listed && recapsOf(listed, now) }, now, event && { ...event, rest }, origin) : {};
     const pages = isPage || route === "/sitemap.xml" ? await menuPages(env) : [];
     const team = route === "/faculty" ? await teamPage(env, pages) : undefined;
     const replacements = {
@@ -322,7 +325,11 @@ export default {
         </nav>`,
         EVENT_BROCHURE: event.id && !isOver(event, now) ? brochureLink(event) : "",
         EVENT_HEADING: content.EVENT_TITLE,
-        EVENT_INTRO: summary && recap.intro ? '<p class="recap-text">' + withLinks(recap.intro, escapeHtml) + '</p>' : "",
+        EVENT_AUDIENCE: audience,
+        EVENT_LEVEL: audiences[audience].level,
+        EVENT_INTRO: summary ? recap.intro ? '<p class="recap-text">' + withLinks(recap.intro, escapeHtml) + '</p>' : "" :
+          intro ? '<p class="lead">' + withLinks(intro, escapeHtml) + '</p>' : "",
+        EVENT_SHORT_DATE: `<time datetime="${escapeHtml(event.start)}">${escapeHtml(shortDate(event))}</time>`,
         EVENT_BUTTONS: eventButtons(recap, recapped, summary, route, content.WHATSAPP),
         EVENT_SLIDES: isOver(event, now) ? "" : '<p><a href="/slides">לצפייה במצגת החטיבה</a></p>',
         ...(summary ? { EVENT_NOTE: "" } : {}),

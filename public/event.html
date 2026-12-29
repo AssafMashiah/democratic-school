@@ -20,15 +20,15 @@
 <script type="module" src="/analytics.js"></script>
 </head><body>
 <!--navigation-->
-<main class="shell invitation event-page" id="main">
+<main class="shell invitation event-page" data-audience="{{EVENT_AUDIENCE}}" id="main">
   <div class="event-nav"><a class="back" href="/calendar">לכל המפגשים</a>{{EVENT_TABS}}</div>
-  <section class="{{EVENT_TOP}}">
-    {{EVENT_BROCHURE}}
+  <div class="event-brand"><p>הדמוקרטי<i>.</i><span>{{EVENT_LEVEL}}</span></p>{{EVENT_BROCHURE}}</div>
+  <section class="event-hero">
     <div>
       {{EVENT_LOGO}}
       <h1>{{EVENT_HEADING}}</h1>
-      <p class="lead">{{EVENT_DATE}}</p>
       {{EVENT_INTRO}}
+      <p class="event-when"><strong>{{EVENT_SHORT_DATE}}</strong>{{EVENT_LOCATION}}</p>
       <div class="actions">{{EVENT_JOIN}}{{EVENT_BUTTONS}}</div>
     </div>
     <img class="scene" fetchpriority="high" src="/images/families.webp" width="1200" height="800" sizes="(min-width: 1144px) 540px, (min-width: 741px) 48vw, 94vw" alt="">
