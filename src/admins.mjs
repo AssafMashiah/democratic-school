@@ -1,5 +1,21 @@
 // Who may manage the site, and the log of what they changed. Shared by the admin pages and the MCP server.
-export const isAdmin = (user, env) => (env.ADMIN_USERS || "").split(",").map(id => id.trim()).filter(Boolean).includes(user.id);
+// Owners are the account ids in the ADMIN_USERS secret. They choose the members, who are kept in the database.
+export const ownerIds = env => (env.ADMIN_USERS || "").split(",").map(id => id.trim()).filter(Boolean);
+
+export const isOwner = (user, env) => ownerIds(env).includes(user.id);
+
+// Before 0014_admin_members.sql has run there are owners only. Any other failure throws, and lets nobody in.
+export const withoutTable = fallback => error => {
+  if (/no such table/i.test(error.message)) return fallback;
+  throw error;
+};
+
+export async function isAdmin(user, env) {
+  if (!user?.id) return false;
+  if (isOwner(user, env)) return true;
+  const find = async () => env.DB.prepare("SELECT 1 AS found FROM admin_members WHERE account_id = ?").bind(user.id).first();
+  return Boolean(await find().catch(withoutTable(null)));
+}
 
 // Every change is saved together with a row that says who made it.
 export const audit = (env, user, action, target) => target === undefined
