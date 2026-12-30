@@ -213,15 +213,15 @@ export async function slugTaken(env, slug, id) {
   return Boolean(await env.DB.prepare("SELECT 1 FROM pages WHERE slug = ? AND id <> ?").bind(slug, id ?? 0).first());
 }
 
-export async function savePage(env, user, values, page) {
+export async function savePage(env, user, values, page, source = "") {
   const fields = [values.slug, values.menu, values.title, values.intro, JSON.stringify(values.images), JSON.stringify(values.sections), values.published];
   const [saved] = await env.DB.batch(page ? [
     env.DB.prepare("UPDATE pages SET slug = ?, menu = ?, title = ?, intro = ?, images = ?, sections = ?, published = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(...fields, page.id),
-    audit(env, user, "page.update", page.id),
+    audit(env, user, source + "page.update", page.id),
   ] : [
     env.DB.prepare(`INSERT INTO pages (slug, menu, title, intro, images, sections, published, position)
       VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM pages))`).bind(...fields),
-    audit(env, user, "page.create"),
+    audit(env, user, source + "page.create"),
   ]);
   if (page) await removeUnusedUploads(env, uploads(page));
   return page?.id ?? saved.meta.last_row_id;

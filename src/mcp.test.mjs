@@ -151,7 +151,8 @@ const call = async (name, args = {}, client = current) => {
 };
 for (const client of [current, older]) {
   assert.deepEqual((await client.listTools()).tools.map(tool => tool.name),
-    ["list_events", "get_event", "create_event", "update_event", "list_places", "create_place", "update_place", "list_whatsapp_groups"]);
+    ["list_events", "get_event", "create_event", "update_event", "list_places", "create_place", "update_place", "list_whatsapp_groups",
+      "create_whatsapp_group", "update_whatsapp_group", "list_team", "create_team_member", "update_team_member"]);
   assert.equal((await call("list_events", { include_past: true }, client))[0].id, 1);
 }
 

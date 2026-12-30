@@ -327,3 +327,105 @@ for (const form of document.querySelectorAll("#page-form, #member-form")) {
   form.addEventListener("submit", () => { changed = false; });
   addEventListener("beforeunload", event => { if (changed) event.preventDefault(); });
 }
+
+// A page that the person may only look at. The server refuses a change anyway.
+for (const control of document.querySelectorAll(".view-only :is(form[method=post], .image) :is(input, select, textarea, button)")) control.disabled = true;
+
+// A link to a guide or to a person opens it.
+const openTarget = () => {
+  const target = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (target?.matches?.("details")) {
+    target.open = true;
+    target.scrollIntoView({ block: "center" });
+  }
+};
+openTarget();
+addEventListener("hashchange", openTarget);
+
+// The search. ⌘K or Ctrl+K opens it, also on a Hebrew keyboard. The list comes from the search page and stays for as long as this page is open.
+const search = document.querySelector("#search");
+if (search) {
+  const button = document.querySelector("[data-search]");
+  const input = search.querySelector("input");
+  const results = search.querySelector(".results");
+  const note = search.querySelector("[role=status]");
+  const apple = /Mac|iPhone|iPad/.test(navigator.platform);
+  let items;
+  let selected = 0;
+  if (!apple) button.querySelector("kbd").textContent = "Ctrl K";
+
+  const plain = value => value.toLowerCase().replace(/[\u0591-\u05c7"'׳״?.,]/g, "");
+  // Words such as "למפגש" and "הצוות" are found without their first letter too.
+  const stems = word => word.length > 3 && /^[ובהלמשכ]/.test(word) ? [word, word.slice(1)] : [word];
+  const score = (item, words) => words.reduce((sum, word) => {
+    const best = Math.max(...stems(word).map(stem => item.name.startsWith(stem) ? 4 : item.name.includes(stem) ? 3 : item.words.includes(stem) ? 1 : 0));
+    return best && sum !== null ? sum + best : null;
+  }, 0);
+
+  const select = at => {
+    const options = [...results.children];
+    selected = options.length ? (at + options.length) % options.length : 0;
+    options.forEach((option, i) => option.setAttribute("aria-selected", String(i === selected)));
+    options[selected]?.scrollIntoView({ block: "nearest" });
+    if (options.length) input.setAttribute("aria-activedescendant", options[selected].id);
+    else input.removeAttribute("aria-activedescendant");
+  };
+  const draw = () => {
+    if (!items) return;
+    const words = plain(input.value).split(/\s+/).filter(Boolean);
+    const found = words.length
+      ? items.map(item => ({ item, points: score(item, words) })).filter(({ points }) => points !== null).sort((a, b) => b.points - a.points).map(({ item }) => item)
+      : items.filter(item => item.sort === "action" || item.sort === "section");
+    results.replaceChildren(...found.slice(0, 12).map(({ element }) => element));
+    note.textContent = found.length ? "" : "לא נמצא דבר. אפשר לנסות מילה אחרת, למשל ״מפגש״ או ״הרשמה״.";
+    select(0);
+  };
+  const load = async () => {
+    if (items) return;
+    note.textContent = "רגע…";
+    try {
+      const response = await fetch(search.dataset.source);
+      if (!response.ok) throw new Error("refused");
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      items = [...page.querySelectorAll("#search-items > li")].map((element, i) => {
+        element.id = "found-" + i;
+        element.setAttribute("role", "option");
+        element.querySelector("a").tabIndex = -1;
+        return { element: document.adoptNode(element), sort: element.dataset.sort, name: plain(element.querySelector("strong").textContent),
+          words: plain(element.dataset.words + " " + element.querySelector("small").textContent) };
+      });
+      draw();
+    } catch {
+      note.textContent = "החיפוש לא נטען. אפשר לסגור ולנסות שוב.";
+    }
+  };
+  const open = () => {
+    if (!search.open) search.showModal();
+    input.select();
+    load();
+  };
+  button.addEventListener("click", event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    open();
+  });
+  addEventListener("keydown", event => {
+    if (event.code !== "KeyK" || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (search.open) search.close();
+    else open();
+  });
+  input.addEventListener("input", draw);
+  input.addEventListener("keydown", event => {
+    if (event.isComposing) return;
+    if (event.key === "ArrowDown") select(selected + 1);
+    else if (event.key === "ArrowUp") select(selected - 1);
+    else if (event.key === "Enter") results.children[selected]?.querySelector("a").click();
+    else return;
+    event.preventDefault();
+  });
+  // A guide on this page only moves to it, so the search closes by itself.
+  results.addEventListener("click", event => { if (event.target.closest("a")) search.close(); });
+  search.querySelector("[data-close]").addEventListener("click", () => search.close());
+  search.addEventListener("click", event => { if (event.target === search) search.close(); });
+}

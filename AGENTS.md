@@ -21,7 +21,7 @@ The site collects **real family data** (parent names, national IDs, addresses, p
 
 ```sh
 npm ci                 # install the pinned wrangler
-npm test               # build + community, security, admin, MCP, member, link, calendar, page and brochure tests + migration safety check
+npm test               # build + community, security, admin, MCP, member, permission, link, calendar, page and brochure tests + migration safety check
 npm run preview        # http://127.0.0.1:8788 (never stores submissions)
 ```
 
@@ -104,10 +104,16 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 
 - **Sign-in** uses the owner's auth service, chosen by the owner in place of Cloudflare Access: project `democratic_school` on `auth.buildingis.art` for production and `democratic_school_dev` on `auth-dev.buildingis.art` for dev. `AUTH_URL` and `AUTH_PROJECT_ID` are in `wrangler.jsonc`.
 - **Anyone can create an account at the service, so an account is not access.** Two kinds get in: owners, whose account ids are in the `ADMIN_USERS` secret (comma-separated, per environment), and members, whose ids are in the table `admin_members`. Match by id and never by email address. With an empty secret and an empty table nobody gets in.
-- **Members** (`/admin/members`, `src/members.mjs`): owners invite people, give access and take it away. Members use the rest of the admin but cannot open this page, and an owner cannot be removed on it.
+- **Members** (`/admin/members`, `src/members.mjs`): owners invite people, choose what each may do and take access away. Only owners open this page, and an owner cannot be changed on it.
   - The Worker calls the admin API of the auth service (`/api/admin/projects/<project>/users`) with the secret `AUTH_ADMIN_TOKEN`. Never send that token, or an answer of that API as it is, to the browser.
   - An invitation gives access only to an account that it created. Anyone can register an address of somebody else, so an account that was there before gets access only after the owner ticks that they checked with the person. Keep it so.
   - The Worker sets a random password that nobody sees, and the service sends its password email. Taking access away also deletes the person's rows in `mcp_connections`. The account itself stays at the service.
+- **Permissions** (`src/admins.mjs`, decided by the owner on 2026-12-30): `admin_members.permissions` holds JSON with a level (`none`, `view` or `edit`) for `events` (also places, groups and links), `pages` and `team`, and two switches: `ai` (may connect AI apps) and `full` (a full admin).
+  - Only full admins and owners see family data: reports, CSV files and the registrations of an event. It is never a level that is given by itself.
+  - An empty column means a member from before `0015_member_permissions.sql`, with full access. A value that cannot be read gives nothing.
+  - `answerAdmin` in `src/admin.mjs` checks every request once, before anything is read or changed: GET needs `view`, and POST and the forms for something new need `edit`. A new address needs its area in `areaOf` there, or it answers 404. Hiding a button is never the check.
+  - `src/permissions.test.mjs` tries every address and MCP tool at every level. Add new ones to it.
+  - Code from before this change ignores the column and gives every member full access, so do not roll back past it while limited members exist.
 - The Worker asks the service who the token belongs to on every request. Passwords go from the browser to the service and never through the Worker.
 - Every POST under `/admin` checks the `Origin`. Every change and every CSV export writes a row to `admin_audit`. Deleting needs a ticked confirmation.
 - **Look:** the admin follows the admin of the auth service (repo `AssafMashiah/auth`), in Hebrew. `public/admin.css` holds its design tokens and is separate from the site's `style.css`; `src/admin-ui.mjs` holds the building blocks (header, card, badge, icon). Use the tokens, and no other colours.
@@ -130,7 +136,7 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0001_interest.sql'), ('0002_
 - **Teachers** (`src/teachers.mjs`): the form for teachers who want to join. `/teachers` has it alone, to share as one link. `/faculty` has it below the team, where its heading and the chosen part of the school follow the team switch. Of `/faculty` only completed forms are counted (`src/measure.mjs`). `teacher_applications` holds personal data; treat it like `interest`. The consent text names הנהגת ההורים and `support@buildingis.art`, written in `src/teachers.mjs`. Raise `noticeVersion` in `src/teachers.mjs` when it changes. The form needs `0012_teacher_applications.sql`: without it nothing is saved, and the report stays hidden.
 - **Reports** (`/admin/reports`, `src/reports.mjs`): one report with a CSV download for each form: `interest`, `interest_updates`, `parent_group`, `teacher_applications`, and the registration for each event (`/admin/reports/events/<number>`). An event joins the list by itself once its registration opens. A new kind of form needs an entry in `reports` there. Keep these reports read-only and national IDs masked, in the downloads too.
 
-The admin has no sign-up form, on the owner's request. The service itself still accepts registrations for the project, so `isAdmin` in `src/admins.mjs` stays the real lock.
+The admin has no sign-up form, on the owner's request. The service itself still accepts registrations for the project, so `accessOf` in `src/admins.mjs` stays the real lock.
 
 To set up `/admin/members`, the owner makes a token for one project and saves it. It ends after a year at most, and the page says when the service refuses it:
 
@@ -142,7 +148,7 @@ authctl tokens create --name school-admin --project democratic_school --days 365
 npx wrangler secret put AUTH_ADMIN_TOKEN --env=""
 ```
 
-The page also needs `0014_admin_members.sql`. Without either, it says what is missing and the owners still get in.
+The page also needs `0014_admin_members.sql` and `0015_member_permissions.sql`. Without them it says what is missing and the owners still get in. Without a working token nobody can be invited, but permissions can still be changed.
 
 To add an owner, put all owner ids in the `ADMIN_USERS` secret, which replaces the earlier value (`npx wrangler secret put ADMIN_USERS`, with the same `--env`).
 
@@ -160,15 +166,20 @@ The pages of the earlier site, www.democratic-herzliya.com, are under `/school` 
 - Uploaded photos are in the `IMAGES` bucket under `pages/`, served from `/page-images/`. A photo that no page and nobody of the team shows any more is deleted.
 - `/<page>.html` leads to `/school/<page>`, for the day the earlier domain points here.
 
-## MCP server for events
+## Guides and search in the admin
 
-`/mcp` lets Claude and other AI apps list, create and update events and saved places for an admin, and choose the WhatsApp group of an event from the saved ones (`src/mcp.mjs`). `src/mcp-auth.mjs` holds its sign-in, and `/admin/connections` lists the connections and ends them.
+`src/help.mjs` holds the menu, the common actions, the guides (`/admin/help`) and the search (`/admin/search`). ⌘K or Ctrl+K opens the search over any page (`public/admin.js`). A new section, action or guide is a line there with its area, so that people find only what is open to them. The search never holds anything about families. The guides are for people who are not technical: short steps, with the exact words of the buttons, so change them together with a button.
 
-- **No family data.** The tools never return registrations, forms or seat counts, and there is no tool for images or for deleting. Name every returned field; never spread a database row. Do not add such a tool without the owner's explicit approval.
-- A new event is a draft with registration closed. Publishing is a separate call.
-- Changes go through `checkEvent`/`saveEvent` and `readLocation`/`saveLocation`, the same as the admin form, and are logged in `admin_audit` with `mcp.` in front.
+## MCP server
+
+`/mcp` lets Claude and other AI apps list, create and update events, saved places, WhatsApp groups and people of the team for an admin, and change the text of pages (`src/mcp.mjs`). `src/mcp-auth.mjs` holds its sign-in, and `/admin/connections` lists the connections and ends them: people see their own, and owners see all. The logos of the apps are `static/images/app-*.svg`, from LobeHub's icons (MIT).
+
+- **The permissions of the person.** An app gets only the tools that its person may use, read again on every call. A new tool belongs to an area through `register`. Turning off `ai` deletes the person's connections.
+- **No family data, also for owners.** The tools never return registrations, forms or seat counts, and there is no tool for images or for deleting. Name every returned field; never spread a database row. Do not add such a tool without the owner's explicit approval.
+- A new event is a draft with registration closed, and a new person of the team is a draft. Publishing is a separate call. `update_page` changes text only, and keeps the photos, the order and the address.
+- Changes go through `checkEvent`/`saveEvent` and `readLocation`/`saveLocation`, `readGroup`/`saveGroup`, `readPage`/`savePage` and `readMember`/`saveMember`, the same as the admin form, and are logged in `admin_audit` with `mcp.` in front.
 - **Sign-in** is OAuth 2.1 with PKCE. An admin approves on `/admin/connect`, behind the admin sign-in. Only the apps in `src/mcp-apps.mjs` may connect, and only to their own redirect addresses. An app is named by its address, never by the name it sends. `/oauth/register` stores nothing: it answers with the id of the known app or refuses. The Worker must not fetch a client id that a visitor sends. Before adding an app, check its documentation for the exact redirect address, and never accept an address on a host that strangers can use.
 - **Personal keys** are for apps without a sign-in, such as MiniMax. An admin creates one on `/admin/connections`. It is shown once, stored as a hash in `mcp_connections` (`client_id` is `key:` and its name), and lasts a year.
 - Tokens are kept only as SHA-256 hashes in `mcp_connections`. An access token lasts an hour, and a refresh token 30 days and one use (Google asks that Gemini keeps the same one). They open `/mcp` only.
-- `isAdmin` is checked on every call, so removing an owner's id or a member ends the access at once. An account that is only suspended at the auth service keeps its connection: also remove the id, or disconnect it in the admin.
+- `accessOf` is checked on every call, so removing an owner's id or a member ends the access at once. An account that is only suspended at the auth service keeps its connection: also remove the id, or disconnect it in the admin.
 - The server speaks the current MCP protocol and the one before it. `src/mcp.test.mjs` runs both with the real client.

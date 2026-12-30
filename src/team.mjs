@@ -54,15 +54,15 @@ export function readMember(data) {
   return { values, error };
 }
 
-export async function saveMember(env, user, values, member) {
+export async function saveMember(env, user, values, member, source = "") {
   const fields = [values.name, values.role, values.about, JSON.stringify(values.images), values.part, values.published];
   const [saved] = await env.DB.batch(member ? [
     env.DB.prepare("UPDATE team_members SET name = ?, role = ?, about = ?, images = ?, part = ?, published = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(...fields, member.id),
-    audit(env, user, "team.update", member.id),
+    audit(env, user, source + "team.update", member.id),
   ] : [
     env.DB.prepare(`INSERT INTO team_members (name, role, about, images, part, published, position)
       VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM team_members))`).bind(...fields),
-    audit(env, user, "team.create"),
+    audit(env, user, source + "team.create"),
   ]);
   if (member) await removeUnusedUploads(env, member.images);
   return member?.id ?? saved.meta.last_row_id;

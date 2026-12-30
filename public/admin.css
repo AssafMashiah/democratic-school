@@ -224,8 +224,9 @@ summary { color: var(--muted); font-size: 13px; cursor: pointer; }
   .to-site span, .avatar, .who { display: none; }
   .account { margin: 0; padding: 0; border: 0; background: none; }
   .account .btn { width: 40px; height: 40px; }
-  .menu { position: fixed; z-index: 3; inset: auto 0 0; display: flex; padding-bottom: env(safe-area-inset-bottom); overflow: visible; border-top: 1px solid var(--border); background: var(--surface); }
-  .menu a { flex: 1; flex-direction: column; gap: .25rem; min-width: 0; margin: 0; padding: .5rem 0; border-radius: 0; font-size: 10px; text-align: center; }
+  .find > span > span, .find kbd { display: none; }
+  .menu { position: fixed; z-index: 3; inset: auto 0 0; display: flex; padding-bottom: env(safe-area-inset-bottom); overflow-x: auto; border-top: 1px solid var(--border); background: var(--surface); }
+  .menu a { flex: 1 0 4rem; flex-direction: column; gap: .25rem; min-width: 0; margin: 0; padding: .5rem 0; border-radius: 0; font-size: 10px; text-align: center; }
   .menu a[aria-current] { background: none; }
   .menu .icon { width: 20px; height: 20px; }
   .page { padding: 1.5rem 1rem 6rem; }
@@ -342,3 +343,62 @@ summary { color: var(--muted); font-size: 13px; cursor: pointer; }
 .pictures [role=status] { margin-top: .5rem; color: var(--muted); }
 .writing { display: grid; gap: .5rem; margin: 0; padding-inline-start: 1.1rem; }
 .writing code { padding: .1rem .3rem; border-radius: 4px; background: var(--fg-soft); }
+
+/* The menu in groups, and the search that opens over any page. */
+.menu-group { display: block; padding: .75rem .75rem .25rem; color: var(--muted); font-size: 11px; font-weight: 500; }
+.menu-group:first-child { padding-top: 0; }
+@media (max-width: 767px) { .menu-group { display: none; } }
+.find { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: 1rem; padding: .5rem .75rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--muted); text-decoration: none; }
+.find:hover { border-color: var(--accent); color: var(--fg); }
+.find > span { display: flex; align-items: center; gap: .75rem; }
+kbd { padding: .1rem .4rem; border: 1px solid var(--border); border-radius: 4px; font: 11px/1.5 var(--body); }
+@media (max-width: 767px) { .find { margin: 0; margin-inline-start: auto; padding: .5rem; border: 0; background: none; } }
+.search { width: min(40rem, calc(100vw - 2rem)); max-height: min(34rem, 80dvh); margin: 10dvh auto auto; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--fg); box-shadow: 0 24px 64px rgb(0 0 0 / .3); }
+.search[open] { display: flex; flex-direction: column; }
+.search::backdrop { background: rgb(0 0 0 / .45); }
+.search-box { display: flex; align-items: center; gap: .5rem; padding: .5rem 1rem; border-bottom: 1px solid var(--border); color: var(--muted); }
+.search-box input[type=search] { flex: 1; min-width: 0; height: 40px; margin: 0; padding-inline: .25rem; border: 0; background: none; font-size: 16px; }
+.search-note { padding: 1.5rem; color: var(--muted); text-align: center; }
+.search-note:empty { display: none; }
+.results { margin: 0; padding: .5rem; overflow-y: auto; list-style: none; }
+.results:empty { display: none; }
+.results a, .quick a { display: flex; align-items: center; gap: .75rem; padding: .625rem .75rem; border-radius: 8px; color: var(--fg); text-decoration: none; }
+.results :is(a:hover, [aria-selected=true] a) { background: var(--accent-soft); }
+:is(.results, .quick) .icon { color: var(--accent); }
+:is(.results, .quick) a > span { min-width: 0; }
+:is(.results, .quick) strong { display: block; font-weight: 500; overflow-wrap: anywhere; }
+:is(.results, .quick) small { display: block; }
+
+/* The common actions above the events. */
+.quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .75rem; }
+.quick a { padding: .875rem 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.quick a:hover { border-color: var(--accent); }
+@media (max-width: 767px) { .quick { grid-template-columns: 1fr 1fr; } .quick small { display: none; } }
+
+/* People and their permissions. */
+.by-area { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
+.permissions:has([name=full]:checked) .by-area { display: none; }
+.permissions-title { margin-block: 1.25rem .5rem; font-size: 14px; }
+.person-list .person-fold { border-top: 1px solid var(--border); }
+.person-fold > :is(summary, .fold-body) { padding-inline: 1.25rem; }
+.person-fold > summary { flex-wrap: wrap; color: var(--fg); }
+.person-fold > summary > span:first-child { flex: 1 1 13rem; min-width: 0; overflow-wrap: anywhere; }
+.person-fold .state { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
+.person-fold[open] .state { display: none; }
+.person-fold .app-list li { padding-inline: 0; }
+.person-end { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.person-end .confirm { margin-inline-start: auto; }
+
+/* Connecting an app, and the guides. */
+.app-letter.logo { border: 1px solid var(--border); background: #fff; }
+.app-letter img { display: block; width: 24px; height: 24px; }
+.three { display: grid; gap: .375rem; margin: .5rem 0 0; padding-inline-start: 1.25rem; }
+.examples { display: grid; gap: .5rem; margin: 0; padding-inline-start: 1.1rem; }
+.card-body.more { padding-block: .25rem; }
+.fold .app-steps { padding-inline: 0; }
+.fold .app-grid { min-width: 0; }
+
+/* Somebody who may only look. */
+.view-note { margin-bottom: 1.5rem; background: var(--fg-soft); color: var(--muted); }
+.view-only :is(.form-end, .confirm, .stack > .card:has(.card-body > .confirm), form[action$="/move"], .btn[href$="/new"], [data-add], [data-remove], [data-add-part], .part-actions, .pictures .btn, [data-upload]) { display: none; }
+.view-only :is(input, select, textarea):disabled { opacity: 1; color: var(--fg); -webkit-text-fill-color: currentColor; }
