@@ -15,14 +15,17 @@ const toggle = (name, on, label, hint) => `<label class="toggle"><span>${label}<
 <input type="checkbox" role="switch" name="${name}" value="1"${on ? " checked" : ""}></label>`;
 
 // admin.css hides the areas while "full" is on.
-export const permissionFields = (chosen = {}) => `<div class="permissions"><div class="by-area">${Object.entries(areas).map(([area, { name, hint }]) =>
+// `manager` adds the switch that only an owner may use.
+export const permissionFields = (chosen = {}, manager = false) => `<div class="permissions"><div class="by-area">${Object.entries(areas).map(([area, { name, hint }]) =>
   `<label class="field">${name}<select name="${area}">${Object.entries(levels).map(([level, label]) =>
     `<option value="${level}"${level === (chosen[area] ?? "none") ? " selected" : ""}>${label}</option>`).join("")}</select><small>${hint}</small></label>`).join("")}</div>
 ${toggle("ai", chosen.ai, "אפליקציות AI", "אפשר לחבר אפליקציה כמו Claude. היא תוכל לעשות רק מה שמותר לאדם עצמו, בלי מחיקה ובלי פרטי משפחות.")}
-${toggle("full", chosen.full, "מנהל מלא", "הכול פתוח, גם דוחות, הרשמות ופרטי משפחות. רק למי שצריך אותם.")}</div>`;
+${toggle("full", chosen.full, "מנהל מלא", "הכול פתוח, גם דוחות, הרשמות ופרטי משפחות. רק למי שצריך אותם.")}
+${manager ? toggle("people", chosen.people, "ניהול אנשים והרשאות", "להזמין אנשים, לשנות הרשאות ולהסיר גישה. כולל גישה מלאה. רק אחראי האתר יכולים להדליק ולכבות את זה.") : ""}</div>`;
 
 export function readPermissions(data) {
-  const values = { full: data.get("full") === "1", ai: data.get("ai") === "1",
+  const people = data.get("people") === "1";
+  const values = { people, full: people || data.get("full") === "1", ai: data.get("ai") === "1",
     ...Object.fromEntries(Object.keys(areas).map(area => [area, String(data.get(area) ?? "none")])) };
   const chosen = Object.keys(areas).map(area => values[area]);
   let error;
@@ -31,7 +34,7 @@ export function readPermissions(data) {
   return { values, error };
 }
 
-export const permissionBadges = ({ full, ai, ...chosen }) => (full ? badge("warn", "מנהל מלא") :
+export const permissionBadges = ({ people, full, ai, ...chosen }) => (people ? badge("ok", "מנהל הרשאות") : "") + (full ? badge("warn", "מנהל מלא") :
   Object.entries(areas).filter(([area]) => ["view", "edit"].includes(chosen[area]))
     .map(([area, { name }]) => badge(chosen[area] === "edit" ? "ok" : "", `${name}: ${levels[chosen[area]]}`)).join("")) +
   (ai ? badge("ok", "AI") : "");

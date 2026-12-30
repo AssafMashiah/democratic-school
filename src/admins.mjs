@@ -21,14 +21,16 @@ export const withoutTable = fallback => error => {
 // The saved permissions of a member. Nothing saved means a member from before 0015_member_permissions.sql, with full access.
 // Anything that cannot be read gives nothing.
 export function permissionsOf(saved) {
-  if (saved === null || saved === undefined) return { full: true, ai: true };
+  if (saved === null || saved === undefined) return { people: false, full: true, ai: true };
   let found;
   try {
     found = JSON.parse(saved);
   } catch {
     found = null;
   }
-  return { full: found?.full === true, ai: found?.ai === true,
+  // Who manages people could give any access, so that comes with full access.
+  const people = found?.people === true;
+  return { people, full: people || found?.full === true, ai: found?.ai === true,
     ...Object.fromEntries(Object.keys(areas).map(area => [area, Object.hasOwn(levels, found?.[area]) ? found[area] : "none"])) };
 }
 
@@ -42,13 +44,15 @@ export async function accessOf(user, env) {
   return row ? permissionsOf(row.permissions) : null;
 }
 
-// Whether a person with `access` may view or edit an area. Besides `areas` there are three that are not given one by one:
-// "family" (registrations, forms and reports) for full admins only, "people" for owners only, and "ai" for whoever may connect apps.
+// Whether a person with `access` may view or edit an area. Besides `areas` there are four that are not levels:
+// "family" (registrations, forms and reports) for full admins only, "people" for owners and
+// the managers they chose, "owner" for owners only, and "ai" for whoever may connect apps.
 export function can(user, area, level = "view") {
   const access = user?.access;
   if (!access) return false;
   if (access.owner) return true;
-  if (area === "people") return false;
+  if (area === "owner") return false;
+  if (area === "people") return access.people;
   if (area === "ai") return access.ai;
   if (access.full) return true;
   return access[area] === "edit" || (level === "view" && access[area] === "view");

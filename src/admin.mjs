@@ -103,7 +103,7 @@ const frame = (env, user, route, content) => `<div class="app"><aside class="sid
 ${searchButton}<nav class="menu" aria-label="ניהול">${menuItems(env, user, route)}</nav>
 <div class="foot"><a class="to-site" href="/" aria-label="לאתר">${icon("site")}<span>לאתר</span></a>
 <form class="account" method="post" action="/admin/sign-out"><span class="avatar" aria-hidden="true">${escapeHtml(user.email.slice(0, 2).toUpperCase())}</span>
-<div class="who"><bdi title="${escapeHtml(user.email)}">${escapeHtml(user.email)}</bdi><span>${user.access.full ? "מנהל מלא" : "גישה לפי הרשאות"}</span></div>
+<div class="who"><bdi title="${escapeHtml(user.email)}">${escapeHtml(user.email)}</bdi><span>${user.access.owner ? "אחראי האתר" : user.access.full ? "מנהל מלא" : "גישה לפי הרשאות"}</span></div>
 <button class="btn ghost square" aria-label="יציאה" title="יציאה">${icon("out")}</button></form></div>
 </aside><main class="page${viewOnly(user, route) ? " view-only" : ""}" id="main">${viewOnly(user, route) ? '<p class="notice view-note">צפייה בלבד. כדי לערוך כאן צריך הרשאה מאחראי האתר.</p>' : ""}${content}</main>${searchDialog}</div>`;
 
