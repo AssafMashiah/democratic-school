@@ -1,7 +1,8 @@
-// People who may use the admin (/admin/members), for owners only. The accounts live in the auth service, which the
+// People who may use the admin (/admin/members), for owners and the managers they chose. Only an owner makes somebody a manager,
+// and a manager cannot change another manager or their own row. The accounts live in the auth service, which the
 // Worker asks with a token of its own (AUTH_ADMIN_TOKEN). Which of them get in, and what they may do, is kept here, in admin_members.
 import { accessTabs, appLogo, peoplePath, permissionBadges, permissionFields, readPermissions } from "./access.mjs";
-import { audit, ownerIds, permissionsOf, withoutTable } from "./admins.mjs";
+import { audit, can, ownerIds, permissionsOf, withoutTable } from "./admins.mjs";
 import { connections } from "./mcp-auth.mjs";
 import { escapeHtml, text } from "./http.mjs";
 import { badge, card, confirmForm, emptyState, icon, pageHeader } from "./admin-ui.mjs";
@@ -43,7 +44,7 @@ const giveAccess = (env, user, { id, email }, permissions, action) => env.DB.bat
 const changePermissions = (env, user, id, permissions) => env.DB.batch([
   env.DB.prepare("UPDATE admin_members SET permissions = ? WHERE account_id = ?").bind(JSON.stringify(permissions), id),
   ...(permissions.ai ? [] : [env.DB.prepare("DELETE FROM mcp_connections WHERE admin_id = ?").bind(id)]),
-  audit(env, user, "member.permissions", id),
+  audit(env, user, permissions.people ? "member.manager" : "member.permissions", id),
 ]);
 
 const day = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "medium" });
@@ -60,24 +61,26 @@ const ownerRow = ({ id, email, account }) => row(who(account?.email ?? email ?? 
 const appRow = app => `<li>${appLogo(app.name)}<div class="app-name"><strong>${escapeHtml(app.name)}</strong></div>${confirmForm(`/admin/connections/${app.id}/delete`, "לנתק", "ניתוק", " ghost")}</li>`;
 
 // `account` is undefined when the auth service could not be asked, and null when it no longer has the account.
-function memberRow({ id, email, permissions, account, apps, open }) {
+function memberRow({ id, email, permissions, account, apps, open }, user) {
   const state = account === null ? badge("warn", "החשבון נמחק") : account ? (account.lastLoginAt ? "" : badge("", "ההזמנה ממתינה")) + suspended(account) : "";
+  // The same rule as mayChange below, which is the real check.
+  if (permissions.people && !can(user, "owner")) return `<div class="person-locked">${who(account?.email ?? email, account?.displayName)}<span class="state">${state}${permissionBadges(permissions)}</span></div>`;
   return `<details class="fold person-fold" id="person-${id}"${open ? " open" : ""}><summary><span>${who(account?.email ?? email, account?.displayName)}</span>
 <span class="state">${state}${permissionBadges(permissions)}</span>${icon("open")}</summary><div class="fold-body">
-<form method="post" action="${membersPath}/${id}/permissions">${permissionFields(permissions)}<div class="form-end"><button class="btn primary" type="submit">שמירת הרשאות</button></div></form>
+<form method="post" action="${membersPath}/${id}/permissions">${permissionFields(permissions, can(user, "owner"))}<div class="form-end"><button class="btn primary" type="submit">שמירת הרשאות</button></div></form>
 ${apps.length ? `<div><h3>אפליקציות מחוברות</h3><ul class="app-list">${apps.map(appRow).join("")}</ul></div>` : ""}
 <div class="person-end">${account ? `<small>כניסה אחרונה: ${lastSignIn(account)}</small><form method="post" action="${membersPath}/${id}/link"><button class="btn small ghost">שליחת קישור לסיסמה</button></form>` : ""}
 ${confirmForm(`${membersPath}/${id}/remove`, "להסיר", "הסרת גישה", " ghost")}</div></div></details>`;
 }
 
-const otherRow = (account, tried) => `<details class="fold person-fold"${tried ? " open" : ""}><summary><span>${who(account.email, account.displayName)}</span><span class="state">${suspended(account)}<small>כניסה אחרונה: ${lastSignIn(account)}</small></span>${icon("open")}</summary>
-<div class="fold-body"><form method="post" action="${membersPath}/${account.id}/add">${permissionFields(tried)}<div class="confirm form-end"><label><input type="checkbox" name="confirm" value="yes" required> בדקתי עם האדם עצמו</label>
+const otherRow = (account, tried, user) => `<details class="fold person-fold"${tried ? " open" : ""}><summary><span>${who(account.email, account.displayName)}</span><span class="state">${suspended(account)}<small>כניסה אחרונה: ${lastSignIn(account)}</small></span>${icon("open")}</summary>
+<div class="fold-body"><form method="post" action="${membersPath}/${account.id}/add">${permissionFields(tried, can(user, "owner"))}<div class="confirm form-end"><label><input type="checkbox" name="confirm" value="yes" required> בדקתי עם האדם עצמו</label>
 <button class="btn primary">מתן גישה</button></div></form></div></details>`;
 
-const inviteForm = ({ email = "", name = "", permissions } = {}) => card("הזמנת אדם", `<form method="post" action="${membersPath}">
+const inviteForm = (user, { email = "", name = "", permissions } = {}) => card("הזמנת אדם", `<form method="post" action="${membersPath}">
 <div class="fields"><label class="field">דוא״ל<input type="email" name="email" dir="ltr" maxlength="254" autocomplete="off" required value="${escapeHtml(email)}"></label>
 <label class="field">שם (רשות)<input name="name" maxlength="80" autocomplete="off" value="${escapeHtml(name)}"></label></div>
-<p class="field permissions-title">מה יהיה מותר?</p>${permissionFields(permissions)}
+<p class="field permissions-title">מה יהיה מותר?</p>${permissionFields(permissions, can(user, "owner"))}
 <div class="form-end"><button class="btn primary" type="submit">שליחת הזמנה</button></div></form>`, {
   hint: "נשלח דוא״ל עם קישור לבחירת סיסמה, תקף לשעה. אחריה אפשר להשתמש ב״שכחתי סיסמה״ בעמוד הכניסה.",
 });
@@ -125,12 +128,14 @@ ${Object.hasOwn(notices, notice ?? "") ? `<p class="notice${notice === "unsent" 
 ${error ? `<p class="notice error" role="alert">${escapeHtml(error)}</p>` : ""}
 ${card("עם גישה", `<ul class="app-list members">${owners.map(id => ownerRow({ id, email: id === user.id ? user.email : undefined, account: accounts?.get(id) })).join("")}</ul>
 <div class="person-list">${members.map(({ account_id: id, email, permissions }) => memberRow({ id, email, permissions: sent(id) ?? permissionsOf(permissions), open: Boolean(sent(id)),
-    account: accounts?.get(id), apps: apps.filter(app => app.admin_id === id) })).join("")}</div>`, { flush: true, hint: "לחיצה על אדם פותחת את ההרשאות שלו." })}
-${problem ? `<p class="notice warn">${problem}</p>` : inviteForm(values)}
-${others.length ? card("חשבונות בלי גישה", `<div class="person-list">${others.map(account => otherRow(account, sent(account.id))).join("")}</div>`, {
+    account: accounts?.get(id), apps: apps.filter(app => app.admin_id === id) }, user)).join("")}</div>`, { flush: true, hint: "לחיצה על אדם פותחת את ההרשאות שלו." })}
+${problem ? `<p class="notice warn">${problem}</p>` : inviteForm(user, values)}
+${others.length ? card("חשבונות בלי גישה", `<div class="person-list">${others.map(account => otherRow(account, sent(account.id), user)).join("")}</div>`, {
     flush: true, hint: `כל אחד יכול לפתוח חשבון בשירות הכניסה, גם עם כתובת של אדם אחר. לכן לפני מתן גישה צריך לבדוק עם האדם עצמו.${
       found.total > found.data.length ? ` מוצגים ${shownAccounts} החשבונות האחרונים.` : ""}` }) : ""}` };
 }
+
+const ownerOnly = "רק אחראי האתר יכולים לתת או לשנות הרשאה לניהול אנשים.";
 
 const readInvitation = data => {
   const { values: permissions, error } = readPermissions(data);
@@ -140,7 +145,8 @@ const readInvitation = data => {
 };
 
 async function invite(env, user, data) {
-  const { values, error } = readInvitation(data);
+  const { values, error: problem } = readInvitation(data);
+  const error = problem || (values.permissions.people && !can(user, "owner") ? ownerOnly : "");
   if (error) return list(env, user, { values, error });
   await savedMembers(env); // Fails before an account is made, when the table is not ready.
   // Nobody learns this password: the person chooses one through the link. It replaces the password that the service
@@ -187,6 +193,7 @@ export async function membersChange(env, user, route, data) {
     const chosen = ["add", "permissions"].includes(action) ? readPermissions(data) : null;
     const tried = chosen && { id, permissions: chosen.values };
     if (["add", "remove"].includes(action) && data.get("confirm") !== "yes") return list(env, user, { error: "יש לסמן את תיבת האישור.", tried });
+    if (chosen?.values.people && !can(user, "owner")) return list(env, user, { error: ownerOnly, status: 403 });
     if (chosen?.error) return list(env, user, { error: chosen.error, tried });
     if (action === "add") return needsToken(async () => {
       const account = await accountById(env, id);
@@ -194,7 +201,9 @@ export async function membersChange(env, user, route, data) {
       await giveAccess(env, user, account, chosen.values, "member.add");
       return { location: membersPath + "?done=added" };
     });
-    if (!(await savedMembers(env)).some(row => row.account_id === id)) return null;
+    const member = (await savedMembers(env)).find(row => row.account_id === id);
+    if (!member) return null;
+    if (permissionsOf(member.permissions).people && !can(user, "owner")) return list(env, user, { error: ownerOnly, status: 403 });
     if (action === "permissions") {
       await changePermissions(env, user, id, chosen.values);
       return { location: membersPath + "?done=permissions#person-" + id };
