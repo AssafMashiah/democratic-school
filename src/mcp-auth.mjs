@@ -1,7 +1,7 @@
 // Sign-in for the MCP server (OAuth 2.1 with PKCE). An admin approves an AI app on /admin/connect, behind the usual
 // admin sign-in, and the app gets its own tokens. An app without this sign-in uses a personal key that the admin made.
 // Both open /mcp only: never the admin pages, and never the auth service.
-import { audit, isAdmin } from "./admins.mjs";
+import { accessOf, audit, can } from "./admins.mjs";
 import { allow, json, readBytes, readForm, text } from "./http.mjs";
 import { appOf, askingApp, registeringApp } from "./mcp-apps.mjs";
 
@@ -96,9 +96,10 @@ export async function answerConnection(env, user, { fields, redirect }, origin, 
   return target.href;
 }
 
-export async function connections(env) {
-  const { results } = await env.DB.prepare(`SELECT id, admin_email, client_id, refreshed_at, refresh_expires FROM mcp_connections
-    WHERE refresh_expires > ? ORDER BY id DESC`).bind(now()).all();
+// Owners see the connections of everybody, and others only their own.
+export async function connections(env, user) {
+  const { results } = await env.DB.prepare(`SELECT id, admin_id, admin_email, client_id, refreshed_at, refresh_expires FROM mcp_connections
+    WHERE refresh_expires > ? AND (? = 1 OR admin_id = ?) ORDER BY id DESC`).bind(now(), can(user, "people") ? 1 : 0, user.id).all();
   return results.map(row => row.client_id.startsWith(keyClient)
     ? { ...row, key: true, name: row.client_id.slice(keyClient.length) } : { ...row, name: appOf(row.client_id)?.name ?? row.client_id });
 }
@@ -118,11 +119,20 @@ export async function createKey(env, user, data) {
   return { name, key };
 }
 
-export const disconnect = (env, user, id) => env.DB.batch([
-  env.DB.prepare("DELETE FROM mcp_connections WHERE id = ?").bind(id), audit(env, user, "mcp.disconnect", id)]);
+// False when there is no such connection, or when it belongs to somebody else and the person is not an owner.
+export async function disconnect(env, user, id) {
+  if (!(await connections(env, user)).some(row => row.id === id)) return false;
+  await env.DB.batch([env.DB.prepare("DELETE FROM mcp_connections WHERE id = ?").bind(id), audit(env, user, "mcp.disconnect", id)]);
+  return true;
+}
 
 const refused = (error = "invalid_grant", status = 400) => json({ error }, status);
-const adminOf = row => ({ id: row.admin_id, email: row.admin_email });
+// The person behind a connection with what they may do now, or null when they may not connect apps (any more).
+async function adminOf(row, env) {
+  const user = { id: row.admin_id, email: row.admin_email };
+  user.access = await accessOf(user, env);
+  return can(user, "ai") ? user : null;
+}
 const drop = (env, row) => env.DB.prepare("DELETE FROM mcp_connections WHERE id = ?").bind(row.id).run();
 
 // New tokens for a connection. `guard` makes sure that a code or a refresh token works once, also for two requests together.
@@ -147,7 +157,7 @@ async function exchangeCode(env, data) {
     return refused();
   }
   if (row.code_expires < now() || data.get("client_id") !== row.client_id || data.get("redirect_uri") !== row.redirect_uri ||
-      await sha256(data.get("code_verifier") ?? "") !== row.challenge || !await isAdmin(adminOf(row), env)) return refused();
+      await sha256(data.get("code_verifier") ?? "") !== row.challenge || !await adminOf(row, env)) return refused();
   return issue(env, row, "access_hash IS NULL AND code_hash = ?", hash);
 }
 
@@ -162,7 +172,7 @@ async function refresh(env, data) {
     if (row.refreshed_at < now() - 60) await drop(env, row);
     return refused();
   }
-  if (row.refresh_expires < now() || !await isAdmin(adminOf(row), env)) return refused();
+  if (row.refresh_expires < now() || !await adminOf(row, env)) return refused();
   return issue(env, row, "refresh_hash = ?", hash, appOf(row.client_id)?.keepsRefresh ? token : undefined);
 }
 
@@ -182,14 +192,13 @@ export async function token(request, env) {
   }
 }
 
-// The admin that a request to /mcp acts for, or null. The list of admins is checked every time.
+// The admin that a request to /mcp acts for, or null. The permissions are read every time.
 export async function connectedAdmin(request, env) {
   const value = /^Bearer ((?:school_)?[\w-]{43})$/i.exec(request.headers.get("Authorization") ?? "")?.[1];
   if (!value) return null;
   const row = await env.DB.prepare("SELECT admin_id, admin_email FROM mcp_connections WHERE access_hash = ? AND access_expires > ?")
     .bind(await sha256(value), now()).first();
-  const user = row && adminOf(row);
-  return user && await isAdmin(user, env) ? user : null;
+  return row ? adminOf(row, env) : null;
 }
 
 export const challenge = origin => json({ error: "invalid_token" }, 401, {

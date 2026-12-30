@@ -73,6 +73,7 @@ const post = (path, body = {}, id = "owner-1", environment = env, from = origin)
 const members = () => db.prepare("SELECT account_id FROM admin_members ORDER BY account_id").all().map(row => row.account_id);
 const actions = () => db.prepare("SELECT action, target_id FROM admin_audit").all().map(row => row.action + " " + row.target_id);
 const page = "/admin/members";
+const some = { events: "edit", ai: "1" };
 
 // An account is not access, and a stranger reaches neither the page nor the service behind it.
 for (const id of ["nobody", "self-1"]) {
@@ -91,9 +92,11 @@ assert.match(html, /&lt;b&gt;Self/);
 assert.doesNotMatch(html, /<b>Self|aat_test|members\/owner-1/);
 
 // An invitation makes a new account with access and sends the link.
-for (const email of ["", "x", "x@y", "a b@example.org", "x@example.org\nbcc@example.org"]) assert.equal((await post(page, { email })).status, 400, email);
+for (const email of ["", "x", "x@y", "a b@example.org", "x@example.org\nbcc@example.org"]) assert.equal((await post(page, { ...some, email })).status, 400, email);
+assert.equal((await post(page, { email: "new@example.org" })).status, 400, "an invitation says what is allowed");
+assert.equal((await post(page, { email: "new@example.org", events: "all" })).status, 400);
 assert.equal(created.length, 0);
-const invited = await post(page, { email: " New@Example.org ", name: "New" });
+const invited = await post(page, { ...some, email: " New@Example.org ", name: "New" });
 assert.equal(invited.headers.get("location"), page + "?done=invited");
 assert.deepEqual(members(), ["new-2"]);
 assert.deepEqual(mails, ["new@example.org"]);
@@ -110,7 +113,7 @@ assert.equal((await post(page + "/self-1/add", { confirm: "yes" }, "new-2")).sta
 
 // An address with an account, or with a deleted one that comes back, may be somebody else's: no access and no mail.
 for (const email of ["self@example.org", "old@example.org"]) {
-  const answer = await post(page, { email });
+  const answer = await post(page, { ...some, email });
   assert.equal(answer.status, 409, email);
   assert.match(await answer.text(), new RegExp(`/admin/members/${email === "self@example.org" ? "self-1" : "old-1"}/add`));
 }
@@ -119,9 +122,10 @@ assert.equal(mails.length, 1);
 
 // The owner gives access after a check, and takes it away together with the AI apps.
 assert.equal((await post(page + "/self-1/add")).status, 400);
-assert.equal((await post(page + "/missing/add", { confirm: "yes" })).status, 404);
+assert.equal((await post(page + "/self-1/add", { confirm: "yes" })).status, 400);
+assert.equal((await post(page + "/missing/add", { ...some, confirm: "yes" })).status, 404);
 assert.equal((await post(page + "/self-1/link")).status, 404, "a link goes to members only");
-assert.equal((await post(page + "/self-1/add", { confirm: "yes" })).status, 303);
+assert.equal((await post(page + "/self-1/add", { ...some, confirm: "yes" })).status, 303);
 assert.equal((await get("/admin", "self-1")).status, 200);
 assert.equal((await post(page + "/self-1/link")).status, 303);
 assert.equal(mails.at(-1), "self@example.org");
@@ -138,14 +142,19 @@ assert.equal((await post(page + "/owner-1/remove", { confirm: "yes" })).status, 
 
 // A mail that fails leaves the access, and says so.
 mailDown = true;
-assert.equal((await post(page, { email: "late@example.org" })).headers.get("location"), page + "?done=unsent");
+assert.equal((await post(page, { ...some, email: "late@example.org" })).headers.get("location"), page + "?done=unsent");
 mailDown = false;
 
 // What is missing is explained, and the rest of the admin keeps working.
 refuse = true;
-assert.match(await (await get(page)).text(), /AUTH_ADMIN_TOKEN/);
+const refusedPage = await (await get(page)).text();
+assert.match(refusedPage, /AUTH_ADMIN_TOKEN/);
+assert.match(refusedPage, /members\/new-2\/permissions/, "permissions can be changed without the auth service");
+assert.equal((await post(page + "/new-2/permissions", { team: "view" })).status, 303);
 refuse = false;
-assert.equal((await get(page, "owner-1", { ...env, AUTH_ADMIN_TOKEN: undefined })).status, 503);
+const without = { ...env, AUTH_ADMIN_TOKEN: undefined };
+assert.match(await (await get(page, "owner-1", without)).text(), /AUTH_ADMIN_TOKEN/);
+assert.equal((await post(page, { ...some, email: "x@example.org" }, "owner-1", without)).status, 503);
 db.exec("DROP TABLE admin_members");
 assert.equal((await get(page)).status, 503);
 assert.equal((await get("/admin")).status, 200, "owners get in before the migration has run");

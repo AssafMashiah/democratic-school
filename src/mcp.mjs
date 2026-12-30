@@ -1,22 +1,28 @@
-// The MCP server: Claude and other AI apps manage events and saved places for an admin. Changes go through the checks of the admin form
-// and into admin_audit with "mcp." in front. There is no tool for registrations, forms, images or deleting, on purpose.
+// The MCP server: Claude and other AI apps manage events, pages and the team for an admin, with the permissions of that person (src/admins.mjs).
+// Changes go through the checks of the admin form and into admin_audit with "mcp." in front. There is no tool for registrations, forms,
+// images or deleting, on purpose, also not for full admins.
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { can } from "./admins.mjs";
 import { isOver } from "./community.mjs";
 import { audienceOf, audiences } from "./brochure.mjs";
 import { allEvents, checkEvent, eventById, saveEvent } from "./events.mjs";
-import { allGroups } from "./groups.mjs";
+import { allGroups, groupById, readGroup, saveGroup } from "./groups.mjs";
 import { json, readBytes, securityHeaders } from "./http.mjs";
 import { allLocations, locationById, readLocation, saveLocation } from "./locations.mjs";
 import { challenge, connectedAdmin } from "./mcp-auth.mjs";
+import { allPages, pageById, pagePath, pagesOn, readPage, savePage } from "./pages.mjs";
+import { allMembers, memberById, parts, readMember, saveMember } from "./team.mjs";
 
 const source = "mcp.";
 const maxBody = 512 * 1024;
-const instructions = `Events and saved places of the website of the democratic middle school initiative in Herzliya.
+const instructions = `Events, pages and team of the website of the democratic middle school initiative in Herzliya.
 Everything on the site is in Hebrew, so write event text in Hebrew unless you are asked for something else.
 Do not use the word "ליבה". Write "מקצועות היסוד" instead.
 A new event is a draft that visitors cannot see. Publish an event, take it off the site or open its registration only when the person asks for it.
-Dates and times are local to Israel. Registrations, forms, images and deleting are only in the admin pages of the site.`;
+Pages are about the elementary school and the community. A change to a published event, page or person is on the site at once, so show the new text to the person first.
+Dates and times are local to Israel. Registrations, forms, images and deleting are only in the admin pages of the site.
+The tools you see are the ones that this person may use. For anything else they can ask the owner of the site for permission.`;
 
 const id = z.int().positive();
 const place = {
@@ -86,10 +92,49 @@ async function storePlace(env, user, current, changes) {
   return answer(await locationById(env, await saveLocation(env, user, values, current.id, source)));
 }
 
+async function storeGroup(env, user, current, changes) {
+  const { values, error } = readGroup(asForm({ ...current, ...changes }));
+  if (error) return refuse(error);
+  return answer(await groupById(env, await saveGroup(env, user, values, current.id, source)));
+}
+
+const shortPage = page => ({ id: page.id, title: page.title, menu: page.menu, published: Boolean(page.published), page: pagePath(page.slug) });
+const fullPage = page => ({ ...shortPage(page), intro: page.intro,
+  sections: page.sections.map(({ title, kind, text, images }, at) => ({ number: at + 1, title, kind, text, images: images.length })) });
+const imageLines = images => images.map(image => image.url + " | " + image.alt).join("\n");
+
+// Only text changes. The photos, the order and the address stay as they are.
+async function storePage(env, user, page, { sections = [], ...changes }) {
+  if (sections.some(({ number }) => number > page.sections.length)) return refuse("There is no section with this number. Read the page again.");
+  const form = asForm({ title: page.title, menu: page.menu, intro: page.intro, published: Boolean(page.published), ...changes });
+  form.set("images", imageLines(page.images));
+  page.sections.forEach((section, at) => {
+    const next = { ...section, ...sections.find(({ number }) => number === at + 1) };
+    form.append("section_title", next.title);
+    form.append("section_kind", section.kind);
+    form.append("section_text", next.text);
+    form.append("section_images", imageLines(section.images));
+  });
+  const { values, error } = readPage(form, page.slug);
+  if (error) return refuse(error);
+  return answer(fullPage(await pageById(env, await savePage(env, user, values, page, source))));
+}
+
+const person = ({ id, name, role, about, part, published, images }) => ({ id, name, role, about, part, published: Boolean(published), has_photo: images.length > 0 });
+async function storePerson(env, user, current, changes) {
+  const { name = "", role = "", about = "", part = "", published } = current;
+  const form = asForm({ name, role, about, part, published: Boolean(published), ...changes });
+  form.set("images", imageLines(current.images ?? []));
+  const { values, error } = readMember(form);
+  if (error) return refuse(error);
+  return answer(person(await memberById(env, await saveMember(env, user, values, current.id ? current : undefined, source))));
+}
+
+// The server is built for every request, from the permissions of that moment. A tool that the person may not use is not there at all.
 function buildServer(env, user) {
-  const server = new McpServer({ name: "democratic-school-events", title: "Democratic school events", version: "1.0.0" },
+  const server = new McpServer({ name: "democratic-school-events", title: "Democratic school events", version: "1.1.0" },
     { capabilities: { tools: { listChanged: false } }, instructions });
-  const tool = (name, title, description, input, annotations, run) => server.registerTool(name, {
+  const register = area => (name, title, description, input, annotations, run) => can(user, area, annotations.readOnlyHint ? "view" : "edit") && server.registerTool(name, {
     title, description, inputSchema: z.strictObject(input), annotations: { openWorldHint: false, ...annotations },
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["events"] }] }, // ChatGPT reads this
   }, async values => {
@@ -100,6 +145,7 @@ function buildServer(env, user) {
       return refuse("The site could not do this right now. Read the current state before you try again.");
     }
   });
+  let tool = register("events");
   const reads = { readOnlyHint: true };
   const adds = { readOnlyHint: false, destructiveHint: false, idempotentHint: false };
   const changes = { readOnlyHint: false, destructiveHint: true, idempotentHint: true };
@@ -139,8 +185,60 @@ function buildServer(env, user) {
       return current ? storePlace(env, user, current, values) : refuse("There is no saved place with this id");
     });
 
-  tool("list_whatsapp_groups", "List WhatsApp groups", "Groups that events can lead to. Groups are added and changed only in the admin pages of the site.", {}, reads,
+  tool("list_whatsapp_groups", "List WhatsApp groups", "Groups that events can lead to.", {}, reads,
     async () => answer(await allGroups(env)));
+
+  const group = { name: z.string().describe("Up to 80 characters. Shown only in the admin."), url: z.string().describe("The invite link, such as https://chat.whatsapp.com/…") };
+  tool("create_whatsapp_group", "Save a WhatsApp group", "Saves the invite link of an existing WhatsApp group for events to use.", group, adds, values => storeGroup(env, user, {}, values));
+
+  tool("update_whatsapp_group", "Update a WhatsApp group", "Changes only the fields that are sent. A new link is at once on the pages of all events that use the group.",
+    { id, ...optional(group) }, changes, async ({ id, ...values }) => {
+      const current = await groupById(env, id);
+      return current ? storeGroup(env, user, current, values) : refuse("There is no WhatsApp group with this id");
+    });
+
+  if (pagesOn(env)) {
+    tool = register("pages");
+    tool("list_pages", "List pages", "The pages of the elementary school and the community, with drafts.", {}, reads, async () => answer((await allPages(env)).map(shortPage)));
+
+    tool("get_page", "Read a page", "The whole text of one page, by sections. Lines such as \"- item\", \"title | text\" and \"[text](address)\" have a meaning, so keep their form.",
+      { id }, reads, async values => {
+        const page = await pageById(env, values.id);
+        return page ? answer(fullPage(page)) : refuse("There is no page with this id");
+      });
+
+    tool("update_page", "Update a page", "Changes only the fields that are sent. Adding, removing or moving sections, and photos, are only in the admin pages of the site.", {
+      id, ...optional({
+        title: z.string().describe("Up to 120 characters"),
+        menu: z.string().describe("The name in the menu, up to 40 characters"),
+        intro: z.string().describe("The opening below the title, up to 500 characters. Also shown in search and when the page is shared."),
+        sections: z.array(z.strictObject({ number: id, title: z.string().min(1).optional(), text: z.string().min(1).optional() })).describe("Only the sections to change, by their number in get_page"),
+        published: z.boolean().describe("true puts the page on the site, false makes it a draft"),
+      }),
+    }, changes, async ({ id, ...values }) => {
+      const page = await pageById(env, id);
+      return page ? storePage(env, user, page, values) : refuse("There is no page with this id");
+    });
+  }
+
+  tool = register("team");
+  const profile = {
+    name: z.string().describe("Up to 80 characters"),
+    role: z.string().describe("Up to 120 characters"),
+    about: z.string().describe("Plain text, up to 600 characters"),
+    part: z.enum(Object.keys(parts)).describe("Where the person shows: middle is the middle school, elementary is the elementary school"),
+  };
+  tool("list_team", "List the team", "The people of the team page, with drafts, in the order of the site.", {}, reads, async () => answer((await allMembers(env)).map(person)));
+
+  const { name: personName, part, ...restOfProfile } = profile;
+  tool("create_team_member", "Add a person to the team", "Saves a person as a draft. Publish with update_team_member. A photo is added only in the admin pages of the site.",
+    { name: personName, part, ...optional(restOfProfile) }, adds, values => storePerson(env, user, {}, values));
+
+  tool("update_team_member", "Update a person of the team", "Changes only the fields that are sent.",
+    { id, ...optional(profile), published: z.boolean().optional().describe("true puts the person on the site, false makes it a draft") }, changes, async ({ id, ...values }) => {
+      const current = await memberById(env, id);
+      return current ? storePerson(env, user, current, values) : refuse("There is nobody in the team with this id");
+    });
   return server;
 }
 

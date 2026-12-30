@@ -58,8 +58,6 @@ const reports = {
   },
 };
 
-export const reportLinks = [[reportsPath, "דוחות", "reports"]];
-
 const shortDay = new Intl.DateTimeFormat("he-IL", { timeZone: "UTC", day: "numeric", month: "numeric", year: "2-digit" });
 
 const eventReport = event => ({
