@@ -40,7 +40,8 @@ export const card = (title, content, { hint = "", action = "", flush = false } =
 export const emptyState = (name, title, body = "") => `<div class="empty"><span>${icon(name)}</span><p><strong>${title}</strong></p>${body ? `<p>${body}</p>` : ""}</div>`;
 
 // Text that a click copies (admin.js). The same line says that it was copied.
-export const copyText = value => `<button class="copy" type="button" data-copy="${value}"><bdi class="mono" dir="ltr">${value}</bdi>
+// `prose` is for a message in Hebrew.
+export const copyText = (value, { prose = false } = {}) => `<button class="copy" type="button" data-copy="${value}"><bdi ${prose ? 'class="prose" dir="rtl"' : 'class="mono" dir="ltr"'}>${value}</bdi>
 <span role="status">${icon("copy")}<span>העתקה</span></span></button>`;
 
 export const copyButton = (value, label) => `<button class="btn" type="button" data-copy="${value}"><span role="status">${icon("copy")}<span>${label}</span></span></button>`;

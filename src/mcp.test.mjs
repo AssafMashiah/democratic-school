@@ -240,7 +240,7 @@ assert.equal(db.prepare("SELECT count(*) n FROM admin_audit WHERE action = 'mcp.
 
 // The admin sees the connections and can end one.
 const list = await (await send("/admin/connections", { headers: cookie("good") })).text();
-assert.equal(list.match(/data-copy="([^"]*)"/)[1], origin + "/mcp");
+assert.ok(list.includes(`data-copy="${origin}/mcp"`));
 assert.match(list, /Claude Code/);
 for (const app of ["ChatGPT", "Gemini", "MiniMax", "Grok", "Mistral", "Perplexity"]) assert.match(list, new RegExp(`<strong>${app}<`));
 assert.doesNotMatch(list, / style=|undefined/);
