@@ -1,6 +1,6 @@
 # Admin permissions
 
-Status: **doing** (built and tested on `claude/admin-permissions`, not yet on dev or production)
+Status: **done** (live since 2026-12-30)
 
 The agent that implements this changes the status to `doing`, and to `done` when it is live.
 
@@ -40,7 +40,7 @@ Added on the same day: logos of the AI apps, a friendlier admin, and a search wi
 | AI apps | Connecting apps over MCP | On or off |
 | Full admin | Everything above, and reports, registrations and family data | On or off |
 
-Only owners (`ADMIN_USERS`) manage people and permissions. Members from before the change keep full access.
+Owners (`ADMIN_USERS`) and the managers they choose manage people and permissions. Members from before the change keep full access.
 
 ## Managing people
 
@@ -56,11 +56,11 @@ Only owners (`ADMIN_USERS`) manage people and permissions. Members from before t
 2. Check on dev with one limited member and one connected AI app.
 3. The owner applies `0015_member_permissions.sql` to production, with a restore point first, as `AGENTS.md` describes.
 4. PR into `main`.
-5. At `/admin/members`, check that both current users show "אחראי האתר".
+5. At `/admin/members`, check that the second user shows "מנהל הרשאות" after the owner turned it on.
 
 ## Follow-up answers
 
 The owner answered on 2026-12-30:
 
-1. Both current users manage permissions for now, so both account ids belong in `ADMIN_USERS`. The owner may change this later.
+1. Both current users manage permissions for now, through a switch in the admin instead of the secret: "ניהול אנשים והרשאות". Only an owner (`ADMIN_USERS`) turns it on or off.
 2. "Images for the LLMs" meant the logos of the apps. Uploading photos over MCP stays closed.

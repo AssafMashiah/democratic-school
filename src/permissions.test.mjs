@@ -185,4 +185,34 @@ assert.equal((await change("team-edit", { full: "1" })).status, 303);
 assert.equal((await get("/admin/interest", "team-edit")).status, 200);
 assert.equal((await get("/admin/members", "team-edit")).status, 403, "a full admin does not manage people");
 assert.equal(db.prepare("SELECT count(*) n FROM admin_audit WHERE action = 'member.permissions'").get().n, 4);
+
+// Managers: chosen by an owner only, and nobody but an owner changes them, not even themselves.
+db.prepare("DELETE FROM admin_audit WHERE action = 'member.permissions'").run();
+assert.equal((await change("early", { people: "1", ai: "1" })).status, 303);
+assert.equal((await get("/admin/interest", "early")).status, 200, "a manager has full access");
+const managed = await get("/admin/members", "early");
+assert.equal(managed.status, 200);
+const managedHtml = await managed.text();
+assert.doesNotMatch(managedHtml, /name="people"|members\/early\//);
+assert.match(await (await get("/admin/members", "owner")).text(), /name="people"/);
+const saves = (id, body, by) => post(`/admin/members/${id}/permissions`, body, by);
+const row = id => db.prepare("SELECT permissions FROM admin_members WHERE account_id = ?").get(id)?.permissions;
+assert.equal((await saves("team-view", { events: "view" }, "early")).status, 303, "a manager changes others");
+const kept = row("early");
+assert.equal((await saves("team-view", { people: "1" }, "early")).status, 403);
+assert.equal((await saves("early", { full: "1" }, "early")).status, 403);
+assert.equal((await post("/admin/members/early/remove", { confirm: "yes" }, "early")).status, 403);
+assert.equal((await change("pages-view", { people: "1" })).status, 303);
+assert.equal((await saves("pages-view", { pages: "view" }, "early")).status, 403, "a manager does not change another one");
+assert.equal((await post("/admin/members/pages-view/remove", { confirm: "yes" }, "early")).status, 403);
+assert.equal((await post("/admin/members/stranger/add", { confirm: "yes", people: "1" }, "early")).status, 403);
+assert.equal((await saves("owner", { team: "view" }, "early")).status, 404);
+assert.equal(row("early"), kept);
+assert.equal(JSON.parse(row("team-view")).people, false);
+assert.deepEqual((await tools(await keyOf("early"))).sort(), [...Object.values(views), ...Object.values(edits)].flat().sort(), "no tool about people");
+assert.equal((await change("early", { full: "1", ai: "1" })).status, 303);
+assert.equal((await get("/admin/members", "early")).status, 403, "and the owner takes it back");
+assert.doesNotMatch(await (await get("/admin/help", "pages-view")).text(), /id="manager"/);
+assert.deepEqual(db.prepare("SELECT action FROM admin_audit WHERE action LIKE 'member.%' ORDER BY id").all().map(one => one.action),
+  ["member.manager", "member.permissions", "member.manager", "member.permissions"]);
 console.log("Permission checks passed");

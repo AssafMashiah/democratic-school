@@ -377,8 +377,11 @@ kbd { padding: .1rem .4rem; border: 1px solid var(--border); border-radius: 4px;
 
 /* People and their permissions. */
 .by-area { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
-.permissions:has([name=full]:checked) .by-area { display: none; }
+.permissions:has(:is([name=full], [name=people]):checked) .by-area { display: none; }
 .permissions-title { margin-block: 1.25rem .5rem; font-size: 14px; }
+.permissions:has([name=people]:checked) .toggle:has([name=full]) { display: none; }
+.person-locked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .875rem 1.25rem; border-top: 1px solid var(--border); }
+.person-locked .state { display: flex; flex-wrap: wrap; gap: .375rem; }
 .person-list .person-fold { border-top: 1px solid var(--border); }
 .person-fold > :is(summary, .fold-body) { padding-inline: 1.25rem; }
 .person-fold > summary { flex-wrap: wrap; color: var(--fg); }
