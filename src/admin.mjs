@@ -1,7 +1,7 @@
 // The admin pages. People sign in with the auth service (AUTH_URL, AUTH_PROJECT_ID). Its accounts are open to
 // anyone and carry no roles, so only owners (the ids in the ADMIN_USERS secret) and the members they chose get in.
 import { audienceOf, audiences, brochureUrl, removeBrochures } from "./brochure.mjs";
-import { accessTabs, appAbilities, appLogo, connectionsPath, examples } from "./access.mjs";
+import { accessTabs, appAbilities, appLogo, connectionsPath, examples, skillCard } from "./access.mjs";
 import { accessOf, audit, can } from "./admins.mjs";
 import { helpPage, helpPath, quickActions, searchButton, searchDialog, searchPage, searchPath, sectionsFor } from "./help.mjs";
 import { community, isOver, mapUrl } from "./community.mjs";
@@ -463,6 +463,7 @@ async function connectionsPage(env, user, origin, { created, error } = {}) {
     actions: `<a class="btn" href="${helpPath}#claude">${icon("help")}איך זה עובד?</a>` })}
 ${accessTabs(user, connectionsPath)}
 ${shown}${list("מחובר עכשיו", mine, true)}
+${skillCard()}
 <section class="app-address"><h2>חיבור אפליקציה בשלושה צעדים</h2><ol class="three"><li>בוחרים אפליקציה ופותחים אותה.</li><li>אם היא מבקשת כתובת, מדביקים את זו:</li><li>נכנסים לניהול ולוחצים ״חיבור״.</li></ol>${copyText(escapeHtml(address))}</section>
 ${grid(apps.filter(app => common.includes(app.name)))}
 <section class="card"><div class="card-body more">${part("אפליקציות נוספות", "Gemini CLI, Grok, Mistral, Perplexity, Cursor", grid(apps.filter(app => app.way === "sign-in" && !common.includes(app.name))))}
