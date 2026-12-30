@@ -1,6 +1,6 @@
 // What the pages about access share (/admin/connections and /admin/members): their tabs and the permission fields.
 import { areas, can, levels } from "./admins.mjs";
-import { badge } from "./admin-ui.mjs";
+import { badge, card, copyText, icon } from "./admin-ui.mjs";
 import { escapeHtml } from "./http.mjs";
 import { logoOf } from "./mcp-apps.mjs";
 
@@ -58,3 +58,21 @@ export const examples = user => requests.filter(([area, level]) => can(user, are
 // The logo of an app, or its first letter.
 export const appLogo = (name, logo = logoOf(name)) => logo ? `<span class="app-letter logo"><img src="/images/app-${logo}.svg" width="24" height="24" alt=""></span>`
   : `<span class="app-letter" aria-hidden="true">${escapeHtml(name[0].toUpperCase())}</span>`;
+
+// The skill teaches an AI app how to work with this site (static/downloads/hertzel-site/SKILL.md). It names the addresses of production,
+// so these do too, also on dev. The zip holds the same file, for apps where a skill is uploaded.
+const site = "https://hertzel.co.il";
+const skillFile = site + "/downloads/hertzel-site/SKILL.md";
+const askForSkill = `אני רוצה לנהל את אתר בית הספר. תקרא ותתקין את הסקיל הזה: ${skillFile}\nאם אי אפשר להתקין אותו מכאן, תסביר לי איך. אחר כך תעזור לי לחבר את האתר, צעד אחר צעד.`;
+
+export const skillCard = () => card("מתחילים כאן: הסקיל של האתר", `<p>מעתיקים את ההודעה ושולחים אותה לאפליקציה, למשל Claude. היא תסביר מה לעשות.</p>
+${copyText(escapeHtml(askForSkill), { prose: true })}
+<div class="actions"><a class="btn" href="/downloads/hertzel-site.zip" download>${icon("download")}הורדת הסקיל</a><a class="btn ghost" href="/admin/help#skill">${icon("help")}התקנה מהקובץ</a></div>`,
+{ hint: "הסקיל מלמד את האפליקציה איך עובדים עם האתר. אפשר לחבר גם בלעדיו." });
+
+// What an owner or a manager sends to somebody who was just invited.
+export const welcomeCard = () => card("הודעה לאדם חדש", `${copyText(escapeHtml(`שלום! קיבלת גישה לניהול אתר בית הספר.
+1. פותחים את הדוא״ל ובוחרים סיסמה. אם הקישור פג, לוחצים ״שכחתי סיסמה״ בעמוד הכניסה.
+2. נכנסים: ${site}/admin
+3. כדי לעבוד עם Claude או עם אפליקציה אחרת, שולחים לה את זה:
+${askForSkill}`), { prose: true })}`, { hint: "אפשר לשלוח בוואטסאפ אחרי ההזמנה. שלב 3 מתאים רק למי שיש לו הרשאה ל״אפליקציות AI״." });

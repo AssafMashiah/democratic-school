@@ -186,6 +186,14 @@ assert.equal((await get("/admin/interest", "team-edit")).status, 200);
 assert.equal((await get("/admin/members", "team-edit")).status, 403, "a full admin does not manage people");
 assert.equal(db.prepare("SELECT count(*) n FROM admin_audit WHERE action = 'member.permissions'").get().n, 4);
 
+// The skill for AI apps: the zip holds the same file, it names only tools that exist, and both pages offer it.
+const skill = readFileSync("static/downloads/hertzel-site/SKILL.md", "utf8");
+assert.ok(readFileSync("static/downloads/hertzel-site.zip").includes(skill), "after a change: cd static/downloads && zip -0 -X hertzel-site.zip hertzel-site/SKILL.md");
+assert.match(skill, /^---\nname: hertzel-site\ndescription: .{50,1024}\n---\n/);
+for (const [, name] of skill.matchAll(/`((?:list|get|create|update)_\w+)`/g)) assert.ok([...Object.values(views), ...Object.values(edits)].flat().includes(name), name);
+assert.match(await (await get("/admin/connections", "events-view")).text(), /downloads\/hertzel-site\.zip/);
+assert.match(await (await get("/admin/help", "events-view")).text(), /id="skill"/);
+
 // Managers: chosen by an owner only, and nobody but an owner changes them, not even themselves.
 db.prepare("DELETE FROM admin_audit WHERE action = 'member.permissions'").run();
 assert.equal((await change("early", { people: "1", ai: "1" })).status, 303);

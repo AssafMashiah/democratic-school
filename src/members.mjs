@@ -1,7 +1,7 @@
 // People who may use the admin (/admin/members), for owners and the managers they chose. Only an owner makes somebody a manager,
 // and a manager cannot change another manager or their own row. The accounts live in the auth service, which the
 // Worker asks with a token of its own (AUTH_ADMIN_TOKEN). Which of them get in, and what they may do, is kept here, in admin_members.
-import { accessTabs, appLogo, peoplePath, permissionBadges, permissionFields, readPermissions } from "./access.mjs";
+import { accessTabs, appLogo, peoplePath, permissionBadges, permissionFields, readPermissions, welcomeCard } from "./access.mjs";
 import { audit, can, ownerIds, permissionsOf, withoutTable } from "./admins.mjs";
 import { connections } from "./mcp-auth.mjs";
 import { escapeHtml, text } from "./http.mjs";
@@ -129,7 +129,7 @@ ${error ? `<p class="notice error" role="alert">${escapeHtml(error)}</p>` : ""}
 ${card("עם גישה", `<ul class="app-list members">${owners.map(id => ownerRow({ id, email: id === user.id ? user.email : undefined, account: accounts?.get(id) })).join("")}</ul>
 <div class="person-list">${members.map(({ account_id: id, email, permissions }) => memberRow({ id, email, permissions: sent(id) ?? permissionsOf(permissions), open: Boolean(sent(id)),
     account: accounts?.get(id), apps: apps.filter(app => app.admin_id === id) }, user)).join("")}</div>`, { flush: true, hint: "לחיצה על אדם פותחת את ההרשאות שלו." })}
-${problem ? `<p class="notice warn">${problem}</p>` : inviteForm(user, values)}
+${problem ? `<p class="notice warn">${problem}</p>` : inviteForm(user, values) + welcomeCard()}
 ${others.length ? card("חשבונות בלי גישה", `<div class="person-list">${others.map(account => otherRow(account, sent(account.id), user)).join("")}</div>`, {
     flush: true, hint: `כל אחד יכול לפתוח חשבון בשירות הכניסה, גם עם כתובת של אדם אחר. לכן לפני מתן גישה צריך לבדוק עם האדם עצמו.${
       found.total > found.data.length ? ` מוצגים ${shownAccounts} החשבונות האחרונים.` : ""}` }) : ""}` };
