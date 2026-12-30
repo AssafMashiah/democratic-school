@@ -44,27 +44,33 @@ export function registeringApp(addresses) {
   return best.known.length ? best : null;
 }
 
+// The logos are in static/images/app-<logo>.svg, from LobeHub's icons (MIT licence, https://github.com/lobehub/lobe-icons).
+const logos = { "Claude Code": "claude-code", Claude: "claude", ChatGPT: "chatgpt", "Gemini CLI": "gemini-cli", Gemini: "gemini", MiniMax: "minimax", Grok: "grok",
+  Mistral: "mistral", Perplexity: "perplexity", Manus: "manus", Cursor: "cursor", Copilot: "copilot" };
+// The logo of a connection. A personal key has the name that its owner typed, so only the exact name of an app counts.
+export const logoOf = name => Object.entries(logos).find(([app]) => app.toLowerCase() === String(name).trim().toLowerCase())?.[1];
+
 const mcpName = "Democratic school events";
 const signIn = "נכנסים לניהול ומאשרים.";
 
 // What the admin page shows for each app. `address` is the address of the MCP server.
 // `way` is "sign-in", "key", "away" (not in Israel) or "none".
 export const guides = address => [
-  { name: "Claude", way: "sign-in", link: "https://claude.ai/customize/connectors?" + new URLSearchParams({ modal: "add-custom-connector", connectorName: mcpName, connectorUrl: address }),
+  { name: "Claude", logo: "claude", way: "sign-in", link: "https://claude.ai/customize/connectors?" + new URLSearchParams({ modal: "add-custom-connector", connectorName: mcpName, connectorUrl: address }),
     steps: ["פותחים את הקישור. השם והכתובת כבר ממולאים.", "Add, ואז Connect.", signIn] },
-  { name: "ChatGPT", way: "sign-in", link: "https://chatgpt.com/plugins", note: "החיבור נעשה באתר, במחשב. האפשרות תלויה בחשבון, ולא בכל חשבון היא מופיעה.",
+  { name: "ChatGPT", logo: "chatgpt", way: "sign-in", link: "https://chatgpt.com/plugins", note: "החיבור נעשה באתר, במחשב. האפשרות תלויה בחשבון, ולא בכל חשבון היא מופיעה.",
     steps: ["אם אין כפתור הוספה: ב־Settings, Security מפעילים Developer mode.", "ב־Plugins: פלוס, ואז Add custom MCP server.", "מדביקים את הכתובת ובוחרים OAuth.", signIn] },
-  { name: "Gemini", way: "away", link: "https://gemini.google.com", note: "Google פתחה את זה רק בארצות הברית, באנגלית ובחשבון אישי, ולכן בישראל זה כנראה לא יופיע. Gemini CLI עובד בכל מקום.",
+  { name: "Gemini", logo: "gemini", way: "away", link: "https://gemini.google.com", note: "Google פתחה את זה רק בארצות הברית, באנגלית ובחשבון אישי, ולכן בישראל זה כנראה לא יופיע. Gemini CLI עובד בכל מקום.",
     steps: ["Settings, ואז Connected Apps, ואז Add a custom app.", "מדביקים את הכתובת.", signIn] },
-  { name: "Gemini CLI", way: "sign-in", code: `gemini mcp add --transport http school ${address}`, steps: ["מריצים את הפקודה.", "בתוך Gemini: /mcp auth school", signIn] },
-  { name: "MiniMax", way: "key", note: "MiniMax Code אינו תומך בכניסה מהדפדפן לשרת כזה, ולכן צריך מפתח אישי.",
+  { name: "Gemini CLI", logo: "gemini-cli", way: "sign-in", code: `gemini mcp add --transport http school ${address}`, steps: ["מריצים את הפקודה.", "בתוך Gemini: /mcp auth school", signIn] },
+  { name: "MiniMax", logo: "minimax", way: "key", note: "MiniMax Code אינו תומך בכניסה מהדפדפן לשרת כזה, ולכן צריך מפתח אישי.",
     steps: ["יוצרים כאן מפתח אישי.", "ב־MiniMax Code: ניהול התוספים, MCP Servers, JSON.", "מדביקים את ההגדרות שיופיעו עם המפתח."] },
-  { name: "Grok", way: "sign-in", link: "https://grok.com/connectors", steps: ["New Connector, ואז Custom.", "מדביקים את הכתובת.", signIn] },
-  { name: "Mistral", way: "sign-in", link: "https://chat.mistral.ai", steps: ["Connectors, ואז Add Connector, ואז Custom MCP Connector.", "שם בלי רווחים, למשל school, והכתובת. אחר כך Connect.", signIn] },
-  { name: "Perplexity", way: "sign-in", link: "https://www.perplexity.ai", steps: ["Plugins, ואז Add custom, ואז Add MCP connector, ואז Remote.", "מדביקים את הכתובת ובוחרים OAuth, ואז Connect.", signIn] },
-  { name: "Manus", way: "key", link: "https://manus.im", steps: ["יוצרים כאן מפתח אישי.", "Settings, Integrations, Custom MCP Servers, Add Server.", "מדביקים את הכתובת, בוחרים Bearer token ומדביקים את המפתח."] },
-  { name: "Cursor, VS Code, Codex", way: "sign-in", steps: ["מוסיפים שרת MCP מרוחק (HTTP) עם הכתובת.", signIn, "אם הכניסה לא עובדת, אפשר להשתמש במפתח אישי."] },
-  { name: "Copilot, Meta AI", way: "none", note: "האפליקציות לצרכנים אינן מאפשרות להוסיף שרת MCP משלך. ב־Copilot זה אפשרי רק בחשבון ארגוני, דרך מנהל המערכת." },
+  { name: "Grok", logo: "grok", way: "sign-in", link: "https://grok.com/connectors", steps: ["New Connector, ואז Custom.", "מדביקים את הכתובת.", signIn] },
+  { name: "Mistral", logo: "mistral", way: "sign-in", link: "https://chat.mistral.ai", steps: ["Connectors, ואז Add Connector, ואז Custom MCP Connector.", "שם בלי רווחים, למשל school, והכתובת. אחר כך Connect.", signIn] },
+  { name: "Perplexity", logo: "perplexity", way: "sign-in", link: "https://www.perplexity.ai", steps: ["Plugins, ואז Add custom, ואז Add MCP connector, ואז Remote.", "מדביקים את הכתובת ובוחרים OAuth, ואז Connect.", signIn] },
+  { name: "Manus", logo: "manus", way: "key", link: "https://manus.im", steps: ["יוצרים כאן מפתח אישי.", "Settings, Integrations, Custom MCP Servers, Add Server.", "מדביקים את הכתובת, בוחרים Bearer token ומדביקים את המפתח."] },
+  { name: "Cursor, VS Code, Codex", logo: "cursor", way: "sign-in", steps: ["מוסיפים שרת MCP מרוחק (HTTP) עם הכתובת.", signIn, "אם הכניסה לא עובדת, אפשר להשתמש במפתח אישי."] },
+  { name: "Copilot, Meta AI", logo: "copilot", way: "none", note: "האפליקציות לצרכנים אינן מאפשרות להוסיף שרת MCP משלך. ב־Copilot זה אפשרי רק בחשבון ארגוני, דרך מנהל המערכת." },
 ];
 
 // The settings that MiniMax Code and similar apps take as JSON.
