@@ -95,12 +95,15 @@ console.log("Security checks passed");
     assert.match(html, /google-tag\.js\?v=\w+" data-id="G-TEST123"/, path);
     assert.doesNotMatch(html, /<form/, `${path} has a form, so it must not load the Google tag`);
     assert.match(policy, /googletagmanager/);
+    // Cloudflare Web Analytics loads from one host and reports to this site.
+    assert.match(policy, /script-src 'self'[^;]* https:\/\/static\.cloudflareinsights\.com;/, path);
+    assert.match(policy, /connect-src 'self'/, path);
     assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/);
   }
   for (const path of ["/interest", "/community", "/teachers", "/faculty", "/events/2026-12-27?view=summary", "/admin"]) {
     const { html, policy } = await load(path, tagged);
     assert.doesNotMatch(html, /google-tag/, path);
-    assert.doesNotMatch(policy, /google/, path);
+    assert.doesNotMatch(policy, /google|cloudflareinsights/, path);
   }
   for (const id of [undefined, "", 'G-"><script>', "AW-123"]) {
     const { html, policy } = await load("/", { ...env, GOOGLE_TAG_ID: id });
