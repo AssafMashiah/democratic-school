@@ -119,6 +119,17 @@ if (savedPlace) {
   });
 }
 
+// An event on Zoom needs no place. What was chosen is still saved.
+const zoom = document.querySelector("#zoom");
+if (zoom) {
+  const sync = () => {
+    document.querySelector("#place").hidden = Boolean(zoom.value.trim());
+    zoom.form.elements.location.required = !zoom.value.trim();
+  };
+  sync();
+  zoom.addEventListener("input", sync);
+}
+
 // The number of places matters only when registration is open. A hidden number is still saved.
 const capacity = document.querySelector("#capacity");
 if (capacity) {
