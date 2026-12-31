@@ -147,7 +147,7 @@ for (const zoom_url of ["https://evil.example/j/1", "http://zoom.us/j/1", "https
 }
 assert.equal((await post("/admin/events/2", { ...meeting, location: "", zoom_url: "Join Zoom Meeting " + zoomUrl + " Passcode: 1" })).status, 303);
 const zoomPage = await (await get("/events/2099-01-12", {})).text();
-assert.ok(zoomPage.includes('href="' + zoomUrl.replace("&", "&amp;") + '">כניסה לזום'));
+assert.ok(zoomPage.includes('href="' + zoomUrl.replaceAll("&", "&amp;") + '">כניסה לזום'));
 assert.match(zoomPage, /VirtualLocation/);
 assert.doesNotMatch(zoomPage, /ניווט במפות|google\.com\/maps|{{[A-Z_]+}}/);
 await post("/admin/events/2", { ...meeting, zoom_url: zoomUrl });
