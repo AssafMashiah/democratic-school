@@ -35,6 +35,7 @@ const eventInput = {
   event_time: z.string().describe("HH:MM, 24 hours. Empty when the time is not known yet."),
   location: z.string().describe("The place as visitors read it, up to 200 characters. When it changes, also send google_address and map_url, or navigation stays at the old place."),
   ...place,
+  zoom_url: z.string().describe("The Zoom link of an online event, public on its page in place of the address and the map. Empty for none."),
   place_id: id.describe("A saved place from list_places. Fills in location, google_address and map_url."),
   details: z.string().describe("Plain text with line breaks, up to 2000 characters"),
   questions: z.array(z.strictObject({ question: z.string(), answer: z.string() }))
@@ -51,7 +52,7 @@ const shortEvent = event => ({
   published: Boolean(event.published), registration_open: Boolean(event.registration_open), page: event.url,
 });
 const fullEvent = event => ({
-  ...shortEvent(event), google_address: event.google_address, map_url: event.map_url, details: event.details,
+  ...shortEvent(event), google_address: event.google_address, map_url: event.map_url, zoom_url: event.zoom_url ?? "", details: event.details,
   audience: audienceOf(event), capacity: event.capacity, questions: event.questions,
   whatsapp_group_id: event.whatsapp_group_id ?? null,
 });
@@ -160,7 +161,7 @@ function buildServer(env, user) {
   });
 
   const { title, event_date, ...rest } = eventInput;
-  tool("create_event", "Create an event", "Saves a new event as a draft, with registration closed. Needs a location or a place_id. Publish it with update_event.",
+  tool("create_event", "Create an event", "Saves a new event as a draft, with registration closed. Needs a location, a place_id or a zoom_url. Publish it with update_event.",
     { title, event_date, ...optional(rest) }, adds, values => storeEvent(env, user, {}, values));
 
   tool("update_event", "Update an event", "Changes only the fields that are sent. Changes to a published event are on the site at once.", {

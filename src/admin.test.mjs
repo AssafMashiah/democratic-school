@@ -131,7 +131,9 @@ assert.equal((await get("/events/99", {})).status, 404);
 
 // Places: the navigation button uses the link, then the Google location, then the place itself.
 const mapOf = async route => (await (await get(route, {})).text()).match(/href="([^"]*)">ניווט/)[1];
-assert.equal(await mapOf("/events/2026-12-27?view=summary"), "https://www.google.com/maps/search/?api=1&amp;query=Jabotinski%20St%2029%2C%20Herzliya%2C%204680001%2C%20Israel");
+// The migration holds the earlier house number, and an applied migration is never edited.
+db.prepare("UPDATE events SET location = ? WHERE id = 1").run(community.events[0].location);
+assert.equal(await mapOf("/events/2026-12-27?view=summary"), "https://www.google.com/maps/search/?api=1&amp;query=Jabotinski%20St%2025%2C%20Herzliya%2C%204680001%2C%20Israel");
 assert.ok((await mapOf("/events/2099-01-12")).endsWith("query=" + encodeURIComponent(meeting.location)));
 await post("/admin/events/2", { ...meeting, google_address: "Town Hall" });
 assert.match(await mapOf("/events/2099-01-12"), /query=Town%20Hall$/);
@@ -139,6 +141,22 @@ await post("/admin/events/2", { ...meeting, google_address: "Town Hall", map_url
 assert.equal(await mapOf("/events/2099-01-12"), "https://maps.app.goo.gl/abc");
 assert.equal(isMapUrl("https://www.google.com/maps/place/X/@32.1,34.8,17z"), true);
 for (const bad of ["https://www.google.com/url?q=https://evil.example", "https://maps.app.goo.gl@evil.example/x", "https://google.com.evil.example/maps/", "x"]) assert.equal(isMapUrl(bad), false, bad);
+
+// Zoom: the link takes the place of the address and the map. A whole invitation can be pasted, and only Zoom is accepted.
+const zoomUrl = "https://us02web.zoom.us/j/123?pwd=a.1&x=2";
+for (const zoom_url of ["https://evil.example/j/1", "http://zoom.us/j/1", "https://zoom.us.evil.example/j/1", "https://evilzoom.us/j/1", "https://zoom.us@evil.example/j/1", "https://zoom.us/", "javascript:alert(1)"]) {
+  assert.equal((await post("/admin/events/2", { ...meeting, zoom_url })).status, 400, zoom_url);
+}
+assert.equal((await post("/admin/events/2", { ...meeting, location: "", zoom_url: "Join Zoom Meeting " + zoomUrl + " Passcode: 1" })).status, 303);
+const zoomPage = await (await get("/events/2099-01-12", {})).text();
+assert.ok(zoomPage.includes('href="' + zoomUrl.replaceAll("&", "&amp;") + '">כניסה לזום'));
+assert.match(zoomPage, /VirtualLocation/);
+assert.doesNotMatch(zoomPage, /ניווט במפות|google\.com\/maps|{{[A-Z_]+}}/);
+await post("/admin/events/2", { ...meeting, zoom_url: zoomUrl });
+assert.ok(!(await (await get("/events/2099-01-12", {})).text()).includes(meeting.location), "a saved address stays hidden");
+assert.ok((await (await get("/calendar.ics", {})).text()).replaceAll("\r\n ", "").includes("LOCATION:" + zoomUrl));
+await post("/admin/events/2", meeting);
+assert.ok((await (await get("/events/2099-01-12", {})).text()).includes("ניווט במפות"));
 const place = { name: 'Hall "<b>', google_address: "Hall St 1", map_url: "https://maps.app.goo.gl/hall" };
 assert.equal((await get("/admin/locations", {})).status, 401);
 assert.equal((await post("/admin/locations", place, {})).status, 401);

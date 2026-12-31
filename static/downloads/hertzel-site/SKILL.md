@@ -50,7 +50,7 @@ If a tool answers with an error, read the current state before you try again, so
 
 You need a title, a date, who it is for and a place. The time, details, number of places and questions are optional.
 
-1. Look in `list_places` for a saved place, and use its id. Otherwise ask for the address.
+1. Look in `list_places` for a saved place, and use its id. Otherwise ask for the address. An online event needs `zoom_url` and no place: its page shows the link to everyone.
 2. Choose `audience`: `elementary` for kindergarten to sixth grade, `middle` for seventh grade and above. Ask if it is not clear.
 3. Create the event, show a short summary and say that it is a draft.
 4. Ask whether to publish it, and whether to open registration.

@@ -111,7 +111,7 @@ export function calendarFile(events, origin) {
       ...(timed ? ["DTSTART:" + utc(event.start)] : ["DTSTART;VALUE=DATE:" + day.replaceAll("-", ""),
         "DTEND;VALUE=DATE:" + new Date(Date.parse(day) + 864e5).toISOString().slice(0, 10).replaceAll("-", "")]),
       "SUMMARY:" + icsText(event.title),
-      "LOCATION:" + icsText(event.location),
+      "LOCATION:" + icsText(event.zoom_url || event.location),
       "DESCRIPTION:" + icsText([event.note, origin + event.url].filter(Boolean).join("\n\n")),
       "URL:" + origin + event.url,
       "END:VEVENT",

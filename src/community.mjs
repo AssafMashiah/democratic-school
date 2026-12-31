@@ -7,8 +7,8 @@ export const community = {
   // Shown only when the database cannot be read. Events are managed in /admin.
   events: [
     { title: "חשיפת החטיבה למשפחות בהרצליה", start: "2026-12-27", url: "/events/2026-12-27",
-      location: "בית החינוך הדמוקרטי ע״ש יאנוש קורצ׳אק, פארק הרצליה שלב ב׳, ז׳בוטינסקי 29, הרצליה 4680001",
-      google_address: "Jabotinski St 29, Herzliya, 4680001, Israel",
+      location: "בית החינוך הדמוקרטי ע״ש יאנוש קורצ׳אק, פארק הרצליה שלב ב׳, ז׳בוטינסקי 25, הרצליה 4680001",
+      google_address: "Jabotinski St 25, Herzliya, 4680001, Israel",
       note: "שעת המפגש תפורסם בהמשך." }
   ],
   materials: [
@@ -30,6 +30,10 @@ export function mapUrl(event) {
     encodeURIComponent(event.google_address || known?.google_address || event.location);
 }
 
+// An event with a Zoom link takes place there, so the site shows the link and not the address or the map.
+export const onZoom = "מפגש בזום";
+export const placeName = event => event.zoom_url ? onZoom : event.location;
+
 // Facts for search engines (schema.org), as data and not as a script that runs.
 const dataScript = data => '<script type="application/ld+json">' +
   JSON.stringify({ "@context": "https://schema.org", ...data }).replaceAll("<", "\\u003c") + "</script>";
@@ -41,8 +45,8 @@ function eventData(event, origin) {
     name: event.title,
     startDate: event.start,
     eventStatus: "https://schema.org/EventScheduled",
-    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-    location: { "@type": "Place", name: event.location.split(",")[0], address: event.google_address || event.location, hasMap: mapUrl(event) },
+    eventAttendanceMode: `https://schema.org/${event.zoom_url ? "Online" : "Offline"}EventAttendanceMode`,
+    location: event.zoom_url ? { "@type": "VirtualLocation", url: event.zoom_url } : { "@type": "Place", name: event.location.split(",")[0], address: event.google_address || event.location, hasMap: mapUrl(event) },
     image: images.length ? images : [origin + "/images/og-event.jpg"],
     description: event.note || event.title,
     url: origin + event.url,
@@ -55,7 +59,7 @@ function eventData(event, origin) {
 
 // The text under the title in search results and shared links: when, where, and as much of the details as fits.
 function summary(event, when) {
-  const full = [when + ", " + event.location, withoutLinks(event.note || "").trim().replace(/\s*\n\s*/gu, " · ")].filter(Boolean).join(". ").replace(/\s+/gu, " ");
+  const full = [when + ", " + placeName(event), withoutLinks(event.note || "").trim().replace(/\s*\n\s*/gu, " · ")].filter(Boolean).join(". ").replace(/\s+/gu, " ");
   return full.length <= 200 ? full : full.slice(0, 199).replace(/\s+\S*$/u, "") + "…";
 }
 
@@ -65,7 +69,7 @@ const questionList = (event, escape) => event.questions?.length ? '<section clas
 
 // The first part of an address is the name of the place.
 function place(event, escape) {
-  const [name, ...rest] = event.location.split(",");
+  const [name, ...rest] = placeName(event).split(",");
   return '<strong>' + withLinks(name, escape) + '</strong>' + (rest.length ? '<span>' + withLinks(rest.join(",").trim(), escape) + '</span>' : "");
 }
 
@@ -105,11 +109,11 @@ export function renderCommunity(escape, data = community, now = Date.now(), curr
       (dateOnly(current) ? part(current, { year: "numeric" }) : "בשעה " + part(current, { timeStyle: "short" })) + '</span></time>' : "",
     EVENT_LOCATION: current ? place(current, escape) : "",
     EVENT_NOTE: details(current && !isOver(current, now) ? richText(current.rest ?? current.note ?? "", escape) : "<p>המפגש עבר.</p>"),
-    EVENT_MAP: current ? escape(mapUrl(current)) : "",
+    EVENT_GO: current ? '<a class="secondary" href="' + escape(current.zoom_url || mapUrl(current)) + '">' + (current.zoom_url ? "כניסה לזום" : "ניווט במפות Google") + '</a>' : "",
     NEXT: events.length ? 'המפגש הבא · ' + escape(events[0].title) + '<br>' + when(events[0]) : recaps.length ? escape(recaps[0].title) + '<br>' + when(recaps[0]) : "ללוח המפגשים ←",
-    EVENTS: events.map(e => '<article>' + when(e) + '<h3>' + escape(e.title) + '</h3>' + escape(e.location) +
+    EVENTS: events.map(e => '<article>' + when(e) + '<h3>' + escape(e.title) + '</h3>' + escape(placeName(e)) +
       (e.note ? '<p>' + withLinks(e.note.split("\n")[0], escape) + '</p>' : '') +
-      (e.url ? '<div class="event-links"><a class="button" href="' + escape(e.url) + '">' + (e.registration_open ? "לפרטים ולהרשמה ←" : "לפרטי המפגש ולניווט ←") + '</a>' +
+      (e.url ? '<div class="event-links"><a class="button" href="' + escape(e.url) + '">' + (e.registration_open ? "לפרטים ולהרשמה ←" : e.zoom_url ? "לפרטי המפגש ←" : "לפרטי המפגש ולניווט ←") + '</a>' +
         '<a class="share" href="' + escape("https://wa.me/?text=" + encodeURIComponent(e.title + "\n" + plainWhen(e) + "\n" + origin + e.url)) + '">שיתוף בוואטסאפ</a></div>' : '') + '</article>').join("") ||
       "<p>עדיין לא נקבע מועד למפגש הבא. נעדכן כאן ובקבוצת הוואטסאפ.</p>",
     RECAPS: recaps.length ? '<section class="form-card recaps"><h2>סיכומי מפגשים</h2>' + recaps.map(e => '<article>' + when(e) + '<h3>' + escape(e.title) +

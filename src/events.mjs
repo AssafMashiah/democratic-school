@@ -1,7 +1,7 @@
 // Public events and registration. Events are rows in D1, managed from /admin (src/admin.mjs).
 import { audit } from "./admins.mjs";
 import { familiesRecap } from "./families-recap.mjs";
-import { community, isOver } from "./community.mjs";
+import { community, isOver, onZoom } from "./community.mjs";
 import { audiences } from "./brochure.mjs";
 import { withImages } from "./event-images.mjs";
 import { groupById, readGroup, saveGroup, withGroup } from "./groups.mjs";
@@ -38,12 +38,12 @@ export function isPast(event, now = Date.now()) {
 }
 
 // Legacy rows contain a plain FAQ array. Keep event and recap content separate
-// in the existing JSON field so the same audited save covers both tabs. The audience is there too.
+// in the existing JSON field so the same audited save covers both tabs. The audience and the Zoom link are there too.
 function contentOf(row) {
   try {
     const value = JSON.parse(row.faq || "[]");
     if (Array.isArray(value)) return { questions: value };
-    if (value?.version === 1) return { questions: value.questions, recap: value.recap, audience: value.audience };
+    if (value?.version === 1) return { questions: value.questions, recap: value.recap, audience: value.audience, zoom_url: value.zoom_url };
   } catch {}
   return { questions: [] };
 }
@@ -181,6 +181,13 @@ function pairs(data, prefix = "") {
     .filter(({ question, answer }) => question || answer);
 }
 
+// Visitors follow this link from the site, so only Zoom is accepted. An invitation can be pasted whole: only the link is kept.
+export const zoomLink = value => (text(value).match(/https:\/\/[^\s<>"\\]+/g) || []).find(link => {
+  if (link.length > 1000 || !URL.canParse(link)) return false;
+  const { hostname, pathname, username, password, port } = new URL(link);
+  return /^([a-z0-9-]+\.)*zoom\.(us|com)$/.test(hostname) && pathname.length > 1 && !username && !password && !port;
+});
+
 const missingGroup = "קבוצת הוואטסאפ שנבחרה לא נמצאה.";
 
 // readEvent, and a check that the chosen WhatsApp group still exists.
@@ -200,19 +207,22 @@ function readEvent(data, previousRecap) {
   const allPairs = [...questions, ...(recap?.questions || [])];
   const audience = text(data.get("audience")) || undefined;
   const google = readGoogle(data);
+  const typedZoom = text(data.get("zoom_url"));
+  const zoom_url = zoomLink(typedZoom);
   const group = text(data.get("whatsapp_group_id"));
   const newGroup = group === "new" ? readGroup(data, "group_") : null;
   const values = {
     title: text(data.get("title")),
     event_date: text(data.get("event_date")),
     event_time: text(data.get("event_time")) || null,
-    location: text(data.get("location")),
+    location: text(data.get("location")) || (zoom_url ? onZoom : ""),
+    zoom_url: zoom_url ?? typedZoom,
     ...google.values,
     details: lines(data.get("details")),
     questions,
     recap,
     audience,
-    faq: JSON.stringify(recap || audience ? { version: 1, questions, recap, audience } : questions),
+    faq: JSON.stringify(recap || audience || zoom_url ? { version: 1, questions, recap, audience, zoom_url } : questions),
     published: data.get("published") ? 1 : 0,
     registration_open: data.get("registration_open") ? 1 : 0,
     capacity: text(data.get("capacity")) || null,
@@ -221,7 +231,8 @@ function readEvent(data, previousRecap) {
   };
   const date = /^20\d\d-\d\d-\d\d$/.test(values.event_date) ? new Date(values.event_date + "T00:00:00Z") : null;
   let error;
-  if (!values.title || values.title.length > 120 || !values.location || values.location.length > 200) error = "יש למלא שם ומקום.";
+  if (typedZoom && !zoom_url) error = "הקישור צריך להיות קישור של זום שמתחיל ב־https, למשל https://zoom.us/j/…";
+  else if (!values.title || values.title.length > 120 || !values.location || values.location.length > 200) error = "יש למלא שם ומקום.";
   else if (audience && !Object.hasOwn(audiences, audience)) error = "יש לבחור למי המפגש.";
   else if (google.error) error = google.error;
   else if (newGroup?.error) error = newGroup.error;
