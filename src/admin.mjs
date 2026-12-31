@@ -4,7 +4,7 @@ import { audienceOf, audiences, brochureUrl, removeBrochures } from "./brochure.
 import { accessTabs, appAbilities, appLogo, connectionsPath, examples, skillCard } from "./access.mjs";
 import { accessOf, audit, can } from "./admins.mjs";
 import { helpPage, helpPath, quickActions, searchButton, searchDialog, searchPage, searchPath, sectionsFor } from "./help.mjs";
-import { community, isOver, mapUrl } from "./community.mjs";
+import { community, isOver, mapUrl, placeName } from "./community.mjs";
 import { allEvents, checkEvent, eventById, maxQuestions, recapOf, saveEvent } from "./events.mjs";
 import { imageKinds, maxImageBytes, readImage, removeUnusedImages, saveImage, withImages } from "./event-images.mjs";
 import { templateCard } from "./template-card.mjs";
@@ -160,7 +160,7 @@ const seats = event => event.registered + (event.capacity === null ? "" : " מת
 
 function eventTable(events) {
   return `<table><thead><tr><th>מפגש</th><th>מועד</th><th>באתר</th><th>הרשמה</th><th>משתתפים</th></tr></thead><tbody>${
-    events.map(event => `<tr><td><a href="/admin/events/${event.id}">${escapeHtml(event.title)}</a><div class="place">${escapeHtml(event.location)}</div></td>
+    events.map(event => `<tr><td><a href="/admin/events/${event.id}">${escapeHtml(event.title)}</a><div class="place">${escapeHtml(placeName(event))}</div></td>
 <td class="nowrap">${when(event)}</td><td>${publishedBadge(event)}</td><td>${openBadge(event)}</td><td class="nowrap">${seats(event)}</td></tr>`).join("")
   }</tbody></table>`;
 }
@@ -240,9 +240,11 @@ ${error ? `<p class="notice error" role="alert">${escapeHtml(error)}</p>` : ""}
 <label class="field">תאריך<input type="date" name="event_date" required value="${value("event_date")}"></label>
 <label class="field">שעה (רשות)<input type="time" name="event_time" value="${value("event_time")}"></label>
 ${audienceChoice(event)}
-${savedPlaces(locations)}
+<label class="field wide">קישור לזום (רשות)<input name="zoom_url" id="zoom" dir="ltr" placeholder="https://zoom.us/j/…" value="${value("zoom_url")}">
+<small>למפגש מקוון. הקישור יופיע בעמוד המפגש, גלוי לכולם, במקום הכתובת והניווט.</small></label>
+<div class="fields wide" id="place">${savedPlaces(locations)}
 <div class="fields wide" id="other-place"><label class="field wide">שם וכתובת<input name="location" maxlength="200" required value="${value("location")}"><small>כך המקום מופיע באתר</small></label>
-${googleFields(value)}</div>
+${googleFields(value)}</div></div>
 <label class="field wide">פרטים (רשות)<textarea name="details" maxlength="2000">${value("details")}</textarea></label>
 ${groupChoice(event, groups)}</div>
 <div class="folds">${fold("שאלות ותשובות", "יופיעו בעמוד המפגש.", questionCount(event.questions), questionFields(event.questions), error && event.questions?.length)}
@@ -382,7 +384,7 @@ async function eventPage(env, user, url, event, { error, values, saved } = {}) {
 <td>${confirmForm(`/admin/events/${event.id}/registrations/${row.id}/delete`, "לצמיתות", "מחיקה", " ghost")}</td></tr>`).join("")
   }</tbody></table>` : emptyState("parents", "עדיין אין הרשמות", event.registration_open ? "" : "ההרשמה למפגש הזה סגורה.");
   return page(env, event.title, `${pageHeader(escapeHtml(event.title), {
-    badges: publishedBadge(event) + openBadge(event), description: when(event) + " · " + escapeHtml(event.location),
+    badges: publishedBadge(event) + openBadge(event), description: when(event) + " · " + escapeHtml(placeName(event)),
     actions: event.published ? `${isOver(event) ? "" : `<a class="btn" href="${escapeHtml(brochureUrl(event))}" target="_blank" rel="noopener">${icon("download")}עלון PDF</a>`}<a class="btn" href="${escapeHtml(event.url)}">${icon("site")}לעמוד באתר</a>` : "",
   })}
 ${saved ? '<p class="notice" role="status">השינויים נשמרו.</p>' : ""}
@@ -390,7 +392,8 @@ ${saved ? '<p class="notice" role="status">השינויים נשמרו.</p>' : "
 <div class="stack">${card("הרשמה", `<dl class="facts">${family ? `<div><dt>הרשמות</dt><dd>${rows.length}</dd></div>` : ""}<div><dt>משתתפים</dt><dd>${seats(event)}</dd></div></dl>`)}
 ${eventLink(env, url, event)}
 ${imageForms(pictured)}
-${card("ניווט", `<p>${mapLink(event, "בדיקה ב־Google Maps")}</p>`, { hint: "לשם מוביל כפתור הניווט באתר." })}
+${event.zoom_url ? card("זום", `<p><a href="${escapeHtml(event.zoom_url)}" target="_blank" rel="noopener">בדיקת הקישור לזום</a></p>`, { hint: "לשם מוביל הכפתור בעמוד המפגש." })
+    : card("ניווט", `<p>${mapLink(event, "בדיקה ב־Google Maps")}</p>`, { hint: "לשם מוביל כפתור הניווט באתר." })}
 ${event.path ? card("עמוד קבוע", '<p class="muted">לעמוד של המפגש הזה יש כותרת וטקסט פתיחה קבועים. כל השאר מתעדכן מכאן, גם הכותרת והתיאור בחיפוש ובשיתוף.</p>') : ""}
 ${event.registered ? "" : card("מחיקת המפגש", confirmForm(`/admin/events/${event.id}/delete`, "לצמיתות", "מחיקת המפגש"))}</div></div>
 ${!family ? "" : card("הרשמות", list, { flush: true, action: rows.length ? `<div class="actions"><a class="btn" href="${reportsPath}/events/${event.id}">${icon("reports")}לדוח</a>${downloadLink(`${reportsPath}/events/${event.id}.csv`)}</div>` : "" })}`,

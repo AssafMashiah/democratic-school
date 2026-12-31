@@ -1,7 +1,7 @@
 // The PDF brochure of an event, at the address of its page with /brochure.pdf after it. It is made from the event
 // itself, so every event has one. Cloudflare's browser (the BROWSER binding) prints it once. The file then stays in
 // the IMAGES bucket until something in the event or in the design changes.
-import { mapUrl } from "./community.mjs";
+import { mapUrl, placeName } from "./community.mjs";
 import { objectKey } from "./event-images.mjs";
 import { allow, escapeHtml, respond, securityHeaders } from "./http.mjs";
 import { qrCode } from "./qr.mjs";
@@ -52,7 +52,7 @@ export function brochureHtml(event, origin) {
   const code = `<a class="qr" href="${link}">${qrSvg(origin + event.url + "?utm_source=brochure")}</a>`;
   const header = small => `<header class="${small}"><div><div class="word">הדמוקרטי<i>.</i></div><div class="level">${level}</div></div><img src="{{LOGO}}" alt=""></header>`;
   const smallPrint = note && `<div class="note">${note}</div>`;
-  const [place, ...address] = event.location.split(",");
+  const [place, ...address] = placeName(event).split(",");
 
   const lines = (event.note || "").split("\n").map(line => line.trim()).filter(line => withoutLinks(line).trim());
   const schedule = lines.map(hourLine).filter(Boolean);
@@ -70,7 +70,7 @@ export function brochureHtml(event, origin) {
     ...titled("טוב לדעת", "question", questions.map(({ question, answer }) =>
       `<h3>${escapeHtml(question)}</h3><p>${escapeHtml(answer)}</p>`)),
   ].join("\n");
-  const navigation = event.map_url || event.google_address ? `<a href="${escapeHtml(mapUrl(event))}">ניווט למפגש</a>` : "";
+  const navigation = event.zoom_url ? `<a href="${escapeHtml(event.zoom_url)}">כניסה לזום</a>` : event.map_url || event.google_address ? `<a href="${escapeHtml(mapUrl(event))}">ניווט למפגש</a>` : "";
   const call = event.registration_open
     ? ["נרשמים מראש ומגיעים", "הטופס נמצא בעמוד המפגש.", "להרשמה למפגש"]
     : ["רוצים לשמוע עוד?", "כל הפרטים בעמוד המפגש.", "לעמוד המפגש"];
