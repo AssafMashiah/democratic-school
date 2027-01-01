@@ -11,6 +11,7 @@ import { countCompleted, countOpened, isLabel } from "./measure.mjs";
 import { googleTag } from "./google-tag.mjs";
 import { allow, escapeHtml, json, readForm, respond, securityHeaders, text } from "./http.mjs";
 import { applyTeacher, teacherForm } from "./teachers.mjs";
+import { allSchools, schoolAnswer, schoolField } from "./schools.mjs";
 import { splitIntro, withLinks } from "./rich-text.mjs";
 import { teamPage } from "./team.mjs";
 import { communityPage, educationPart, fill, menuPages, pageLinks, pagePath, servePage } from "./pages.mjs";
@@ -159,9 +160,9 @@ async function submit(request, url, env) {
       !/^(?:[אבגדהוזחט]׳|אחר)$/u.test(values.grade) || data.get("consent") !== "yes") {
     return json({ message: "יש למלא את כל שדות החובה ולאשר את ההצהרה." }, 400);
   }
-  const school = text(data.get("school"));
+  const school = schoolAnswer(data, await allSchools(env));
   const familiarity = text(data.get("familiarity"));
-  if (!school || school.length > 100 || !familiarities.includes(familiarity)) {
+  if (!school || !familiarities.includes(familiarity)) {
     return json({ message: "יש למלא את המוסד החינוכי הנוכחי ולבחור את ההיכרות עם החינוך הדמוקרטי." }, 400);
   }
   const parentId = text(data.get("parent_id"));
@@ -357,6 +358,7 @@ export default {
       COMMITTEES: route === "/community" ? committees.map(([id, name, description]) =>
         '<label><input type="checkbox" name="committee" value="' + escapeHtml(id) +
         '"><span><strong>' + escapeHtml(name) + '</strong>' + escapeHtml(description) + '</span></label>').join("") : "",
+      SCHOOL_FIELD: route === "/interest" ? schoolField(await allSchools(env)) : "",
       TEACHER_FORM: route === "/teachers" ? teacherForm(accepting) : team ? teacherForm(accepting, team.shown) : "",
       ORIGIN: escapeHtml(origin),
       ROBOTS: live ? "index, follow" : "noindex, nofollow",

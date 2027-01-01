@@ -10,6 +10,7 @@ import { imageKinds, maxImageBytes, readImage, removeUnusedImages, saveImage, wi
 import { templateCard } from "./template-card.mjs";
 import { badge, card, copyButton, confirmForm, copyText, downloadLink, emptyState, icon, pageHeader } from "./admin-ui.mjs";
 import { allGroups, deleteGroup, groupById, readGroup, saveGroup } from "./groups.mjs";
+import { allSchools, deleteSchool, readSchool, saveSchool, schoolById, schoolsPath } from "./schools.mjs";
 import { membersChange, membersPath, membersView } from "./members.mjs";
 import { allLocations, locationById, readLocation, saveLocation } from "./locations.mjs";
 import { eventLink, linkImage, linksPage, linksPath } from "./links.mjs";
@@ -72,7 +73,7 @@ async function currentUser(request, env) {
 // The area of each address, by its first part. An address that is not here does not exist, so a new page has to be added.
 // "all" is for everybody in the admin.
 const areaOf = {
-  events: "events", locations: "events", groups: "events", links: "events", pages: "pages", team: "team",
+  events: "events", locations: "events", groups: "events", links: "events", schools: "events", pages: "pages", team: "team",
   reports: "family", interest: "family", updates: "family", parents: "family", teachers: "family",
   connections: "ai", connect: "ai", members: "people", help: "all", search: "all",
 };
@@ -375,6 +376,45 @@ async function changeGroup(env, user, data, id, rest) {
   return redirect(`/admin/groups/${await saveGroup(env, user, values, group?.id)}?saved=1`);
 }
 
+// The schools that the interest form offers. A family whose school is not here chooses "אחר" and types it.
+const schoolForm = (school, action, error) => card("פרטי בית הספר", `<form method="post" action="${action}">
+${error ? `<p class="notice error" role="alert">${escapeHtml(error)}</p>` : ""}
+<div class="fields"><label class="field wide">שם בית הספר<input name="name" maxlength="100" required value="${escapeHtml(school.name || "")}"></label></div>
+<div class="form-end"><button class="btn primary" type="submit">שמירה</button></div></form>`);
+
+async function schoolsPage(env, user) {
+  const schools = await allSchools(env);
+  return page(env, "בתי ספר", `${pageHeader("בתי ספר", { description: "הרשימה שמוצגת בשאלה ״מוסד חינוכי נוכחי״ בטופס הבעת העניין. משפחה שבית הספר שלה לא ברשימה בוחרת ״אחר״ וכותבת את השם.",
+    actions: `<a class="btn primary" href="${schoolsPath}/new">${icon("plus")}בית ספר חדש</a>` })}
+${card(schools.length ? `${schools.length} בתי ספר` : "", schools.length ? `<table><thead><tr><th>בית ספר</th></tr></thead><tbody>${
+    schools.map(school => `<tr><td><a href="${schoolsPath}/${school.id}">${escapeHtml(school.name)}</a></td></tr>`).join("")}</tbody></table>`
+    : emptyState("teachers", "אין בתי ספר ברשימה. בטופס תופיע שאלה פתוחה."), { flush: true })}`, { user, route: schoolsPath });
+}
+
+const newSchoolPage = (env, user, values = {}, error) => page(env, "בית ספר חדש",
+  pageHeader("בית ספר חדש", { actions: `<a class="btn" href="${schoolsPath}">ביטול</a>` }) + schoolForm(values, schoolsPath, error),
+  { user, route: schoolsPath, status: error ? 400 : 200 });
+
+const schoolPage = (env, user, school, { error, values, saved } = {}) => page(env, school.name, `${pageHeader(escapeHtml(school.name), {
+  actions: `<a class="btn" href="${schoolsPath}">לכל בתי הספר</a>` })}
+${saved ? '<p class="notice" role="status">השינויים נשמרו.</p>' : ""}
+<div class="split">${schoolForm(values || school, `${schoolsPath}/${school.id}`, error)}
+<div class="stack">${card("הסרה מהרשימה", confirmForm(`${schoolsPath}/${school.id}/delete`, "מהרשימה", "הסרת בית הספר"), { hint: "טפסים שכבר נשלחו שומרים את השם שנבחר בהם." })}</div></div>`,
+  { user, route: schoolsPath, status: error ? 400 : 200 });
+
+async function changeSchool(env, user, data, id, rest) {
+  const school = id ? await schoolById(env, +id) : null;
+  if (id && !school) return message(env, "לא נמצא", "בית הספר לא נמצא.", 404, user);
+  if (rest) {
+    if (data.get("confirm") !== "yes") return message(env, "הפעולה לא בוצעה", "יש לסמן את תיבת האישור לפני הסרה.", 400, user);
+    await deleteSchool(env, user, school.id);
+    return redirect(schoolsPath);
+  }
+  const { values, error } = readSchool(data);
+  if (error) return school ? schoolPage(env, user, school, { error, values }) : newSchoolPage(env, user, values, error);
+  return redirect(`${schoolsPath}/${await saveSchool(env, user, values, school?.id)}?saved=1`);
+}
+
 async function eventPage(env, user, url, event, { error, values, saved } = {}) {
   const family = can(user, "family"); // Without it the registrations are not even read.
   const [rows, options, pictured] = await Promise.all([family ? registrationsOf(env, event.id) : [], choices(env), withImages(env, event)]);
@@ -536,6 +576,9 @@ async function change(request, env, user, route) {
   const group = route.match(/^\/admin\/groups(?:\/([0-9]{1,9})(\/delete)?)?$/);
   if (group) return changeGroup(env, user, data, group[1], group[2]);
 
+  const school = route.match(/^\/admin\/schools(?:\/([0-9]{1,9})(\/delete)?)?$/);
+  if (school) return changeSchool(env, user, data, school[1], school[2]);
+
   const [, id, rest] = route.match(/^\/admin\/events\/([0-9]{1,9})(\/.*)?$/) || [];
   const event = id && await eventById(env, +id);
   if (!event) return message(env, "לא נמצא", "המפגש לא נמצא.", 404, user);
@@ -606,6 +649,13 @@ async function view(env, user, url) {
   if (placeId) {
     const place = await locationById(env, +placeId);
     return place ? locationPage(env, user, place, { saved: url.searchParams.has("saved") }) : message(env, "לא נמצא", "המקום לא נמצא.", 404, user);
+  }
+  if (route === schoolsPath) return schoolsPage(env, user);
+  if (route === schoolsPath + "/new") return newSchoolPage(env, user);
+  const schoolId = route.match(/^\/admin\/schools\/([0-9]{1,9})$/)?.[1];
+  if (schoolId) {
+    const school = await schoolById(env, +schoolId);
+    return school ? schoolPage(env, user, school, { saved: url.searchParams.has("saved") }) : message(env, "לא נמצא", "בית הספר לא נמצא.", 404, user);
   }
   if (route === "/admin/groups") return groupsPage(env, user);
   if (route === "/admin/groups/new") return newGroupPage(env, user);

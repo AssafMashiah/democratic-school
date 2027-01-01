@@ -317,7 +317,7 @@
           <div class="fields">
             <label>שם מלא של התלמיד או התלמידה<input name="student" enterkeyhint="next" maxlength="100" required></label>
             <label>הכיתה הנוכחית<select name="grade" required><option value="">בחירת כיתה</option><option>א׳</option><option>ב׳</option><option>ג׳</option><option>ד׳</option><option>ה׳</option><option>ו׳</option><option>ז׳</option><option>ח׳</option><option>ט׳</option><option>אחר</option></select></label>
-            <label>מוסד חינוכי נוכחי<input name="school" enterkeyhint="next" maxlength="100" required></label>
+            {{SCHOOL_FIELD}}
             <label>היכרות עם החינוך הדמוקרטי<select name="familiarity" required><option value="">בחירה</option><option>קראתי בנושא</option><option>ניסיון אישי או היכרות</option><option>מכיר/ה בערך</option><option>לא מכיר/ה</option><option>אחר</option></select></label>
             <label>יישוב<input id="city" name="city" enterkeyhint="next" list="cities" autocomplete="address-level2" maxlength="80" required></label>
             <datalist id="cities"><option value="הרצליה"><option value="רמת השרון"><option value="רעננה"><option value="כפר סבא"><option value="הוד השרון"><option value="כפר שמריהו"><option value="תל אביב - יפו"><option value="נתניה"></datalist>

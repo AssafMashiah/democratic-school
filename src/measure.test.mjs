@@ -68,17 +68,19 @@ for (const [path, options] of [["/interest", {}], ["/interest", { method: "HEAD"
 // A saved form is counted with the label of its page, and nothing that the family wrote is sent.
 const family = { parent: "Secret", name: "Secret", school: "any", subjects: "Secret", about: "Secret", email: "secret@example.org", phone: "0500000001", student: "Secret", grade: "ז׳", city: "Secret", street: "Secret",
   house: "1", parent_id: "123456789", event: "2", guests: "1", familiarity: "אחר", consent: "yes" };
+// The interest form takes a school from its list, or a typed one after "אחר".
+const interestFamily = { ...family, school: "אחר", school_other: "Secret" };
 const submit = (api, page, body = family, headers = {}) => visit(api, { method: "POST", body: new URLSearchParams(body),
   headers: { Origin: origin, Referer: `${origin}${page}?utm_source=${label}`, ...headers } });
 for (const [api, page] of [["/api/interest", "/interest"], ["/api/parents", "/community"], ["/api/teachers", "/teachers"], ["/api/teachers", "/faculty"], ["/api/event-registration", "/events/2099-01-12"]]) {
-  assert.equal((await submit(api, page)).status, 200, api);
+  assert.equal((await submit(api, page, api === "/api/interest" ? interestFamily : family)).status, 200, api);
   assert.deepEqual(sent.map(({ event, properties }) => [event, properties.$pathname, properties.utm_source]), [["form_completed", page, label]]);
   assert.doesNotMatch(JSON.stringify(sent), /secret|0500000001|123456789/i);
   assert.deepEqual(Object.keys(sent[0].properties).sort(), ["$current_url", "$geoip_disable", "$host", "$pathname", "$process_person_profile", "distinct_id", "site", "utm_source"]);
 }
-assert.equal((await submit("/api/interest", "/interest", family, { "Sec-Fetch-Mode": "navigate" })).status, 303);
+assert.equal((await submit("/api/interest", "/interest", interestFamily, { "Sec-Fetch-Mode": "navigate" })).status, 303);
 assert.equal(sent.length, 1, "a form sent without JavaScript counts too");
-await submit("/api/interest", "/interest", { ...family, consent: "" });
+await submit("/api/interest", "/interest", { ...interestFamily, consent: "" });
 assert.equal(sent.length, 0, "a refused form is not counted");
 
 // The counts are extra: a form is saved also when PostHog does not answer.
