@@ -351,13 +351,16 @@ assert.ok(log.every(row => row.admin_id === "admin-1"));
 assert.equal(db.prepare("SELECT target_id FROM admin_audit WHERE action = 'event.create'").get().target_id, 2);
 
 // Reports on the forms: read-only, filtered, escaped, and national IDs masked in pages and downloads.
-const child = { student: "<i>A", grade: "ז׳", city: "הרצליה", street: "S", house: "1", parent: "=P", parent_id: "123456789", email: "p@example.org", consent: "yes" };
+const child = { student: "<i>A", grade: "ז׳", school: "בית ספר", familiarity: "לא מכיר/ה", city: "הרצליה", street: "S", house: "1", parent: "=P", parent_id: "123456789", email: "p@example.org", consent: "yes" };
 await post("/api/interest", child, {});
 await post("/api/interest", { ...child, street: "B", house: "2" }, {}); // the same parent ID and child: a proposed correction
 await post("/api/interest", { ...child, student: "Sister", grade: "ט׳" }, {});
 for (let i = 0; i < 101; i++) await post("/api/interest", { ...child, student: "Kid " + i, grade: "ח׳", city: "רעננה", parent_id: "" }, {});
 await post("/api/parents", { parent: "Helper", phone: "0500000009", help: "x", consent: "yes" }, {});
 const interest = await (await get("/admin/interest")).text();
+assert.match(interest, /<th>מוסד חינוכי נוכחי<\/th>.*<th>שכונה<\/th>/s);
+assert.match(interest, /לפי שכונה בהרצליה/);
+assert.match(interest, /<td>בית ספר<\/td><td>לא מכיר\/ה<\/td>/);
 assert.match(interest, /<strong>103<\/strong> הבעות עניין/);
 assert.match(interest, /עמוד 1 מתוך 2/);
 assert.match(await (await get("/admin/interest?page=2")).text(), /&lt;i&gt;A/);

@@ -5,6 +5,7 @@ import worker from './worker.mjs';
 import { renderCommunity } from './community.mjs';
 import { richText, withLinks, withoutLinks } from "./rich-text.mjs";
 import { escapeHtml } from "./http.mjs";
+import { neighborhoodOf, placeKey, unknownNeighborhood } from "./neighborhoods.mjs";
 
 const db = new DatabaseSync(':memory:');
 for (const file of readdirSync('migrations').sort()) db.exec(readFileSync('migrations/'+file,'utf8'));
@@ -25,7 +26,7 @@ for (const path of ['/', '/community','/teachers','/faculty','/calendar','/inter
 const submit = (path, data) => worker.fetch(new Request(origin+'/api/'+path,{
   method:'POST',headers:{Origin:origin},body:new URLSearchParams({parent:'Test',consent:'yes',...data})
 }),env);
-const child = {student:'A',grade:'ז׳',city:'Test',street:'Test',house:'1',parent_id:'123456789'};
+const child = {student:'A',grade:'ז׳',school:'S',familiarity:'אחר',city:'Test',street:'Test',house:'1',parent_id:'123456789'};
 for (const path of ['interest','parents']) {
   assert.equal((await submit(path,child)).status,400);
   assert.equal((await submit(path,{...child,email:'bad'})).status,400);
@@ -35,6 +36,23 @@ for (const path of ['interest','parents']) {
 assert.deepEqual(db.prepare('SELECT house FROM interest').all().map(r=>r.house),['1']);
 assert.equal(db.prepare('SELECT house FROM interest_updates').get().house,'2');
 assert.equal(db.prepare('SELECT count(*) n FROM parent_group').get().n,2);
+// The two answers of 0016_interest_school.sql are saved, and a form without them is refused.
+assert.deepEqual({...db.prepare('SELECT current_school, familiarity FROM interest').get()},{current_school:'S',familiarity:'אחר'});
+assert.equal((await submit('interest',{...child,student:'B',email:'b@example.org',familiarity:'x'})).status,400);
+assert.equal((await submit('interest',{...child,student:'B',email:'b@example.org',school:''})).status,400);
+// Until the owner runs 0016 in production, the form is still saved, without the two answers.
+{
+  const old = new DatabaseSync(':memory:');
+  for (const file of readdirSync('migrations').sort().filter(file=>file<'0016')) old.exec(readFileSync('migrations/'+file,'utf8'));
+  const oldEnv = {...env, DB: {
+    prepare: sql => ({bind: (...args)=>({run:()=>old.prepare(sql).run(...args),all:()=>({results:old.prepare(sql).all(...args)})})}),
+    batch: statements => statements.map(s=>s.run())
+  }};
+  const res = await worker.fetch(new Request(origin+'/api/interest',{method:'POST',headers:{Origin:origin},
+    body:new URLSearchParams({parent:'Test',consent:'yes',...child,email:'o@example.org'})}),oldEnv);
+  assert.equal(res.status,200);
+  assert.equal(old.prepare('SELECT count(*) n FROM interest').get().n,1);
+}
 // Brothers and sisters share a parent ID and are all counted. A repeated form for one of them is an update.
 const family = {...child,parent_id:'987654321',email:'f@example.org'};
 const total = table => db.prepare(`SELECT count(*) n FROM ${table}`).get().n;
@@ -56,6 +74,9 @@ assert.match(view.NEXT,/event2/);
 assert.match(view.NEXT,/11:00/);
 assert.doesNotMatch(view.EVENTS,/event1/);
 assert.match(view.EVENTS,/event2.*event3/);
+assert.equal(neighborhoodOf('רעננה','אחוזה','1'),'');
+assert.equal(neighborhoodOf('הרצליה','רחוב שאינו ברשימה','1'),unknownNeighborhood);
+assert.equal(placeKey(' רח׳  ז\'בוטינסקי '),'ז בוטינסקי');
 console.log('Community checks passed');
 const dated = { events: [{ start:'2026-12-27', title:'Reveal', location:'' }], materials:[] };
 const at = iso => renderCommunity(x=>x, dated, Date.parse(iso)).NEXT;

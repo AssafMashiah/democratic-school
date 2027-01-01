@@ -5,6 +5,7 @@ import { badge, card, downloadLink, emptyState, pageHeader } from "./admin-ui.mj
 import { allEvents, eventById } from "./events.mjs";
 import { escapeHtml, respond, text } from "./http.mjs";
 import { schools } from "./teachers.mjs";
+import { neighborhoodOf } from "./neighborhoods.mjs";
 
 const pageSize = 100;
 const stamp = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" });
@@ -21,10 +22,19 @@ const address = row => row.street + " " + row.house + (row.apartment ? ", דיר
 const sentAt = ["נשלח", submitted];
 const contact = [["טלפון", row => row.phone, "contact"], ["דוא״ל", row => row.email, "contact"]];
 const family = [
-  ["תלמיד/ה", row => row.student], ["כיתה", row => row.grade], ["יישוב", row => row.city], ["כתובת", address],
+  ["תלמיד/ה", row => row.student], ["כיתה", row => row.grade], ["מוסד חינוכי נוכחי", row => row.current_school],
+  ["היכרות עם החינוך הדמוקרטי", row => row.familiarity], ["יישוב", row => row.city], ["כתובת", address],
+  ["שכונה", row => neighborhoodOf(row.city, row.street, row.house)],
   ["הורה", row => row.parent], ["ת״ז הורה", row => maskId(row.parent_id), "ltr"], ...contact, sentAt,
 ];
-const familyColumns = "student, grade, city, street, house, apartment, parent, parent_id, phone, email, submitted_at";
+const familyColumns = "student, grade, city, street, house, apartment, parent, parent_id, phone, email, submitted_at, current_school, familiarity";
+// Until 0016_interest_school.sql has run, the two answers are read as empty.
+const answersReady = async (env, table) =>
+  (await all(env, `SELECT COUNT(*) AS n FROM pragma_table_info('${table}') WHERE name IN ('current_school', 'familiarity')`))[0].n === 2;
+async function selectOf(env, report) {
+  if (!report.answers || await answersReady(env, report.answers)) return report.select;
+  return report.select.replace("current_school, familiarity", "NULL AS current_school, NULL AS familiarity");
+}
 
 // Forms from before phone or email became required can have neither.
 const contactState = `CASE WHEN COALESCE(phone, '') <> '' AND COALESCE(email, '') <> '' THEN 'both'
@@ -37,11 +47,11 @@ export const reportsPath = "/admin/reports";
 
 const reports = {
   "/admin/interest": {
-    title: "הבעת עניין", icon: "interest", file: "interest", action: "interest.export", filters: true, columns: family, unit: "הבעות עניין",
+    title: "הבעת עניין", icon: "interest", file: "interest", action: "interest.export", filters: true, columns: family, unit: "הבעות עניין", answers: "interest",
     from: interestFrom, bound: filterValues(new URLSearchParams()).bound, select: familyColumns.replace("parent_id", "COALESCE(parent_id, sibling_parent_id) AS parent_id"), order: "submitted_at DESC, rowid DESC",
   },
   "/admin/updates": {
-    title: "בקשות עדכון", icon: "updates", file: "updates", action: "updates.export", columns: family, unit: "בקשות",
+    title: "בקשות עדכון", icon: "updates", file: "updates", action: "updates.export", columns: family, unit: "בקשות", answers: "interest_updates",
     intro: "כשמגיע טופס נוסף לאותו תלמיד או תלמידה, הוא נשמר כאן והרישום המקורי אינו משתנה. הבקשות אינן נספרות כהבעות עניין.",
     from: "FROM interest_updates", select: familyColumns, order: "id DESC",
   },
@@ -180,13 +190,22 @@ const commonFigures = (forms, unit) => [[forms.total, unit], [forms.recent, "ב�
 
 async function interestSummary(env, filter, unit) {
   const { grade, city, contact, bound } = filter;
-  const [allGrades, allCities, grades, cities, forms] = await Promise.all([
+  const [allGrades, allCities, grades, cities, forms, addresses, answers] = await Promise.all([
     all(env, "SELECT DISTINCT grade AS value FROM interest ORDER BY grade"),
     all(env, "SELECT DISTINCT city AS value FROM interest ORDER BY city"),
     all(env, `SELECT grade AS value, COUNT(*) AS n ${interestFrom} GROUP BY grade ORDER BY grade`, ...bound),
     all(env, `SELECT city AS value, COUNT(*) AS n ${interestFrom} GROUP BY city ORDER BY n DESC, city`, ...bound),
     readForms(env, interestFrom, bound),
+    all(env, `SELECT city, street, house ${interestFrom}`, ...bound),
+    answersReady(env, "interest"),
   ]);
+  const familiarity = answers ? await all(env, `SELECT COALESCE(familiarity, 'לא נשאל') AS value, COUNT(*) AS n ${interestFrom} GROUP BY 1 ORDER BY n DESC, 1`, ...bound) : [];
+  const counts = new Map();
+  for (const row of addresses) {
+    const hood = neighborhoodOf(row.city, row.street, row.house);
+    if (hood) counts.set(hood, (counts.get(hood) || 0) + 1);
+  }
+  const hoods = [...counts].map(([value, n]) => ({ value, n })).sort((a, b) => b.n - a.n || a.value.localeCompare(b.value, "he"));
   if (!allGrades.length) return "";
   const by = key => value => link(filter, { [key]: value });
   return `<form class="filters" method="get" action="/admin/interest">
@@ -195,7 +214,8 @@ async function interestSummary(env, filter, unit) {
 <label class="field">פרטי קשר<select name="contact">${options(forms.states, contact)}</select></label>
 <button class="btn" type="submit">סינון</button>${grade || city || contact ? '<a class="btn ghost" href="/admin/interest">ניקוי הסינון</a>' : ""}</form>
 ${forms.total ? `${figures([...commonFigures(forms, unit), [forms.none, "בלי שום פרטי קשר"]])}
-${timeChart(forms.hours)}<div class="breakdown">${bars("פרטי קשר", forms.states, by("contact"))}${bars("לפי כיתה", grades, by("grade"))}${bars("לפי יישוב", cities, by("city"))}</div>` : ""}`;
+${timeChart(forms.hours)}<div class="breakdown">${bars("פרטי קשר", forms.states, by("contact"))}${bars("לפי כיתה", grades, by("grade"))}${bars("לפי יישוב", cities, by("city"))}${
+    hoods.length ? bars("לפי שכונה בהרצליה", hoods) : ""}${familiarity.length ? bars("היכרות עם החינוך הדמוקרטי", familiarity) : ""}</div>` : ""}`;
 }
 
 async function summary(env, { from, bound = [], unit, event, breakdown }) {
@@ -239,7 +259,7 @@ export async function reportPage(env, route, params) {
   const pages = Math.max(1, Math.ceil(count / pageSize));
   const current = Math.min(pages, Math.max(1, Number.parseInt(params.get("page"), 10) || 1));
   const [rows, figuresAndCharts, list] = await Promise.all([
-    all(env, `SELECT ${report.select} ${report.from} ORDER BY ${report.order} LIMIT ? OFFSET ?`, ...bound, pageSize, (current - 1) * pageSize),
+    all(env, `SELECT ${await selectOf(env, report)} ${report.from} ORDER BY ${report.order} LIMIT ? OFFSET ?`, ...bound, pageSize, (current - 1) * pageSize),
     report.filters ? interestSummary(env, filter, report.unit) : summary(env, report),
     allReports(env),
   ]);
@@ -258,6 +278,6 @@ ${pages > 1 ? `<div class="pages"><span>עמוד ${current} מתוך ${pages}</s
 export async function reportCsv(env, route, params) {
   const report = route.endsWith(".csv") ? await findReport(env, route.slice(0, -4)) : null;
   if (!report) return null;
-  const rows = await all(env, `SELECT ${report.select} ${report.from} ORDER BY ${report.order}`, ...(report.filters ? filterValues(params).bound : report.bound || []));
+  const rows = await all(env, `SELECT ${await selectOf(env, report)} ${report.from} ORDER BY ${report.order}`, ...(report.filters ? filterValues(params).bound : report.bound || []));
   return { action: report.action, target: report.target ?? null, response: csv(report.file, [report.columns.map(([name]) => name), ...rows.map(row => report.columns.map(([, read]) => read(row)))]) };
 }
