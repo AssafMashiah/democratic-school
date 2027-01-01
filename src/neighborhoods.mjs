@@ -6,9 +6,12 @@
 // ranges of house numbers instead: [[from, to, "neighborhood"], ...], checked in order.
 //   "סוקולוב": "מרכז",
 //   "בן גוריון": [[1, 40, "מרכז"], [41, 120, "נווה ישראל"]],
-// Fill it from the municipality's own list of streets and neighborhoods, so the report uses its names.
+// `node src/fill-neighborhoods.mjs` fills it from a geocoding service. A correction by hand stays when it runs again.
 const streets = {
 };
+
+// src/fill-neighborhoods.mjs reads it, to keep streets that were filled by hand.
+export const filledStreets = streets;
 
 // Names as people type them: without quotes, geresh, niqqud, a "רחוב" in front or extra spaces.
 export const placeKey = value => String(value ?? "").normalize("NFKC")
