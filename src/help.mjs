@@ -5,6 +5,7 @@ import { can } from "./admins.mjs";
 import { icon, pageHeader } from "./admin-ui.mjs";
 import { allEvents } from "./events.mjs";
 import { allGroups } from "./groups.mjs";
+import { allSchools, schoolsPath } from "./schools.mjs";
 import { escapeHtml } from "./http.mjs";
 import { linksPath } from "./links.mjs";
 import { allLocations } from "./locations.mjs";
@@ -27,6 +28,7 @@ const sections = [
   { group: "כלים למפגשים", path: "/admin/locations", name: "מקומות", icon: "locations", area: "events", words: "כתובת ניווט מפה" },
   { group: "כלים למפגשים", path: "/admin/groups", name: "קבוצות", icon: "groups", area: "events", words: "וואטסאפ whatsapp" },
   { group: "כלים למפגשים", path: linksPath, name: "קישורים ו־QR", icon: "links", area: "events", words: "ברקוד קוד שיתוף" },
+  { group: "כלים למפגשים", path: schoolsPath, name: "בתי ספר", icon: "teachers", area: "events", words: "מוסד חינוכי טופס הבעת עניין רשימה" },
   { group: "ניהול", path: reportsPath, name: "דוחות", icon: "reports", area: "family", words: "הרשמות טפסים אקסל csv משפחות הבעת עניין" },
   { group: "ניהול", path: connectionsPath, name: "אפליקציות AI", icon: "connections", area: "ai", words: "claude chatgpt gemini mcp בינה מלאכותית חיבור" },
   { group: "ניהול", path: peoplePath, name: "אנשים והרשאות", icon: "parents", area: "people", words: "חברי ניהול משתמשים גישה" },
@@ -59,6 +61,9 @@ const guides = [
     "פותחים את העמוד מהרשימה.", "כל עמוד בנוי מחלקים. פותחים את החלק שרוצים לשנות.", "משנים את הטקסט, או מוסיפים תמונה בכפתור ״הוספת תמונה״.", "שומרים, ולוחצים ״לעמוד באתר״ כדי לבדוק."] },
   { id: "team", topic: "site", area: "team", level: "edit", title: "איך מוסיפים אדם לצוות?", hint: "", link: [teamPath + "/new", "להוספה לצוות"], steps: [
     "לוחצים ״הוספה לצוות״ וממלאים שם ותפקיד.", "בוחרים איפה להציג: בחטיבה, ביסודי או בשניהם.", "מוסיפים תמונה אם יש, מדליקים ״להציג באתר״ ושומרים."] },
+  { id: "schools", topic: "site", area: "events", level: "edit", words: "מוסד חינוכי טופס הבעת עניין", title: "איך מעדכנים את רשימת בתי הספר בטופס?", hint: "הרשימה מוצגת בשאלה ״מוסד חינוכי נוכחי״.", link: [schoolsPath, "לבתי ספר"], steps: [
+    "פותחים ״בתי ספר״ בתפריט.", "כדי להוסיף, לוחצים ״בית ספר חדש״, כותבים את השם ושומרים.", "כדי לשנות שם, פותחים את בית הספר מהרשימה, משנים ושומרים.",
+    "כדי להסיר, פותחים את בית הספר, מסמנים את תיבת האישור ולוחצים ״הסרת בית הספר״. טפסים שכבר נשלחו לא משתנים."] },
   { id: "qr", topic: "site", area: "events", title: "איך מכינים קוד QR?", hint: "לפלאייר, לשלט או למצגת.", link: [linksPath, "לקישורים ו־QR"], steps: [
     "בוחרים טופס או מפגש.", "כותבים תווית באנגלית שאומרת איפה הקוד יופיע, למשל flyer.", "לוחצים ״יצירת קישור״ ואז ״הורדת קוד QR״."] },
   { id: "report", words: "הרשמות נרשמים דוח להוריד", topic: "site", area: "family", title: "איך רואים מי נרשם ומורידים לאקסל?", hint: "למנהלים מלאים בלבד. אלה פרטים אישיים של משפחות.", link: [reportsPath, "לדוחות"], steps: [
@@ -110,9 +115,9 @@ async function entries(env, user) {
     console.error("The search could not read a list:", error.message);
     return [];
   }) : [];
-  const [events, pages, team, places, groups] = await Promise.all([
+  const [events, pages, team, places, groups, schools] = await Promise.all([
     listed("events", () => allEvents(env)), listed("pages", () => allPages(env)), listed("team", () => allMembers(env)),
-    listed("events", () => allLocations(env)), listed("events", () => allGroups(env)),
+    listed("events", () => allLocations(env)), listed("events", () => allGroups(env)), listed("events", () => allSchools(env)),
   ]);
   const draft = row => row.published ? "" : " · טיוטה";
   return [
@@ -124,6 +129,7 @@ async function entries(env, user) {
     ...team.map(one => ({ path: `${teamPath}/${one.id}`, name: one.name, hint: (one.role || "צוות") + draft(one), icon: "teachers", words: "צוות" })),
     ...places.map(place => ({ path: "/admin/locations/" + place.id, name: place.name, hint: "מקום", icon: "locations", words: place.google_address })),
     ...groups.map(group => ({ path: "/admin/groups/" + group.id, name: group.name, hint: "קבוצת וואטסאפ", icon: "groups", words: "" })),
+    ...schools.map(school => ({ path: `${schoolsPath}/${school.id}`, name: school.name, hint: "בית ספר בטופס הבעת העניין", icon: "teachers", words: "" })),
   ];
 }
 

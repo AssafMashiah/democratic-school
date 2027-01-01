@@ -78,6 +78,7 @@ h3 { margin-bottom: .35rem; color: var(--green); font-size: 1.22rem; line-height
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: .85rem 1rem; }
 .wide { grid-column: 1 / -1; }
 label, .street > label { display: block; font-weight: 700; font-size: .94rem; }
+label[hidden] { display: none; }
 input:not([type=checkbox]), select { width: 100%; min-width: 0; min-height: 44px; margin-top: .25rem; padding: .45rem .65rem; border: 1px solid #a4ae9d; border-radius: .45rem; background: #fff; color: var(--ink); font: inherit; font-size: 1rem; }
 .optional, small { color: var(--muted); font-weight: 400; }
 .street { position: relative; }

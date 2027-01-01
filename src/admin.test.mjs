@@ -207,6 +207,18 @@ assert.equal((await get("/admin/groups/2")).status, 404);
 assert.equal((await post("/admin/events/2", meeting)).status, 303);
 assert.equal(await inviteOf("/events/2099-01-12"), community.whatsapp);
 
+// Schools of the interest form: added, renamed and removed in the admin, and offered on the form at once.
+assert.match(await (await get("/admin/schools")).text(), /נעמי שמר/);
+assert.equal((await post("/admin/schools", { name: "" })).status, 400);
+const added = (await post("/admin/schools", { name: "בית ספר <b>חדש</b>" })).headers.get("location");
+assert.match(added, /^\/admin\/schools\/[0-9]+\?saved=1$/);
+const schoolPath = added.split("?")[0];
+assert.match(await (await worker.fetch(new Request(origin + "/interest"), env)).text(), /<option>בית ספר &lt;b&gt;חדש&lt;\/b&gt;<\/option>/);
+assert.equal((await post(schoolPath, { name: "בית ספר חדש" })).status, 303);
+assert.equal((await post(schoolPath + "/delete", {})).status, 400);
+assert.equal((await post(schoolPath + "/delete", { confirm: "yes" })).status, 303);
+assert.equal((await get(schoolPath)).status, 404);
+
 // Registration: the shared checks, seat limits, and one registration per contact.
 const family = { event: "2", parent: "=Family", phone: "050-0000001", guests: "2", consent: "yes", note: "hi" };
 const register = (body, headers = {}, environment = env) => post("/api/event-registration", { ...family, ...body }, headers, environment);
@@ -346,12 +358,12 @@ assert.equal(count("events"), 1);
 assert.equal(db.prepare("SELECT group_concat(event_id) ids FROM event_images").get().ids, "1", "images go with their event");
 assert.deepEqual([...files.keys()].map(key => key.slice(0, 14)), ["events/1-logo-"]);
 const log = db.prepare("SELECT DISTINCT action, admin_id FROM admin_audit ORDER BY action").all();
-assert.deepEqual(log.map(row => row.action), ["event.background.delete", "event.background.update", "event.create", "event.delete", "event.logo.update", "event.update", "group.create", "group.delete", "group.update", "location.create", "location.delete", "location.update", "registration.delete", "registrations.export"]);
+assert.deepEqual(log.map(row => row.action), ["event.background.delete", "event.background.update", "event.create", "event.delete", "event.logo.update", "event.update", "group.create", "group.delete", "group.update", "location.create", "location.delete", "location.update", "registration.delete", "registrations.export", "school.create", "school.delete", "school.update"]);
 assert.ok(log.every(row => row.admin_id === "admin-1"));
 assert.equal(db.prepare("SELECT target_id FROM admin_audit WHERE action = 'event.create'").get().target_id, 2);
 
 // Reports on the forms: read-only, filtered, escaped, and national IDs masked in pages and downloads.
-const child = { student: "<i>A", grade: "ז׳", school: "בית ספר", familiarity: "לא מכיר/ה", city: "הרצליה", street: "S", house: "1", parent: "=P", parent_id: "123456789", email: "p@example.org", consent: "yes" };
+const child = { student: "<i>A", grade: "ז׳", school: "אלון", familiarity: "לא מכיר/ה", city: "הרצליה", street: "S", house: "1", parent: "=P", parent_id: "123456789", email: "p@example.org", consent: "yes" };
 await post("/api/interest", child, {});
 await post("/api/interest", { ...child, street: "B", house: "2" }, {}); // the same parent ID and child: a proposed correction
 await post("/api/interest", { ...child, student: "Sister", grade: "ט׳" }, {});
@@ -360,7 +372,7 @@ await post("/api/parents", { parent: "Helper", phone: "0500000009", help: "x", c
 const interest = await (await get("/admin/interest")).text();
 assert.match(interest, /<th>מוסד חינוכי נוכחי<\/th>.*<th>שכונה<\/th>/s);
 assert.match(interest, /לפי שכונה בהרצליה/);
-assert.match(interest, /<td>בית ספר<\/td><td>לא מכיר\/ה<\/td>/);
+assert.match(interest, /<td>אלון<\/td><td>לא מכיר\/ה<\/td>/);
 assert.match(interest, /<strong>103<\/strong> הבעות עניין/);
 assert.match(interest, /עמוד 1 מתוך 2/);
 assert.match(await (await get("/admin/interest?page=2")).text(), /&lt;i&gt;A/);

@@ -50,16 +50,16 @@ add("odd", JSON.stringify({ events: "owner", family: "edit", people: "edit", ful
 // Every address of the admin with the area it belongs to.
 const page = db.prepare("SELECT id FROM pages WHERE slug = 'community'").get().id;
 const reads = {
-  events: ["/admin", "/admin/events/1", "/admin/locations", "/admin/locations/1", "/admin/groups", "/admin/groups/1", "/admin/links", "/admin/links/qr.png"],
+  events: ["/admin", "/admin/events/1", "/admin/locations", "/admin/locations/1", "/admin/groups", "/admin/groups/1", "/admin/schools", "/admin/schools/1", "/admin/links", "/admin/links/qr.png"],
   pages: ["/admin/pages", "/admin/pages/" + page, `/admin/pages/${page}/preview`],
   team: ["/admin/team", "/admin/team/90"],
   family: ["/admin/reports", "/admin/reports/events/1", "/admin/reports/events/1.csv", ...["interest", "updates", "parents", "teachers"].flatMap(name => [`/admin/${name}`, `/admin/${name}.csv`])],
   people: ["/admin/members"],
 };
-const forms = { events: ["/admin/events/new", "/admin/locations/new", "/admin/groups/new"], pages: ["/admin/pages/new"], team: ["/admin/team/new"] };
+const forms = { events: ["/admin/events/new", "/admin/locations/new", "/admin/groups/new", "/admin/schools/new"], pages: ["/admin/pages/new"], team: ["/admin/team/new"] };
 const writes = {
   events: ["/admin/events", "/admin/events/1", "/admin/events/1/delete", "/admin/events/1/images/logo", "/admin/events/1/images/logo/delete", "/admin/locations", "/admin/locations/1",
-    "/admin/locations/1/delete", "/admin/groups", "/admin/groups/1", "/admin/groups/1/delete"],
+    "/admin/locations/1/delete", "/admin/groups", "/admin/groups/1", "/admin/groups/1/delete", "/admin/schools", "/admin/schools/2", "/admin/schools/2/delete"],
   pages: ["/admin/pages", "/admin/pages/images", `/admin/pages/${page}`, `/admin/pages/${page}/move`, `/admin/pages/${page}/delete`],
   team: ["/admin/team", "/admin/team/images", "/admin/team/90", "/admin/team/90/move", "/admin/team/90/delete"],
   family: ["/admin/events/1/registrations/1/delete"],
