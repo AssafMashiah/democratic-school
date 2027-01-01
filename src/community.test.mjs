@@ -26,7 +26,7 @@ for (const path of ['/', '/community','/teachers','/faculty','/calendar','/inter
 const submit = (path, data) => worker.fetch(new Request(origin+'/api/'+path,{
   method:'POST',headers:{Origin:origin},body:new URLSearchParams({parent:'Test',consent:'yes',...data})
 }),env);
-const child = {student:'A',grade:'ז׳',school:'S',familiarity:'אחר',city:'Test',street:'Test',house:'1',parent_id:'123456789'};
+const child = {student:'A',grade:'ז׳',school:'אלון',familiarity:'אחר',city:'Test',street:'Test',house:'1',parent_id:'123456789'};
 for (const path of ['interest','parents']) {
   assert.equal((await submit(path,child)).status,400);
   assert.equal((await submit(path,{...child,email:'bad'})).status,400);
@@ -37,9 +37,16 @@ assert.deepEqual(db.prepare('SELECT house FROM interest').all().map(r=>r.house),
 assert.equal(db.prepare('SELECT house FROM interest_updates').get().house,'2');
 assert.equal(db.prepare('SELECT count(*) n FROM parent_group').get().n,2);
 // The two answers of 0016_interest_school.sql are saved, and a form without them is refused.
-assert.deepEqual({...db.prepare('SELECT current_school, familiarity FROM interest').get()},{current_school:'S',familiarity:'אחר'});
+assert.deepEqual({...db.prepare('SELECT current_school, familiarity FROM interest').get()},{current_school:'אלון',familiarity:'אחר'});
 assert.equal((await submit('interest',{...child,student:'B',email:'b@example.org',familiarity:'x'})).status,400);
 assert.equal((await submit('interest',{...child,student:'B',email:'b@example.org',school:''})).status,400);
+// The school comes from the list, or is typed after choosing "אחר".
+assert.equal((await submit('interest',{...child,student:'C',email:'c@example.org',school:'Not listed'})).status,400);
+assert.equal((await submit('interest',{...child,student:'C',email:'c@example.org',school:'אחר'})).status,400);
+assert.equal((await submit('interest',{...child,student:'C',email:'c@example.org',school:'אחר',school_other:'בית ספר ברעננה'})).status,200);
+assert.equal(db.prepare("SELECT current_school FROM interest WHERE student = 'C'").get().current_school,'בית ספר ברעננה');
+const interestPage = await (await worker.fetch(new Request(origin+'/interest'), env)).text();
+assert.match(interestPage, /<select name="school" id="school" required>.*<option>אלון<\/option>.*<option value="אחר">/s);
 // Until the owner runs 0016 in production, the form is still saved, without the two answers.
 {
   const old = new DatabaseSync(':memory:');
