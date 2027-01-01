@@ -18,7 +18,9 @@ import assets, { versions } from "./assets.mjs";
 
 const dataset = "9ad3862c-8391-4b2f-84a4-2d4c68625f4b";
 const noticeVersion = "community-contact-v1";
-const interestNoticeVersion = "interest-per-child-v1";
+const interestNoticeVersion = "interest-per-child-v2";
+// The answers of "היכרות עם החינוך הדמוקרטי" on the interest form.
+export const familiarities = ["קראתי בנושא", "ניסיון אישי או היכרות", "מכיר/ה בערך", "לא מכיר/ה", "אחר"];
 const types = {
   "/slides": "text/html",
   "/slides.js": "text/javascript",
@@ -157,6 +159,11 @@ async function submit(request, url, env) {
       !/^(?:[אבגדהוזחט]׳|אחר)$/u.test(values.grade) || data.get("consent") !== "yes") {
     return json({ message: "יש למלא את כל שדות החובה ולאשר את ההצהרה." }, 400);
   }
+  const school = text(data.get("school"));
+  const familiarity = text(data.get("familiarity"));
+  if (!school || school.length > 100 || !familiarities.includes(familiarity)) {
+    return json({ message: "יש למלא את המוסד החינוכי הנוכחי ולבחור את ההיכרות עם החינוך הדמוקרטי." }, 400);
+  }
   const parentId = text(data.get("parent_id"));
   if (parentId && !/^[0-9]{9}$/u.test(parentId)) {
     return json({ message: "מספר תעודת הזהות של ההורה צריך לכלול 9 ספרות." }, 400);
@@ -171,18 +178,29 @@ async function submit(request, url, env) {
     const known = family.find(row => row.fingerprint === key) || family.find(row => sameChild(row.student, values.student));
     const child = [key, ...Object.values(values), interestNoticeVersion];
     // Record proposals before inserting, atomically. Never disclose matches or change signed records here.
-    const statements = [env.DB.prepare(`INSERT INTO interest_updates
-        (original_fingerprint, proposed_fingerprint, student, grade, city, street, house, apartment, parent, notice_version, parent_id, phone, email)
-        SELECT fingerprint, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM interest WHERE fingerprint = ?`)
-      .bind(...child, parentId || null, phone || null, email || null, known?.fingerprint || key)];
-    // The database picks the ID column, so brothers and sisters sent at the same moment are both kept.
-    if (!known) statements.push(env.DB.prepare(`INSERT INTO interest
-        (fingerprint, student, grade, city, street, house, apartment, parent, notice_version, parent_id, sibling_parent_id, phone, email)
-        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN taken THEN NULL ELSE id END, CASE WHEN taken THEN id END, ?, ?
+    // `answers` is false until 0016_interest_school.sql has run: the form is then saved without the two answers.
+    const statements = answers => {
+      const [columns, marks, extra] = answers ? [", current_school, familiarity", ", ?, ?", [school, familiarity]] : ["", "", []];
+      const list = [env.DB.prepare(`INSERT INTO interest_updates
+        (original_fingerprint, proposed_fingerprint, student, grade, city, street, house, apartment, parent, notice_version, parent_id, phone, email${columns})
+        SELECT fingerprint, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${marks} FROM interest WHERE fingerprint = ?`)
+        .bind(...child, parentId || null, phone || null, email || null, ...extra, known?.fingerprint || key)];
+      // The database picks the ID column, so brothers and sisters sent at the same moment are both kept.
+      if (!known) list.push(env.DB.prepare(`INSERT INTO interest
+        (fingerprint, student, grade, city, street, house, apartment, parent, notice_version, parent_id, sibling_parent_id, phone, email${columns})
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN taken THEN NULL ELSE id END, CASE WHEN taken THEN id END, ?, ?${marks}
         FROM (SELECT id, EXISTS (SELECT 1 FROM interest WHERE parent_id = id) AS taken FROM (SELECT ? AS id))
         WHERE true ON CONFLICT DO NOTHING`)
-      .bind(...child, phone || null, email || null, parentId || null));
-    await env.DB.batch(statements);
+        .bind(...child, phone || null, email || null, ...extra, parentId || null));
+      return list;
+    };
+    try {
+      await env.DB.batch(statements(true));
+    } catch (error) {
+      if (!/no (?:such )?column|has no column/i.test(String(error?.message))) throw error;
+      console.error("Interest saved without the school answers: 0016_interest_school.sql has not run");
+      await env.DB.batch(statements(false));
+    }
     if (request.headers.get("Sec-Fetch-Mode") === "navigate") {
       return respond(null, "text/html", 303, { location: "/thanks" });
     }

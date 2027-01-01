@@ -17,7 +17,7 @@ const env = {
   },
 };
 const rows = () => db.prepare("SELECT (SELECT count(*) FROM interest) + (SELECT count(*) FROM parent_group) n").get().n;
-const valid = { parent: "Test", consent: "yes", email: "t@example.org", student: "A", grade: "ז׳", city: "C", street: "S", house: "1" };
+const valid = { parent: "Test", consent: "yes", email: "t@example.org", student: "A", grade: "ז׳", school: "S", familiarity: "קראתי בנושא", city: "C", street: "S", house: "1" };
 const post = (path, { headers = {}, body = new URLSearchParams(valid), environment = env } = {}) =>
   worker.fetch(new Request(origin + path, { method: "POST", headers: { Origin: origin, ...headers }, body }), environment);
 
