@@ -117,6 +117,21 @@ form.addEventListener("keydown", event => {
 
 }
 
+// The name of another school is asked for only after "אחר" is chosen. Without scripts both fields show.
+const school = document.querySelector("#school");
+const otherSchool = document.querySelector("#school-other");
+if (school && otherSchool) {
+  const typed = otherSchool.querySelector("input");
+  const showOther = () => {
+    const other = school.value === "אחר";
+    otherSchool.hidden = !other;
+    typed.required = other;
+    if (!other) typed.value = "";
+  };
+  school.addEventListener("change", showOther);
+  showOther();
+}
+
 const { phone, email } = form.elements;
 function checkContact() {
   const number = phone.value.replace(/[ ()-]/g, "");
